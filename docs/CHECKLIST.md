@@ -1,6 +1,6 @@
 # Checklist
 
-**Next: step 6, the first real apps.** Steps 1 to 3 and 5 are done, and step 4 is done except for trying a real API key (4.1). In the practice window you can say what you want in your own words, with `./friday do`, and an AI writes the plan. Once that has worked, Friday repeats it for anyone without AI. Friday can't press or type in any real app yet. All the code is written fresh, with no Freefall parts.
+**Next: step 6, the first real apps.** Steps 1 to 3 and 5 are done, and step 4 is done except for trying a real API key (4.1). In the practice window you can say what you want in your own words, with `./friday do`, and an AI writes the plan. Once that has worked, Friday repeats it for anyone without AI. The only real app Friday can press in is Calculator. All the code is written fresh, with no Freefall parts.
 
 How we use this list:
 
@@ -107,7 +107,12 @@ A *permit* is the list of what one task may touch: the app, the person, the acti
 
 Each one must work 10 times out of 10 before the next.
 
-- [ ] **6.1 A harmless app,** such as Calculator.
+- [ ] **6.1 A harmless app,** such as Calculator. *Left: one sum in your own words, on the real one.*
+
+  **How it went.** `./friday sums` did 10 of 10 sums with the real Calculator's buttons on the first try, and read each answer off its screen. About half a second each. That run used no AI. Separately, the AI's plans were right for 11 of 11 requests, on a pretend Calculator, in 3.5 to 7 seconds each. The two together haven't been tried on the real one yet.
+
+  **What it showed.** An app on another desktop can't be read until it is brought up. Calculator doesn't name its displays, so Friday has a small part made just for its window. Each new app may need one. Sums aren't saved for repeating yet.
+
 - [ ] **6.2 A chat app, drafts only.** The permit blocks sending.
 - [ ] **6.3 Send to yourself.** It asks first.
 - [ ] **6.4 Send to someone else.** It asks first, and shows who and what.
