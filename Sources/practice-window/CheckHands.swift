@@ -71,6 +71,25 @@ private nonisolated func tryHands(on chat: ChatWindow, plans: String) async -> B
         check(asked.contains("in \"Maya\"") && asked.contains("See you at 6"), "it asks first")
         check(await chat.sent == [.init(to: "Maya", text: "See you at 6")], "exactly one message, to Maya")
 
+        // The task Friday exists for: others push Maya off the screen, then she is messaged again without AI.
+        var tasks = SavedTasks()
+        check(tasks.learn("tell Maya See you at 6", plan: send, app: "Chat") != nil, "it saves the task that worked")
+        func onScreen() async throws -> [String] { try await hands.look().items.filter { $0.kind == .row }.map(\.name) }
+        func again(_ name: String) async throws -> Bool {
+            guard let found = try await tasks.find("tell \(name) hello", app: "Chat", in: hands) else { return false }
+            return await Runner().run(found.plan, permit: found.permit, in: hands, agree: { _ in true }) == .done("Sent to \(name).")
+        }
+        check(try await onScreen().contains("Maya"), "Maya's chat is at the top after her message")
+        var others = 0
+        for name in ["Mia", "Leo", "Kim", "Jon", "Ida", "Hal", "Gus", "Fay", "Eli", "Dev", "Cleo", "Ben", "Ana", "Tom", "Sue", "Ravi"] where try await onScreen().contains("Maya") {
+            guard try await again(name) else { check(false, "the repeat for \(name) didn't work"); break }
+            others += 1
+        }
+        check(try await !onScreen().contains("Maya"), "\(others) other chats pushed Maya off the screen")
+        check(try await again("Maya"), "the repeat finds her with no AI")
+        let sent = await chat.sent
+        check(sent.last == .init(to: "Maya", text: "hello") && sent.count == others + 2, "one message each, the last to Maya")
+
         let alex = try Plan(reading: "open \"Chat\"\nsee field \"Search\"\npress row \"Alex\"\nsee title \"Alex\"\ndone \"ok\"")
         let two = await Runner().run(alex, permit: Permit(app: "Chat", people: ["Alex"], actions: [.press]), in: hands)
         if case .stopped(let stop) = two { check(stop.why.hasPrefix("2 things match"), "it stops at two people called Alex: \(stop.why)") } else { check(false, "it should stop at two people called Alex") }
