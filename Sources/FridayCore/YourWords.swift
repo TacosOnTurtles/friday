@@ -40,6 +40,8 @@ enum SendingWords {
         "mat bhejo", "mat bhejna", "pathavu nako", "मत भेजो", "पाठवू नको",
     ]
 
+    static var all: [String] { Array(send) + notSend.flatMap { $0.split(separator: " ").map(String.init) } }
+
     static func ask(for words: String) -> Bool {
         let words = Words(words)
         if notSend.contains(where: { words.hold(folded($0)) }) { return false }
