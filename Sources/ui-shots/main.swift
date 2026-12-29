@@ -40,6 +40,7 @@ app.setActivationPolicy(.prohibited)
         .init(id: "google", name: "Google Gemini", about: "With your own key", job: .brain, sends: "Your words and the names of buttons go to Google.", needsKey: true, hasKey: false),
         .init(id: "elevenLabs", name: "ElevenLabs", about: "Lifelike voices, with your own key", job: .voice, sends: "What Friday says goes to ElevenLabs.", needsKey: true, hasKey: false),
     ]
+    model.services[0].models = [.init(id: "claude-opus-5-6", name: "Opus 5.6", about: "Smart, and quick enough")]
     if CommandLine.arguments.contains("answer") { (model.said, model.answer) = ("Why is the sky blue?", "Sunlight is a mix of all colours. The air scatters the short blue waves much more than the long red ones, so blue light reaches your eyes from every side.") }
     model.voices = [("af_heart", "Heart", "Warm, American"), ("af_bella", "Bella", "Bright, American"), ("am_michael", "Michael", "Calm, American"), ("am_fenrir", "Fenrir", "Deep, American"), ("bf_emma", "Emma", "Clear, British"), ("bm_george", "George", "Steady, British")]
     model.speechReady = 1

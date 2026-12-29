@@ -45,7 +45,9 @@ public struct ChatAPI: Brain {
     public var name: String { "\(company.name), your own key" }
     private let key: String
 
-    public init(_ company: Company, key: String) { (self.company, self.key) = (company, key) }
+    let model: String
+
+    public init(_ company: Company, key: String, model: String? = nil) { (self.company, self.key, self.model) = (company, key, model ?? company.model) }
 
     public func answer(system: String, prompt: String) async throws -> BrainAnswer { try await answer(system, prompt, nil) }
     public func answer(system: String, prompt: String, picture: Data) async throws -> BrainAnswer { try await answer(system, prompt, picture) }
@@ -54,7 +56,7 @@ public struct ChatAPI: Brain {
         let (data, status) = try await Web.send(try request(system: system, prompt: prompt, picture: picture), to: company.name)
         var answer = try Self.read(data, status: status, from: company)
         // OpenRouter says what it cost. For the others it is worked out.
-        if answer.dollars == nil, let price = company.price { answer.dollars = (Double(answer.tokensIn) * price.0 + Double(answer.tokensOut) * price.1) / 1e6 }
+        if answer.dollars == nil, model == company.model, let price = company.price { answer.dollars = (Double(answer.tokensIn) * price.0 + Double(answer.tokensOut) * price.1) / 1e6 }
         return answer
     }
 
@@ -71,7 +73,7 @@ public struct ChatAPI: Brain {
         request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONEncoder().encode(Body(
-            model: company.model, messages: [.init(role: "system", content: [.init(type: "text", text: system)]), .init(role: "user", content: parts)],
+            model: model, messages: [.init(role: "system", content: [.init(type: "text", text: system)]), .init(role: "user", content: parts)],
             max_completion_tokens: 8192, reasoning_effort: "low"))
         return request
     }

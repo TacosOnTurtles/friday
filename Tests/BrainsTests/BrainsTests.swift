@@ -34,3 +34,16 @@ private func api(_ stop: String) -> Data {
     #expect(trouble { _ = try ClaudeAPI.read(Data(), status: 401) } == "Claude didn't accept the API key")
     #expect(trouble { _ = try ClaudeAPI.read(Data(#"{"error":{"type":"x","message":"busy"}}"#.utf8), status: 529) }.contains("busy"))
 }
+
+@Test func anotherModelCanBePicked() throws {
+    func body(_ request: URLRequest) throws -> [String: Any] {
+        let data = try #require(request.httpBody)
+        return try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+    }
+    let fable = try ClaudeAPI(key: "k", model: "claude-fable-5-2").request(system: "S", prompt: "P")
+    #expect(try body(fable)["model"] as? String == "claude-fable-5-2" && body(fable)["fallbacks"] as? String == "default")
+    let haiku = try ClaudeAPI(key: "k", model: "claude-haiku-5-5").request(system: "S", prompt: "P")
+    #expect(try body(haiku)["fallbacks"] == nil && haiku.value(forHTTPHeaderField: "anthropic-beta") == nil)
+    #expect(try body(ChatAPI(.google, key: "k", model: "other").request(system: "S", prompt: "P"))["model"] as? String == "other")
+    #expect(BrainModel.claude[0].id == plannerModel)
+}
