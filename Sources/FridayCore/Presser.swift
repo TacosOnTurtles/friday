@@ -19,12 +19,16 @@ public struct Presser: Sendable {
     }
 
     /// Presses only if exactly one thing has this kind and name. Never presses twice.
-    public func press(_ target: Target, in app: some TargetApp) async throws -> Outcome {
+    /// With a `place`, it also stops if that title is no longer the one that's open.
+    public func press(_ target: Target, place: String? = nil, in app: some TargetApp) async throws -> Outcome {
         let found: Found = try await Patience(limit: limit, pause: pause).keepTrying(in: app) {
             let screen: Screen
             switch try await app.carefulLook() {
             case .screen(let seen): screen = seen
             case .unreadable(let why): return .notYet(.no(.stopped(why, mayHaveHappened: false)))
+            }
+            if let place, let why = screen.isNotAt(place) {
+                return .settled(.no(.stopped(why, mayHaveHappened: false)))
             }
             switch screen.find(target) {
             case .one(let item):

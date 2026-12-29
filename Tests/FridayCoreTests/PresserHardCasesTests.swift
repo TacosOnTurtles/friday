@@ -2,31 +2,6 @@ import Testing
 
 @testable import FridayCore
 
-/// Runs a change of its own just before each look and just before each press.
-private final class TrickyApp: TargetApp {
-    struct Broken: Error {}
-
-    var screen: Screen
-    var beforeLook: (TrickyApp) throws -> Void = { _ in }
-    var beforePress: (TrickyApp) throws -> Void = { _ in }
-    private(set) var pressed: [Int] = []
-    private(set) var now: Duration = .zero
-
-    init(_ items: [Item]) { screen = Screen(items) }
-
-    func look() throws -> Screen {
-        try beforeLook(self)
-        return screen
-    }
-
-    func press(_ id: Int) throws {
-        try beforePress(self)
-        pressed.append(id)
-    }
-
-    func wait(_ time: Duration) { now += time }
-}
-
 private let presser = Presser(limit: .seconds(2), pause: .milliseconds(500))
 private let maya = Target(.row, "Maya")
 private let ana = Item(.row, "Ana", id: 1)
@@ -87,5 +62,12 @@ private let mayaRow = Item(.row, "Maya", id: 2)
     let app = TrickyApp([mayaRow])
     app.beforeLook = { _ in throw CancellationError() }
     await #expect(throws: CancellationError.self) { try await presser.press(maya, in: app) }
+    #expect(app.pressed == [])
+}
+
+@Test func aButtonIsNotPressedInAnotherChat() async throws {
+    let app = TrickyApp([Item(.title, "Tom"), Item(.button, "Send", id: 3)])
+    #expect(try await presser.press(Target(.button, "Send"), place: "Maya", in: app)
+        == .stopped(#""Tom" is open, not "Maya""#, mayHaveHappened: false))
     #expect(app.pressed == [])
 }

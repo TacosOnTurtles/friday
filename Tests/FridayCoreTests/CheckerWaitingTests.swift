@@ -30,6 +30,7 @@ private final class ScriptedApp: TargetApp {
     }
 
     func press(_ id: Int) {}
+    func type(_ text: String, into id: Int) {}
     func wait(_ time: Duration) { now += time }
 }
 
