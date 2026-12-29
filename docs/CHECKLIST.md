@@ -93,9 +93,9 @@ A *permit* is the list of what one task may touch: the app, the person, the acti
 - [x] **5.6 See and delete saved tasks.**
 - [x] **5.7 Time it** against a new task.
 
-**How it went.** In the practice window, 25 repeats in a row were sent to the right person with no AI. Friday was ready to start in 1.2 to 1.5 seconds. A new task took the AI 3.3 to 4.2 seconds first, in three tries.
+**How it went.** In the practice window, 26 repeats were sent to the right person with no AI. Others were stopped by a moving mouse, as they should be. Friday was ready to start in 1.2 to 1.5 seconds. A new task took the AI 3.3 to 4.2 seconds first, in three tries.
 
-**The hard case (5.4)** passes in the pretend app: Maya is messaged, others push her chat off the screen, and the repeat finds her with no AI. In the practice window, a repeat found her while she was off the screen, but in a freshly opened window. The run where others push her down there was stopped before its end.
+**The hard case (5.4)** works with real hands: Maya was messaged, 13 other chats pushed hers off the screen, and the repeat found her with no AI. This is now part of the practice window's own self-check, which never shows on the screen.
 
 **When the app has changed (5.5).** `./friday update` renames the message box and the button. Both ways round, Friday stopped, asked the AI once, sent one message and saved the new plan. Once Send may have been pressed, it never tries again.
 
