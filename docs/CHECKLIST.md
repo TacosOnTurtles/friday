@@ -102,12 +102,16 @@ Each one must work 10 times out of 10 before the next.
 
 ## Step 8. Voice and star bar
 
+**The look is a firm requirement, not a finishing touch.** Friday must look clearly more modern and polished than Freefall. The star is the app's logo, and it also shows inside the app, so no screen is ever blank. Good UI design skills are chosen with you before this step starts. Nothing is built in until you have seen it move at real size.
+
+
 - [ ] **8.1 Kokoro without Python.** A small try-out first, because nobody has tried it here yet. We pick a way that also runs on an iPhone.
 - [ ] **8.2 Speech to text,** on the Mac. Compare Apple's built-in one with Parakeet, the one used today. Same rule: it must also run on an iPhone.
 - [ ] **8.3 "Hey Friday" and "hello Friday".** Talk about the day Friday is ignored.
 - [ ] **8.4 It doesn't hear itself.**
 - [ ] **8.5 Star bar.** You see a moving demo at real size before it is built in.
-- [ ] **8.6 Setup and settings screens.** Proposed first.
+- [ ] **8.6 Setup and settings screens.** Proposed first, with the star in every empty screen. *Done when: you say it looks better than Freefall, side by side.*
+- [ ] **8.10 App icon.** The star, at every size from the menu bar to the Dock. *Done when: you have picked one of a few versions.*
 - [ ] **8.7 Only my voice.**
 - [ ] **8.8 Claude usage section.** How much of the 5-hour and weekly limits is used, and when each resets. *Done when: it matches Settings > Usage in Claude, and says how old the numbers are.*
 - [ ] **8.9 What Friday itself spends.** Tasks, tokens and cost of its own AI calls, kept apart from 8.8.
