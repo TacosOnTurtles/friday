@@ -81,9 +81,9 @@ public final class PretendChat {
     /// What the message box and the Send button are called. An update can change that.
     public var messageName = "Message"
     public var sendName = "Send"
-    /// What the app is called, and whether Friday can see its Send button.
+    /// What the app is called, and the only chat where Friday can see its Send button. `nil` means in all.
     public var appName = "Chat"
-    public var showsSend = true
+    public var showsSendOnlyIn: String?
 
     public private(set) var now: Duration = .zero
     private var waiting: [(due: Duration, change: (PretendChat) -> Void)] = []
@@ -107,7 +107,7 @@ public final class PretendChat {
             items.append(Item(.title, chat.name))
             items += chat.messages.map { Item(.text, $0) }
             items.append(Item(.field, messageName, value: chat.draft, id: Self.messageBox))
-            if showsSend { items.append(Item(.button, sendName, id: Self.sendButton)) }
+            if showsSendOnlyIn == nil || showsSendOnlyIn == chat.name { items.append(Item(.button, sendName, id: Self.sendButton)) }
         }
         return Screen(items)
     }

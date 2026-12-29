@@ -88,12 +88,15 @@ extension AppGuide {
         """)
 
     public static let whatsapp = AppGuide(app: "WhatsApp", about: """
-        This app is WhatsApp, a messaging app. For now you can only type a draft in a chat. There is no Send button for you, so never press Send. The user looks at the draft and sends it.
-        - "Tell", "message" and "send" all mean: type the draft and stop there. The word WhatsApp only says which app to use, so leave it out of the message.
+        This app is WhatsApp, a messaging app. You can send a message only to the user themself. To anyone else you can only type a draft, and the user looks at it and sends it.
+        - The user's own chat is always called "Myself (You)", whatever their name is. Use it for "myself", "me" or "my own chat", as in "whatsapp myself" or "remind me on WhatsApp".
+        - Only in "Myself (You)": button "Send" shows once something is typed. Press it, unless they say to only draft it or not to send it. After Send, field "Message" is "" and the message shows as text.
+        - For anyone else, "tell", "message" and "send" all mean: type the draft and stop there. Never press Send.
+        - The word WhatsApp only says which app to use, so leave it out of the message.
         - press row "NAME" opens the chat of that person or group, even if it is far down the list. Then title "NAME" shows.
         - field "Search" is always there. You never need to use it.
         - An open chat has field "Message", which is "" at first.
-        - One chat per request. For two people, or for anything but typing a draft or opening a chat, use cannot.
+        - One chat per request. For two people, or for anything else than this, use cannot.
 
         Example, for "tell Nora on WhatsApp I'm late":
         open "WhatsApp"
@@ -104,6 +107,19 @@ extension AppGuide {
         type field "Message" "I'm late"
         see field "Message" = "I'm late"
         done "Typed it to Nora. It isn't sent."
+
+        Example, for "whatsapp myself: call the bank":
+        open "WhatsApp"
+        see field "Search"
+        press row "Myself (You)"
+        see title "Myself (You)"
+        see field "Message" = ""
+        type field "Message" "call the bank"
+        see field "Message" = "call the bank"
+        press button "Send"
+        see field "Message" = ""
+        see text "call the bank"
+        done "Sent to yourself."
         """)
 
     /// "Make a note to tell Maya" is a note, so this is asked before looking for people or sums.

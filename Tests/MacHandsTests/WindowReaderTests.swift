@@ -137,3 +137,31 @@ private func whatsApp(box value: String? = nil, bar: [String] = ["ChatBar_VoiceM
     #expect(rows(("ChatResult", "Maya"), ("LoadingRow", "")) == ["…"], "it isn't finished")
     #expect(rows() == ["…"], "nothing yet; the whole list behind it doesn't count")
 }
+
+/// The chat with yourself needs two proofs: the name on top, and what stands over the messages.
+@Test func sendShowsOnlyInTheChatWithYourself() {
+    func shown(_ title: String, over messages: String) -> [Item] {
+        var window = whatsApp(box: "Hi", bar: ["ChatBar_SendButton"])
+        func change(_ node: inout Node<Int>) {
+            if node.identifier == "NavigationBar_HeaderViewButton" { node.label = title }
+            if node.identifier == "ChatMessagesTableView" { node.label = messages }
+            for place in node.children.indices { change(&node.children[place]) }
+        }
+        change(&window)
+        return WindowReader.read(WhatsAppWindow.onlyWhatIsNeeded(window)).map(\.item).filter { $0.kind == .title || $0.kind == .button }
+    }
+    #expect(shown("\u{200E}Sam (You)", over: "Messages in chat with \u{200E}You") == [Item(.title, Permit.yourself), Item(.button, "Send")])
+    #expect(shown("Sam (You)", over: "Messages in chat with Sam (You)") == [Item(.title, "Sam (You) (not proven)")], "a group with that name")
+    #expect(shown("You", over: "Messages in chat with You") == [Item(.title, "You")], "a friend called You")
+    #expect(shown("Myself (You)", over: "Messages in chat with Myself (You)") == [Item(.title, "Myself (You) (not proven)")])
+}
+
+@Test func aSentMessageIsProvenByOneMoreOfIt() {
+    func window(_ messages: String...) -> Node<Int> {
+        var table = node("AXGroup", messages.map { var it = node("AXStaticText"); it.label = $0; return it })
+        table.identifier = "ChatMessagesTableView"
+        return node("AXWindow", "WhatsApp", [table])
+    }
+    #expect(WhatsAppWindow.count("buy milk", in: window("Your message, buy  milk, 10:32", "buy eggs")) == 1)
+    #expect(WhatsAppWindow.count("buy milk", in: window("buy milk, 10:32", "\u{200E}buy milk, 10:40")) == 2)
+}

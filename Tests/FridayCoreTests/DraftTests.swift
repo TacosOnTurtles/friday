@@ -86,3 +86,45 @@ private final class Unreadable: TargetApp {
     var now: Duration { app.now }
     func wait(_ time: Duration) { app.wait(time) }
 }
+
+// MARK: To yourself
+
+private let toYourself = draft.replacing("Maya", with: Permit.yourself).replacing("done", with: "press button \"Send\"\nsee field \"Message\" = \"\"\nsee text \"I'll be late\"\ndone")
+
+private func withYou(_ others: PretendChat.Chat...) -> PretendChat {
+    let app = PretendChat(others + [.init(Permit.yourself), "Maya"])
+    (app.appName, app.showsSendOnlyIn) = ("WhatsApp", Permit.yourself)
+    return app
+}
+
+@Test func toYourselfItSendsOnceAfterYouSayYes() async throws {
+    let app = withYou("Tom")
+    let plan = try Plan(reading: toYourself)
+    var questions: [String] = []
+    let result = await Runner().run(plan, permit: Permit(yourWords: "whatsapp myself I'll be late", plan: plan, app: "WhatsApp"), in: app) {
+        questions.append($0.description)
+        return true
+    }
+    #expect(result == .done("Typed it."))
+    #expect(app.sent == [.init(to: Permit.yourself, text: "I'll be late")])
+    #expect(questions.count == 1 && questions[0].contains("I'll be late") && questions[0].contains(Permit.yourself))
+}
+
+@Test func withoutYourYesNothingGoesToYourself() async throws {
+    let app = withYou("Tom")
+    let plan = try Plan(reading: toYourself)
+    guard case .stopped = await Runner().run(plan, permit: Permit(yourWords: "whatsapp myself I'll be late", plan: plan, app: "WhatsApp"), in: app) else { Issue.record("it went on"); return }
+    #expect(app.sent.isEmpty)
+}
+
+@Test func onlyYourOwnWordsLetItSendToYourself() throws {
+    func maySend(_ said: String, _ text: String = toYourself) throws -> Bool {
+        let plan = try Plan(reading: text)
+        return Permit(yourWords: said, plan: plan, app: "WhatsApp").problems(with: plan).isEmpty
+    }
+    #expect(try maySend("whatsapp myself I'll be late") && maySend("remind me on WhatsApp") && maySend("whatsapp pe mujhe bhejo"))
+    #expect(try !maySend("whatsapp myself but don't send it") && !maySend("draft it to myself on WhatsApp"))
+    #expect(try !maySend("tell Maya on WhatsApp I'll be late"), "you didn't speak of yourself")
+    let both = toYourself.replacing("done", with: "press row \"Maya\"\nsee title \"Maya\"\ndone")
+    #expect(try !maySend("send myself and Maya on WhatsApp hi", both), "somebody else is in it too")
+}
