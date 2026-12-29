@@ -1,6 +1,6 @@
 # Checklist
 
-**Next: run 1.11 yourself** (`./practice faraway`), then step 2. Friday can open a chat and type a message in the pretend app. It can't touch a real app yet.
+**Next: step 2, the permit.** Step 1 is done. Friday can open a chat and type a message in the pretend app. It can't touch a real app yet.
 
 How we use this list:
 
@@ -23,7 +23,7 @@ No AI, no real app. The *runner* follows a written plan. The *checker* proves ea
 - [x] **1.8 Find what is off the screen.** Look, then search, then scroll. *Done when: it finds a chat that moved, and stops at the end of the list if the chat isn't there. It also notices a second Maya who is off the screen, which 1.6 can't see.*
 - [x] **1.9 Stop and say why.** *Done when: every stop names the step, the reason, and whether something may already have happened.*
 - [x] **1.10 The whole task.** Open Maya's chat and type a message. *Done when: it works with the chat on screen, moved, scrolled away and only found by search, and stops with two Mayas, a dead button and the wrong chat.*
-- [ ] **1.11 Watch it run.** A command that runs a plan and prints each step and its proof. *Done when: you have run it yourself.*
+- [x] **1.11 Watch it run.** A command that runs a plan and prints each step and its proof. *Done when: you have run it yourself.*
 
 ## Step 2. Permit
 
