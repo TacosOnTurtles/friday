@@ -121,7 +121,7 @@ public struct Runner: Sendable {
         case .open(let name):
             if let why = permit.refusal(ofApp: name) { return .stopped(why, mayHaveHappened: false) }
             do { try await app.open(name) } catch let stop as CancellationError { throw stop } catch {
-                return .stopped("opening \(quoted(name)) went wrong: \(error)", mayHaveHappened: true)
+                return .stopped("opening \(quoted(name)) went wrong: \(error)", mayHaveHappened: !(error is NothingDone))
             }
             return .acted("opened")
         case .press(let target) where target.kind == .row:
@@ -163,7 +163,7 @@ public struct Runner: Sendable {
                 }
             }
             do { try await app.key(key) } catch let stop as CancellationError { throw stop } catch {
-                return .stopped("pressing the key went wrong: \(error)", mayHaveHappened: true)
+                return .stopped("pressing the key went wrong: \(error)", mayHaveHappened: !(error is NothingDone))
             }
             return .acted("pressed")
         case .ask, .done, .check:

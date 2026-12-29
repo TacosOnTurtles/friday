@@ -77,7 +77,7 @@ public struct Presser: Sendable {
         } catch let stop as CancellationError {
             throw stop
         } catch {
-            return .stopped("pressing \(target) went wrong: \(error)", mayHaveHappened: true)
+            return .stopped("pressing \(target) went wrong: \(error)", mayHaveHappened: !(error is NothingDone))
         }
     }
 }

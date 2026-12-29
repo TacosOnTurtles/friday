@@ -1,5 +1,12 @@
 public enum ScrollDirection: Sendable { case up, down }
 
+/// Thrown by an app when it is certain that nothing was pressed or typed.
+/// After any other error, the step may have happened.
+public struct NothingDone: Error, CustomStringConvertible {
+    public let description: String
+    public init(_ why: String) { description = why }
+}
+
 /// The app Friday is working in. The pretend chat is one; real apps come later.
 public protocol TargetApp {
     /// What is on the screen now.

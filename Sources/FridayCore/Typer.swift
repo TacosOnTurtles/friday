@@ -59,7 +59,7 @@ public struct Typer: Sendable {
         } catch let stop as CancellationError {
             throw stop
         } catch {
-            return .stopped("typing in \(target) went wrong: \(error)", mayHaveHappened: true)
+            return .stopped("typing in \(target) went wrong: \(error)", mayHaveHappened: !(error is NothingDone))
         }
         // The place is read together with the words: the right words in the wrong chat are no proof.
         let problem: String? = try await Patience(limit: limit, pause: pause).keepTrying(in: app) {
