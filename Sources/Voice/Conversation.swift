@@ -47,10 +47,18 @@ public final class Conversation {
 
     public init() {}
 
+    /// You will want an answer soon.
+    public func warmUp() { Task { [mouth, ears] in
+        async let a: Void? = try? await mouth.load { _ in }
+        async let b: Void? = try? await ears.load { _ in }
+        _ = await (a, b)
+    } }
+
     // MARK: The key
 
     public func hold() {
         guard held == nil else { return }
+        warmUp()
         hush()
         held = []
         update()
@@ -128,9 +136,12 @@ public final class Conversation {
                 return try await speaker.play(file)
             } catch { trouble("\(error). I used the voice on this Mac") }
         }
+        let mouth = mouth, isWarm = await mouth.isWarm
+        // You asked to hear this voice, so that one waits.
+        if !isWarm, other == nil { Task { try? await mouth.load { _ in } } }
         do {
             let sound: (samples: [Float], rate: Double)
-            do { sound = try await mouth.say(text, voice: service == nil ? voice : spare, speed: speed) } catch {
+            do { sound = try await (isWarm || other != nil ? mouth : backup).say(text, voice: service == nil ? voice : spare, speed: speed) } catch {
                 trouble("That voice didn't work, so I used the Mac's. \(error)")
                 sound = try await backup.say(text, voice: "", speed: speed)
             }

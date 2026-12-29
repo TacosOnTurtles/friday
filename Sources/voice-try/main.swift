@@ -2,6 +2,9 @@ import Foundation
 import FridayCore
 import Voice
 
+setvbuf(stdout, nil, _IOLBF, 0)
+if CommandLine.arguments.contains("speak") { await KokoroHelper.serve() }
+if CommandLine.arguments.contains("helper") { exit(try await tryHelper() ? 0 : 1) }
 if CommandLine.arguments.contains("stream") { exit(try await tryStream() ? 0 : 1) }
 
 // Kokoro says each sentence, and Parakeet writes down what it hears. Nothing is played.
