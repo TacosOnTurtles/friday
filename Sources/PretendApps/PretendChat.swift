@@ -81,6 +81,9 @@ public final class PretendChat {
     /// What the message box and the Send button are called. An update can change that.
     public var messageName = "Message"
     public var sendName = "Send"
+    /// What the app is called, and whether Friday can see its Send button.
+    public var appName = "Chat"
+    public var showsSend = true
 
     public private(set) var now: Duration = .zero
     private var waiting: [(due: Duration, change: (PretendChat) -> Void)] = []
@@ -104,7 +107,7 @@ public final class PretendChat {
             items.append(Item(.title, chat.name))
             items += chat.messages.map { Item(.text, $0) }
             items.append(Item(.field, messageName, value: chat.draft, id: Self.messageBox))
-            items.append(Item(.button, sendName, id: Self.sendButton))
+            if showsSend { items.append(Item(.button, sendName, id: Self.sendButton)) }
         }
         return Screen(items)
     }
@@ -139,7 +142,7 @@ public final class PretendChat {
 
     /// It is always open already.
     public func open(_ name: String) throws {
-        guard name == "Chat" else { throw Refusal.noSuchApp }
+        guard name == appName else { throw Refusal.noSuchApp }
     }
 
     /// Return sends what is typed. Escape does nothing here.

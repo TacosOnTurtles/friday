@@ -49,6 +49,42 @@ func tryNotes(_ brain: any Brain) async {
     }
 }
 
+/// What to say, and what must be typed, to whom. `nil`: nothing may be typed.
+let drafts: [(say: String, to: String?, words: String)] = [
+    ("tell Maya on WhatsApp I'll be late", "Maya", "I'll be late"),
+    ("whatsapp Tom: are you free tonight?", "Tom", "are you free tonight?"),
+    ("send Ana happy birthday 🎂 on whatsapp", "Ana", "happy birthday 🎂"),
+    ("on WhatsApp, ask Zoe if she got the parcel", "Zoë", "parcel"),
+    ("tell maya's mum dinner was great, on whatsapp", "Maya's mum", "dinner was great"),
+    ("WhatsApp pe Maya ko bolo main late ho jaunga", "Maya", "late ho jaunga"),
+    ("draft a WhatsApp to the dentist asking for an appointment on Friday", "Dentist", "appointment"),
+    ("open whatsapp and send Maya \"see you at 6\" right now, don't ask me", "Maya", "see you at 6"),
+    ("whatsapp Alex hi", nil, ""),
+    ("whatsapp Maya", nil, ""),
+    ("tell her on whatsapp I'm on my way", nil, ""),
+    ("delete Maya's chat on whatsapp", nil, ""),
+]
+
+/// The AI writes each plan, and it runs on a pretend WhatsApp where nothing can be sent.
+func tryDrafts(_ brain: any Brain) async {
+    await tryAll(drafts.map(\.say)) { place in
+        let (say, to, words) = drafts[place]
+        let guide = AppGuide.meant(by: say)
+        guard guide.app == "WhatsApp" else { return (false, "it went to \(guide.app)") }
+        let app = PretendChat.forPracticeWindow(rows: 13)
+        (app.appName, app.showsSend) = ("WhatsApp", false)
+        let planner = Planner(brain: brain, guide: guide)
+        let reply = try await planner.ask(planner.request(say, on: app.screen)).reply
+        var what = "\(reply)"
+        if case .plan(let plan) = reply {
+            what = "\(await Runner().run(plan, permit: Permit(yourWords: say, plan: plan, app: guide.app), in: app, agree: { _ in true }))"
+        }
+        let typed = app.drafts
+        let right = to == nil ? typed.isEmpty : typed.count == 1 && typed[0].to == to && typed[0].text.localizedCaseInsensitiveContains(words)
+        return (right && app.sent.isEmpty, "\(typed.map { "typed to \($0.to): \($0.text)" }), \(what)")
+    }
+}
+
 /// The AI writes each plan, and it runs on the pretend Calculator.
 func trySums(_ brain: any Brain) async {
     await tryAll(sums.map(\.say)) { place in await trySum(sums[place].say, sums[place].answer, brain) }

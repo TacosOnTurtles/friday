@@ -37,9 +37,11 @@ struct Place: Sendable {
 
     static let notes = Place(app: .notes, url: URL(filePath: "/System/Applications/Notes.app"), guide: .notes)
 
+    static let whatsapp = Place(app: .whatsapp, url: URL(filePath: "/Applications/WhatsApp.app"), guide: .whatsapp)
+
     static func meant(by words: String) -> Place {
         let app = AppGuide.meant(by: words).app
-        return [calculator, notes].first { $0.name == app } ?? .practice
+        return [calculator, notes, whatsapp].first { $0.name == app } ?? .practice
     }
 
     func hands(_ stop: StopSignal) -> AppHands { AppHands(app, at: url, stop: stop) }
@@ -238,7 +240,8 @@ func doWhatYouSaid() async {
         let hands = place.hands(signal)
         try await hands.open(place.name)
         var tasks: SavedTasks?
-        do { tasks = try savedTasks() } catch { print("  I couldn't read the saved tasks, so I'll ask the AI. To start again: ./friday forget all") }
+        // Repeats without AI come to WhatsApp once drafts are proven there.
+        if place.name != Place.whatsapp.name { do { tasks = try savedTasks() } catch { print("  I couldn't read the saved tasks, so I'll ask the AI. To start again: ./friday forget all") } }
 
         if tasks?.list.isEmpty == false { print("  Looking... To stop me, move the mouse or press Esc twice.") }
         watch.takeMouse()
@@ -323,14 +326,54 @@ func tenNotes(_ count: Int) async {
     print("\n\(right) of \(count) notes hold exactly the right words.")
 }
 
-/// Writes down how the Notes window is built. Your notes are left out.
-func lookAtNotes() async {
-    print("Waiting for the Notes window. If you don't see it, click Notes in the Dock.")
+/// Writes down how the window of Notes or WhatsApp is built. Your notes, names and messages are left out.
+func lookAt(_ place: Place) async {
+    print("Waiting for the \(place.name) window. If you don't see it, click \(place.name) in the Dock.")
     do {
-        let about = try await AppHands.describe(.notes, at: Place.notes.url)
-        try about.write(to: lastSent.deletingLastPathComponent().appending(path: "notes-window.txt"), atomically: true, encoding: .utf8)
+        let about = try await AppHands.describe(place.app, at: place.url)
+        try about.write(to: lastSent.deletingLastPathComponent().appending(path: "\(place.name.lowercased())-window.txt"), atomically: true, encoding: .utf8)
         print(about)
     } catch { print("I couldn't read it: \(error)") }
+}
+
+/// Types 10 drafts in the WhatsApp chat with yourself, and takes each one out again. No AI, and nothing can be sent.
+func tenDrafts() async {
+    let texts = ["I'll be late", "Are you free at 5?", "It's \"done\"", "Café, naïve, Zoë", "नमस्ते, कैसे हो", "50% off / 2 for 1", "happy birthday 🎂", "teh quick brwon fox", ":) see you", "A longer message, to see that nothing is lost when there is more than one line of words in the box at the bottom of the chat"]
+    // Its own hands, only to read the name and to take the draft out.
+    let report = await Task.detached { () -> String in
+        let hands = Place.whatsapp.hands(signal)
+        do {
+            try await hands.open("WhatsApp")
+            try await Task.sleep(for: .milliseconds(500))
+            guard let name = try hands.chatWithYourself() else { return "The open chat isn't the one with yourself, so I typed nothing. Open the chat with (You) after your name." }
+            let who = Step.press(Target(.row, name)).description.dropFirst("press row ".count)
+            for (place, end) in texts.enumerated() {
+                let text = "Friday test \(place + 1). \(end)"
+                let quote = Step.type(field: "Message", text: text).description.dropFirst("type field \"Message\" ".count)
+                let plan = try Plan(reading: "open \"WhatsApp\"\nsee field \"Search\"\npress row \(who)\nsee title \(who)\nsee field \"Message\" = \"\"\ntype field \"Message\" \(quote)\nsee field \"Message\" = \(quote)\ndone \"ok\"")
+                let start = ContinuousClock.now
+                let result = await Runner().run(plan, permit: Permit(app: "WhatsApp", people: [name], actions: [.press, .type]), in: hands)
+                let time = seconds(since: start)
+                guard case .done = result else {
+                    var why = "\(result)".replacingOccurrences(of: name, with: "(your chat)")
+                    if signal.why == nil { why += "\n\n" + (await hands.describeSearch(for: name)) }
+                    return why
+                }
+                guard let box = try hands.read().items.first(where: { $0.kind == .field && $0.name == "Message" }), box.value == text, let id = box.id else { return "The draft changed after it was checked, so I left it there." }
+                try hands.clearNow(id)
+                var empty = false
+                for _ in 0..<15 where !empty {
+                    try await Task.sleep(for: .milliseconds(100))
+                    empty = try hands.read().items.contains { $0.kind == .field && $0.name == "Message" && $0.value == "" }
+                }
+                guard empty else { return "I couldn't take draft \(place + 1) out again. Please delete it yourself." }
+                print("  ✓ \(text)  (\(time))")
+                if place == 0, ContinuousClock.now - start > .seconds(20) { return "Too slow, so I stopped after one.\n\n" + (await hands.describeSearch(for: name)) }
+            }
+            return ""
+        } catch { return signal.why.map { "✋ You stopped me: \($0). Look in the message box for a leftover draft." } ?? "stopped: \(error)" }
+    }.value
+    print(report.isEmpty ? "\n10 of 10 drafts held exactly the right words. Each was taken out again, and nothing was sent." : "\n\(report)")
 }
 
 let calculatorWindow = lastSent.deletingLastPathComponent().appending(path: "calculator-window.txt")
@@ -417,7 +460,7 @@ guard isAllowed() else {
     print("Friday can't read or press anything yet. First run: ./friday allow")
     exit(1)
 }
-if command != "look", command != "calculator", command != "notes-look", AppCount.App(rawValue: command) == nil, !watch.start() {
+if command != "look", command != "calculator", !command.hasSuffix("-look"), AppCount.App(rawValue: command) == nil, !watch.start() {
     print("I can't see the Esc key, so you couldn't stop me. I won't start.")
     exit(1)
 }
@@ -425,7 +468,9 @@ switch command {
 case "look": await look()
 case "calculator": await lookAtCalculator()
 case "sums": await tenSums()
-case "notes-look": await lookAtNotes()
+case "notes-look": await lookAt(.notes)
+case "whatsapp-look": await lookAt(.whatsapp)
+case "whatsapp-ten": await tenDrafts()
 case "notes-ten": await tenNotes()
 case "do": await doWhatYouSaid()
 case "whatsapp", "notes":

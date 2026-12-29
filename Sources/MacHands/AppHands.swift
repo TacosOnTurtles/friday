@@ -8,21 +8,27 @@ public struct AllowedApp: Sendable {
     /// What a plan calls it.
     let name: String
     let bundleID: String
+    /// These hands can't send here: they press no buttons and no Return, whatever a plan or permit says.
+    let draftsOnly: Bool
 
     public static let practice = AllowedApp(name: "Chat", bundleID: "dev.friday.practice")
     public static let calculator = AllowedApp(name: "Calculator", bundleID: "com.apple.calculator")
     public static let notes = AllowedApp(name: "Notes", bundleID: "com.apple.Notes")
+
+    public static let whatsapp = AllowedApp(name: "WhatsApp", bundleID: "net.whatsapp.WhatsApp", draftsOnly: true)
 
     /// Some apps don't name what Friday needs, or show more than it should see.
     func tidied(_ window: Node<Element>) -> Node<Element> {
         switch bundleID {
         case Self.calculator.bundleID: CalculatorWindow.named(window)
         case Self.notes.bundleID: NotesWindow.onlyWhatIsNeeded(window)
+        case Self.whatsapp.bundleID: WhatsAppWindow.onlyWhatIsNeeded(window)
         default: window
         }
     }
 
-    private init(name: String, bundleID: String) {
+    private init(name: String, bundleID: String, draftsOnly: Bool = false) {
+        self.draftsOnly = draftsOnly
         self.name = name
         self.bundleID = bundleID
     }
@@ -101,7 +107,11 @@ public final class AppHands {
                 try await Task.sleep(for: .milliseconds(500))
                 var left = 3000
                 let node = try window.node(&left)
-                return app.bundleID == AllowedApp.notes.bundleID ? NotesWindow.outline(node) { $0.aboutItsWords() } : node.outline()
+                switch app.bundleID {
+                case AllowedApp.notes.bundleID: return NotesWindow.outline(node) { $0.aboutItsWords() }
+                case AllowedApp.whatsapp.bundleID: return Discreet.outline(node) { $0.aboutItsPlace() + ($1 ? " " + $0.aboutItsWords() : "") }
+                default: return node.outline()
+                }
             }
             try await Task.sleep(for: .milliseconds(300))
         }
@@ -129,7 +139,7 @@ public final class AppHands {
         })
     }
 
-    private func window() throws -> Element {
+    func window() throws -> Element {
         guard let pid else { throw Element.Failed(description: "no app is open yet") }
         let app = Element.app(pid)
         if let window = try app.element("AXFocusedWindow") ?? app.element("AXMainWindow") { return window }
@@ -142,8 +152,9 @@ public final class AppHands {
 
     public func pressNow(_ id: Int) throws {
         let (element, item) = try stillThere(id)
+        if draftsOnly, item.kind != .row { throw NothingDone("in this app I only open chats and type drafts") }
         try stop.check()
-        if item.kind == .row {
+        if item.kind == .row, !draftsOnly {
             try element.set("AXSelected", kCFBooleanTrue)
         } else {
             do { try element.press() } catch is Element.NothingPressed { throw NothingDone("it can't be pressed") }
@@ -172,6 +183,9 @@ public final class AppHands {
             throw NothingDone("the words have a new line or tab in them")
         }
         let field = try focus(id)
+        // WhatsApp adds "(You)" itself, so its search doesn't find it.
+        let toSearch = draftsOnly && shown[id]?.item.name == "Search" && text.hasSuffix(" (You)")
+        let text = toSearch ? String(text.dropLast(" (You)".count)) : text
         for (place, part) in Self.parts(of: text).enumerated() {
             do { try mayType(in: field) } catch let why as NothingDone where place > 0 {
                 throw Element.Failed(description: "I stopped partway: \(why)")
@@ -181,6 +195,7 @@ public final class AppHands {
     }
 
     public func clearNow(_ id: Int) throws {
+        if draftsOnly, shown[id]?.item.name == "Search" { return try closeSearch() }
         let field = try focus(id)
         let length = (try field.value("AXValue") as? String ?? "").utf16.count
         guard length > 0 else { return }
@@ -193,6 +208,7 @@ public final class AppHands {
 
     public func keyNow(_ key: Step.Key) throws {
         try stop.check()
+        if draftsOnly { throw NothingDone("in this app I press no keys, because Return could send") }
         guard isInFront() else { throw NothingDone("the app isn't in front any more") }
         try send(key: CGKeyCode(key == .enter ? kVK_Return : kVK_Escape))
     }
@@ -200,18 +216,59 @@ public final class AppHands {
     private func focus(_ id: Int) throws -> Element {
         let (field, item) = try stillThere(id)
         guard item.kind == .field else { throw NothingDone("it isn't a box to type in") }
-        do { try field.set("AXFocused", kCFBooleanTrue) } catch { throw NothingDone("I couldn't click into it: \(error)") }
-        for _ in 0..<20 where try field.value("AXFocused") as? Bool != true { usleep(10_000) }
+        if draftsOnly, item.name == "Search" {
+            // WhatsApp's search opens when it is pressed.
+            do { try field.press() } catch { throw NothingDone("I couldn't open the search: \(error)") }
+        } else {
+            do { try field.set("AXFocused", kCFBooleanTrue) } catch { throw NothingDone("I couldn't click into it: \(error)") }
+        }
+        for _ in 0..<(draftsOnly ? 30 : 100) where try !hasCursor(field) { usleep(10_000) }
+        if draftsOnly, item.name == "Message", try !hasCursor(field) {
+            // After a search, WhatsApp moves the cursor only for a click. That types and sends nothing.
+            try stop.check()
+            try? field.press()
+            for _ in 0..<70 where try !hasCursor(field) { usleep(10_000) }
+        }
         try mayType(in: field)
         return field
     }
 
+    private func hasCursor(_ field: Element) throws -> Bool {
+        if try field.value("AXFocused") as? Bool == true { return true }
+        // WhatsApp's search box may not say so itself. Then the app is asked which box has it.
+        guard draftsOnly, let pid else { return false }
+        return try Element.app(pid).element("AXFocusedUIElement") == field
+    }
+
+    /// The only button Friday presses in WhatsApp. It empties the search and shows the whole list again.
+    private func closeSearch() throws {
+        try stop.check()
+        func look(_ element: Element, _ depth: Int) throws -> Element? {
+            guard depth < 30 else { return nil }
+            let values = try element.values(["AXRole", "AXDescription", "AXIdentifier", "AXChildren"])
+            if values["AXRole"] as? String == "AXButton", WhatsAppWindow.plain(values["AXDescription"] as? String ?? "") == "Close search" { return element }
+            // Someone's message could hold a button too.
+            if values["AXIdentifier"] as? String == "ChatMessagesTableView" { return nil }
+            for child in (values["AXChildren"] as? [AnyObject] ?? []).compactMap(Element.init) {
+                if let found = try look(child, depth + 1) { return found }
+            }
+            return nil
+        }
+        guard let button = try look(window(), 0) else { throw NothingDone("I don't see how to close the search") }
+        try button.press()
+    }
+
     /// Asked before every few letters: is the right app in front, and is the cursor in the right box?
-    private func mayType(in field: Element) throws {
+    func mayType(in field: Element) throws {
         try stop.check()
         guard isInFront() else { throw NothingDone("the app isn't in front any more") }
-        guard try field.value("AXFocused") as? Bool == true else { throw NothingDone("the cursor isn't in the box") }
+        guard try hasCursor(field) else { throw NothingDone("the cursor isn't in the box") }
         guard !IsSecureEventInputEnabled() else { throw NothingDone("a password box is in use somewhere on the Mac") }
+    }
+
+    private var draftsOnly: Bool {
+        if case .app(let app, _) = home { return app.draftsOnly }
+        return false
     }
 
     private func isInFront() -> Bool {
@@ -233,7 +290,7 @@ public final class AppHands {
     }
 
     /// Goes to this one app only, even if another comes to the front in that moment.
-    private func send(key: CGKeyCode, words: String? = nil) throws {
+    func send(key: CGKeyCode, words: String? = nil) throws {
         guard let pid else { throw NothingDone("no app is open yet") }
         for down in [true, false] {
             guard let event = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: down) else {
@@ -255,6 +312,10 @@ public final class AppHands {
     /// Moves a little less than one windowful, so that no row is skipped.
     public func scrollNow(_ direction: ScrollDirection) throws {
         try stop.check()
+        if draftsOnly {
+            guard let list = try find(WhatsAppWindow.list, in: window()) else { return }
+            return list.perform(direction == .down ? "AXScrollDownByPage" : "AXScrollUpByPage")
+        }
         guard let area = try scrollArea(in: window(), depth: 0) else { return }
         let list = try area.elements("AXContents")?.first ?? area.elements("AXChildren")?.first
         guard let bar = try area.element("AXVerticalScrollBar"), let at = try bar.value("AXValue") as? Double,
@@ -263,6 +324,16 @@ public final class AppHands {
         let step = part * 0.8 / (whole - part)
         let to = min(1, max(0, at + (direction == .down ? step : -step)))
         if to != at { try bar.set("AXValue", to as NSNumber) }
+    }
+
+    /// The one thing with this name from the app's maker.
+    func find(_ identifier: String, in element: Element, depth: Int = 0) throws -> Element? {
+        guard depth < 30 else { return nil }
+        if try element.value("AXIdentifier") as? String == identifier { return element }
+        for child in try element.elements("AXChildren") ?? [] {
+            if let found = try find(identifier, in: child, depth: depth + 1) { return found }
+        }
+        return nil
     }
 
     /// The first part of the window that scrolls and has rows in it.

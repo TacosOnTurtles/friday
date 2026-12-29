@@ -125,7 +125,13 @@ Each one must work 10 times out of 10 before the next.
 
   **Approved on 30 December 2026:** better than Freefall's. `./star` plays it. The star is the one from our own Freefall bar, with its rays and sparks. It lights the glass, the edge lights up as steps are proven, and at rest nothing is left. The voice and the tasks in it are made up. It draws 120 pictures a second with none late, but uses about a third of one processor core while it shows, in a test build: bring that down in 8.5.
 
-- [ ] **6.2 A chat app, drafts only.** The permit blocks sending. *First: a box that gives no answer must not be read as empty, in any app. Notes does this already.*
+- [x] **6.2 A chat app, drafts only.** The permit blocks sending. *First: a box that gives no answer must not be read as empty, in any app. Notes does this already.*
+
+  **How 6.2 went (WhatsApp, 30 December 2026).** 10 of 10 drafts held exactly the right words in the real app, in the user's chat with themself, about 4 seconds each, without AI. Each was taken out again and nothing was sent. With Claude on a pretend WhatsApp: 11 of 12 requests right; in the twelfth it asked who "the dentist" is instead of typing.
+  - It can't send there: the permit refuses a plan with Send or Return before it starts, and the hands press no Send button and no Return in WhatsApp.
+  - Friday finds a chat with WhatsApp's own search, and never takes a message with that name in it for the chat.
+  - Opening someone's chat can mark their messages as read, and typing can show "typing…" to them.
+  - Not tried yet: Claude and the real WhatsApp together, and other people's chats.
 - [ ] **6.3 Send to yourself.** It asks first.
 - [ ] **6.4 Send to someone else.** It asks first, and shows who and what.
 

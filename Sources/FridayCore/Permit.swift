@@ -63,7 +63,10 @@ extension Permit {
                 if target.kind == .row { place = nil }
             case .type(let field, _):
                 if let why = refusal(ofTypingIn: Item(.field, field), place: place) { no(why) }
-            case .key: if !actions.contains(.press) { no("the permit doesn't allow pressing") }
+            case .key(let key):
+                if !actions.contains(.press) { no("the permit doesn't allow pressing") }
+                // Return can send. Elsewhere the screen decides, just before the press.
+                if key == .enter, Self.draftsOnly.contains(where: { sameName($0, app ?? "") }) { no("the permit allows drafts only") }
             case .check(let check): place = check.place(after: place)
             case .open, .read, .ask, .done: break
             }
