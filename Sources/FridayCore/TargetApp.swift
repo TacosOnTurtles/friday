@@ -23,6 +23,8 @@ public protocol TargetApp {
     func type(_ text: String, into id: Int) async throws
     func clear(_ id: Int) async throws
     func key(_ key: Step.Key) async throws
+    /// Moves the cursor out of a one-line box, so that the app keeps what was typed. False if there was none.
+    func leaveBox() async throws -> Bool
 
     /// Moves the main list by about one windowful. At either end it stays put.
     func scroll(_ direction: ScrollDirection) async throws
@@ -30,4 +32,8 @@ public protocol TargetApp {
     /// Time since some fixed moment. A pretend app has made-up time.
     var now: Duration { get }
     func wait(_ time: Duration) async throws
+}
+
+extension TargetApp {
+    public func leaveBox() async throws -> Bool { false }
 }

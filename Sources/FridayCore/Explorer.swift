@@ -1,0 +1,230 @@
+/// Works in an app nobody prepared: the AI plans the next few steps, plain code does and checks
+/// them, and when a new screen comes up, it is asked again.
+///
+/// Here Friday never sends, deletes, pays or signs in. That needs a prepared app.
+public struct Explorer: Sendable {
+    public enum Outcome: Equatable, Sendable {
+        /// With a recipe if it can be repeated. `usedAI` is false if it already was one.
+        case done(String, recipe: Recipe?, usedAI: Bool)
+        case need(String)
+        case cannot(String)
+        case stopped(String)
+    }
+
+    public let brain: any Brain
+    public let app: String
+    public let privacy: Privacy
+    public var runner = Runner()
+    /// How many times the AI may be asked for one task.
+    public var mostTurns = 7
+
+    public init(brain: any Brain, app: String, said: String, ownNames: some Sequence<String>) {
+        self.brain = brain
+        self.app = app
+        self.said = said
+        privacy = Privacy(ownNames: ownNames, said: said)
+    }
+
+    private let said: String
+
+    public func request(after done: [String], on screen: Screen) -> Planner.Sent {
+        var prompt = "The user said: \(quoted(said))\nThe app is \(quoted(app)). It is open.\n"
+        prompt += done.isEmpty ? "Nothing was done yet.\n" : "So far:\n" + done.joined(separator: "\n") + "\n"
+        prompt += "\nOn its screen now:\n" + privacy.describe(screen)
+        return Planner.Sent(system: Self.instructions, prompt: prompt)
+    }
+
+    /// `sending` hears exactly what goes to the AI, just before. `report` hears about each finished step.
+    public func run(
+        in real: some TargetApp, knowing recipes: Recipes = Recipes(), sending: (Planner.Sent) throws -> Void = { _ in }, report: (Plan.Line, String) -> Void = { _, _ in }
+    ) async -> Outcome {
+        let target = Plain(app: real)
+        var done: [String] = []
+        var setbacks = 0
+        var worked: [Plan] = []
+        do {
+            try await target.open(app)
+            if let plans = recipes.plans(for: said, app: app) {
+                var again = runner
+                again.mustChange = false
+                for plan in plans {
+                    _ = try await steady(target)
+                    var steps: [String] = []
+                    let result = await again.run(plan, permit: permit(for: plan), alreadyOpen: true, in: target, agree: { _ in false }, report: { line, proof in
+                        steps.append("\(line.step)")
+                        report(line, proof)
+                    })
+                    done += steps
+                    if case .done(let summary) = result {
+                        guard try await isKept(plan, in: target) else { return .stopped(Self.notKept) }
+                        return .done(summary, recipe: nil, usedAI: false)
+                    }
+                    guard case .paused = result else {
+                        try Task.checkCancellation()
+                        // If nothing was done yet, it is a fresh start.
+                        if case .stopped(let stop) = result, stop.unproven == nil, done.isEmpty { break }
+                        // The app changed. The AI goes on from here, and is told what was done.
+                        if case .stopped(let stop) = result { done.append(Self.setback(stop)) }
+                        setbacks += 1
+                        break
+                    }
+                }
+            }
+            for _ in 0..<mostTurns {
+                guard case .screen(let screen) = try await steady(target) else { return .stopped("I couldn't read the screen") }
+                let sent = request(after: done, on: screen)
+                try sending(sent)
+                let answer = try await brain.answer(system: sent.system, prompt: sent.prompt)
+                try Task.checkCancellation()
+                let plan: Plan
+                do {
+                    switch try Planner.read(answer.text, mayLook: true) {
+                    case .need(let question): return .need(question)
+                    case .cannot(let why): return .cannot(why)
+                    case .plan(let read): plan = read
+                    }
+                    try mustProve(plan)
+                } catch let why as PlanRefused {
+                    setbacks += 1
+                    guard setbacks < 3 else { return .stopped("the AI's plan isn't one I can follow: \(why)") }
+                    done.append("Your last plan was refused and not started: \(why)")
+                    continue
+                }
+                var steps: [String] = []
+                let result = await runner.run(plan, permit: permit(for: plan), alreadyOpen: true, in: target, agree: { _ in false }, report: { line, proof in
+                    steps.append("\(line.step)")
+                    report(line, proof)
+                })
+                done += steps
+                switch result {
+                case .done(let summary):
+                    guard try await isKept(plan, in: target) else { return .stopped(Self.notKept) }
+                    worked.append(plan)
+                    // After a wrong turn, the steps aren't worth repeating.
+                    return .done(summary, recipe: setbacks == 0 ? Recipe(said: said, app: app, plans: worked) : nil, usedAI: true)
+                case .paused: worked.append(plan)
+                case .refused(let why):
+                    setbacks += 1
+                    guard setbacks < 3 else { return .stopped("that isn't allowed in an app I don't know: \(why)") }
+                    done.append("Your last plan was refused and not started: \(why)")
+                case .stopped(let stop):
+                    try Task.checkCancellation()
+                    setbacks += 1
+                    guard setbacks < 3 else { return .stopped("\(stop)") }
+                    done.append(Self.setback(stop))
+                }
+            }
+            return .stopped("it took too many steps")
+        } catch is CancellationError { return .stopped("it was told to stop") } catch { return .stopped("\(error)") }
+    }
+
+    private static let notKept = "it looked done, but after I left the box it didn't show any more. Please check it"
+
+    /// Many apps keep what was typed only when you leave the box. So Friday leaves it, and looks at the proof again.
+    private func isKept(_ plan: Plan, in target: some TargetApp) async throws -> Bool {
+        guard try await target.leaveBox() else { return true }
+        guard case .screen(let screen) = try await steady(target) else { return false }
+        return plan.lines.allSatisfy { line in
+            guard case .check(.see(let field, let value?)) = line.step, field.kind == .field, !value.isEmpty else { return true }
+            // The box may be gone, with its words now in the list.
+            return screen.items.contains { $0.value.map(folded) == folded(value) || folded($0.name).contains(folded(value)) }
+        }
+    }
+
+    /// The reason may hold names from the screen, so the AI gets only its own step back.
+    private static func setback(_ stop: Stop) -> String {
+        "This step didn't work: \((stop.unproven ?? stop.line).step)" + (stop.unproven == nil ? "" : ". It may have done something, so look at the screen before you repeat anything.")
+    }
+
+    /// Only names you said or that belong to the app, and nothing risky at all.
+    private func permit(for plan: Plan) -> Permit {
+        let names = plan.lines.compactMap { line -> String? in
+            switch line.step {
+            case .press(let target), .maybePress(let target), .check(.see(let target, _)), .check(.gone(let target)):
+                target.kind == .row || target.kind == .title ? target.name : nil
+            case .open, .type, .key, .read, .ask, .done, .look: nil
+            }
+        }
+        return Permit(app: app, people: names.filter(privacy.mayShow), actions: [.press, .type])
+    }
+
+    /// "Done" counts only after something on the screen proved it.
+    private func mustProve(_ plan: Plan) throws {
+        guard case .done? = plan.lines.last?.step, !plan.lines.contains(where: { $0.step.isCheck }) else { return }
+        throw PlanRefused(problems: [.init(line: plan.lines[0].number, reason: "nothing proves that it is done; put a see line before done")])
+    }
+
+    /// The screen once two looks in a row agree, so that one still sliding in isn't used.
+    private func steady(_ target: some TargetApp) async throws -> Look {
+        var last: Look?
+        return try await Patience(limit: runner.limit, pause: runner.pause).keepTrying(in: target) {
+            let now = try await target.carefulLook()
+            defer { last = now }
+            if case .screen = now, now == last { return .settled(now) }
+            return .notYet(now)
+        }
+    }
+
+    static let instructions = """
+        You control a Mac app for the user, a few steps at a time. A program does your steps and checks each one. You have never seen this app before, so go by the names on its screen. Names that may be private are hidden from you, and only counted.
+
+        Answer with one of these three, and nothing else. No explanation, no code marks.
+        1. The next steps.
+        2. need "question": only if something is missing that only the user knows. One short question.
+        3. cannot "reason": if this app can't do it, or if it needs sending, deleting, paying or signing in, which is not allowed here.
+
+        One step per line:
+        press KIND "name"
+        type field "name" "text"
+        look "what you expect to see"
+        done "what was done"
+        And checks:
+        see KIND "name"
+        see KIND "name" = "value"
+        gone KIND "name"
+        KIND is button, field, checkbox, tab, row, link, menuitem or text. Inside quotes, write " as \\" and \\ as \\\\.
+
+        Rules:
+        - Press and type only things on the screen now, with exactly that kind and name, or things whose name the user said.
+        - After every press and type, the next line is a check, or look. Use look whenever you can't know what the screen will show. It must be the last line, and then you get the new screen.
+        - The last line is look or done. Say done only after a see line that proves the user's whole request, such as see text "milk" or see field "Title" = "milk". Never say done for something you didn't prove.
+        - A checkbox is "on" or "off": see checkbox "Dark mode" = "on". Press it only if it isn't right yet.
+        - type works only in an empty box. It doesn't press Return. After typing, press the button that keeps it, if there is one.
+        - Do only what the user asked. Don't change anything else. If a step didn't work, try another way once.
+        - Write text as the user gave it, in their language.
+
+        Example of an answer:
+        press button "New Item"
+        look "a box for the name"
+        """
+}
+
+/// An unknown app can have many headings, and none of them says who would get a message. So here
+/// they are plain text. Nothing can be sent in such an app, which is what the rule about titles is for.
+private struct Plain<App: TargetApp>: TargetApp {
+    let app: App
+
+    func look() async throws -> Screen {
+        var count: [String: Int] = [:]
+        return Screen(try await app.look().items.map { item in
+            var item = item
+            if item.kind == .title { item.kind = .text }
+            // Forms often have boxes with the same name. The second one becomes "Name (2)".
+            if item.kind == .field {
+                let before = count[folded(item.name), default: 0]
+                count[folded(item.name)] = before + 1
+                if before > 0 { item.name = item.name.split(separator: " ").joined(separator: " ") + " (\(before + 1))" }
+            }
+            return item
+        })
+    }
+    func open(_ name: String) async throws { try await app.open(name) }
+    func press(_ id: Int) async throws { try await app.press(id) }
+    func type(_ text: String, into id: Int) async throws { try await app.type(text, into: id) }
+    func clear(_ id: Int) async throws { try await app.clear(id) }
+    func key(_ key: Step.Key) async throws { try await app.key(key) }
+    func leaveBox() async throws -> Bool { try await app.leaveBox() }
+    func scroll(_ direction: ScrollDirection) async throws { try await app.scroll(direction) }
+    var now: Duration { app.now }
+    func wait(_ time: Duration) async throws { try await app.wait(time) }
+}

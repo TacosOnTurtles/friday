@@ -3,7 +3,7 @@ import Carbon.HIToolbox
 import FridayCore
 
 /// An app that Friday's hands may touch. There is no way to make another one from
-/// outside this file, so the ones listed here are the only apps they can reach.
+/// outside this file: there are the ones listed here, and apps that `other` lets through.
 public struct AllowedApp: Sendable {
     /// What a plan calls it.
     let name: String
@@ -23,11 +23,21 @@ public struct AllowedApp: Sendable {
         case Self.calculator.bundleID: CalculatorWindow.named(window)
         case Self.notes.bundleID: NotesWindow.onlyWhatIsNeeded(window)
         case Self.whatsapp.bundleID: WhatsAppWindow.onlyWhatIsNeeded(window)
-        default: window
+        default: isPrepared ? window : OtherWindow.named(window)
         }
     }
 
-    private init(name: String, bundleID: String, onlyToYou: Bool = false) {
+    /// An app nobody prepared. `nil` for the ones that Friday never touches, and for the ones it knows better.
+    public static func other(_ app: InstalledApp) -> AllowedApp? {
+        let known = [practice, calculator, notes, whatsapp].map(\.bundleID)
+        guard !InstalledApp.never.contains(app.bundleID), !known.contains(app.bundleID) else { return nil }
+        return AllowedApp(name: app.name, bundleID: app.bundleID, isPrepared: false)
+    }
+
+    let isPrepared: Bool
+
+    private init(name: String, bundleID: String, onlyToYou: Bool = false, isPrepared: Bool = true) {
+        self.isPrepared = isPrepared
         self.onlyToYou = onlyToYou
         self.name = name
         self.bundleID = bundleID
@@ -122,6 +132,19 @@ public final class AppHands {
         throw NothingDone("it showed no window")
     }
 
+    /// For finding out why an unknown app didn't work: how its window is built, without your words.
+    public static func describeOther(_ app: InstalledApp) async throws -> String {
+        guard let allowed = AllowedApp.other(app) else { throw NothingDone("I never touch that") }
+        let hands = AppHands(allowed, at: app.url, stop: StopSignal())
+        try await hands.open(app.name)
+        var left = 3000
+        let start = ContinuousClock.now
+        let node = try hands.window().node(&left)
+        let windowTime = ContinuousClock.now - start
+        let menus = try Element.app(hands.pid ?? 0).menuItems().count
+        return "window \(windowTime), all \(ContinuousClock.now - start), \(3000 - left) things, \(menus) commands\n" + Discreet.outline(node)
+    }
+
     public func read() throws -> Screen {
         try stop.check()
         var left = 3000
@@ -133,7 +156,10 @@ public final class AppHands {
             if let sent, WhatsAppWindow.count(sent.words, in: node) > sent.before { arrived = Item(.text, sent.words) }
         }
         if case .app(let app, _) = home { node = app.tidied(node) }
-        let found = WindowReader.read(node)
+        var found = WindowReader.read(node, deep: isUnknown)
+        if isUnknown, let pid {
+            found += try Element.app(pid).menuItems().map { .init(item: Item(.menuitem, $0.name), handle: $0.handle) }
+        }
         shown = [:]
         return Screen(try found.map { found in
             var item = found.item
@@ -165,7 +191,9 @@ public final class AppHands {
         if onlyToYou, item.kind != .row { try getReadyToSend(item) }
         try stop.check()
         if item.kind == .row, !onlyToYou {
-            try element.set("AXSelected", kCFBooleanTrue)
+            do { try element.set("AXSelected", kCFBooleanTrue) } catch where isUnknown {
+                do { try element.press() } catch is Element.NothingPressed { throw NothingDone("it can't be pressed") }
+            }
         } else {
             do { try element.press() } catch is Element.NothingPressed { throw NothingDone("it can't be pressed") }
         }
@@ -191,7 +219,10 @@ public final class AppHands {
         var node = try? element.node(&left)
         // The box in Notes has no name of its own, so it gets one here too.
         if let plain = node, case .app(let app, _) = home { node = app.tidied(plain) }
-        let now = node.map(WindowReader.read)?.first?.item
+        let now = node.map { WindowReader.read($0) }?.first?.item
+        // Alone, a box without a name can't know its number.
+        if isUnknown, let now, now.kind == .field, item.name.hasPrefix(OtherWindow.unnamed), now.name.hasPrefix(OtherWindow.unnamed) { return (element, item) }
+        if isUnknown, let now, now.kind == item.kind, item.kind == .menuitem, now.name.replacingOccurrences(of: "…", with: "") == item.name { return (element, item) }
         guard let now, now.kind == item.kind, now.name == item.name else {
             throw NothingDone("it changed just before I touched it")
         }
@@ -236,6 +267,16 @@ public final class AppHands {
         try send(key: CGKeyCode(key == .enter ? kVK_Return : kVK_Escape))
     }
 
+    /// With Tab, which never sends. In a big text box Tab would be typed, and those keep their words anyway.
+    public func leaveBox() async throws -> Bool {
+        try stop.check()
+        guard isUnknown, let pid, isInFront(), let box = try Element.app(pid).element("AXFocusedUIElement"),
+            let role = try box.value("AXRole") as? String, role == "AXTextField" || role == "AXComboBox"
+        else { return false }
+        try send(key: CGKeyCode(kVK_Tab))
+        return true
+    }
+
     private func focus(_ id: Int) throws -> Element {
         let (field, item) = try stillThere(id)
         guard item.kind == .field else { throw NothingDone("it isn't a box to type in") }
@@ -245,12 +286,17 @@ public final class AppHands {
         } else {
             do { try field.set("AXFocused", kCFBooleanTrue) } catch { throw NothingDone("I couldn't click into it: \(error)") }
         }
-        for _ in 0..<(onlyToYou ? 30 : 100) where try !hasCursor(field) { usleep(10_000) }
+        for _ in 0..<(onlyToYou || isUnknown ? 30 : 100) where try !hasCursor(field) { usleep(10_000) }
         if onlyToYou, item.name == "Message", try !hasCursor(field) {
             // After a search, WhatsApp moves the cursor only for a click. That types and sends nothing.
             try stop.check()
             try? field.press()
             for _ in 0..<70 where try !hasCursor(field) { usleep(10_000) }
+        }
+        if isUnknown, try !hasCursor(field) {
+            try stop.check()
+            try? field.press()
+            for _ in 0..<50 where try !hasCursor(field) { usleep(10_000) }
         }
         try mayType(in: field)
         return field
@@ -259,7 +305,7 @@ public final class AppHands {
     private func hasCursor(_ field: Element) throws -> Bool {
         if try field.value("AXFocused") as? Bool == true { return true }
         // WhatsApp's search box may not say so itself. Then the app is asked which box has it.
-        guard onlyToYou, let pid else { return false }
+        guard onlyToYou || isUnknown, let pid else { return false }
         return try Element.app(pid).element("AXFocusedUIElement") == field
     }
 
@@ -291,6 +337,11 @@ public final class AppHands {
 
     private var onlyToYou: Bool {
         if case .app(let app, _) = home { return app.onlyToYou }
+        return false
+    }
+
+    private var isUnknown: Bool {
+        if case .app(let app, _) = home { return !app.isPrepared }
         return false
     }
 

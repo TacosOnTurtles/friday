@@ -168,6 +168,7 @@ extension Element {
         if WindowReader.rolesWithWords.contains(node.role), node.subrole != "AXSecureTextField" {
             node.value = try self.words()
         }
+        if node.role == "AXCheckBox" || node.role == "AXSwitch" { node.value = (try value("AXValue") as? NSNumber)?.stringValue }
         // A list says which of its rows can be seen. The rest are off the screen.
         let children = (values["AXVisibleRows"] ?? values["AXChildren"]) as? [AnyObject] ?? []
         node.children = try children.compactMap(Element.init).map { try $0.node(&left) }
