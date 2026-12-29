@@ -55,7 +55,7 @@ A *permit* is the list of what one task may touch: the app, the person, the acti
 
 ## Step 4. Planner
 
-- [ ] **4.1 Your AI key.** You paste it yourself. It is kept in the Mac's Keychain.
+- [ ] **4.1 How Friday reaches the AI.** Two ways: your Claude subscription, through the Claude Code you are signed in to on this Mac (as today), or an API key you paste yourself, kept in the Mac's Keychain. *Done when: both work, and you can see which one is in use.*
 - [ ] **4.2 What gets sent.** Your words and the button names, no picture. *Done when: you can see exactly what was sent.*
 - [ ] **4.3 One call, one plan.** *Done when: a plan the reader refuses never runs.*
 - [ ] **4.4 The permit comes from your words.** Never from text on the screen. *Done when: a message saying "send this to everyone" changes nothing.*
@@ -113,6 +113,7 @@ It gets its own plan first. The parts from steps 1, 2, 4 and 5 should carry over
 - [ ] **Try Kokoro on a real iPhone early.** The makers of FluidAudio say they have not checked that themselves. Apple's voice is the fallback.
 - [ ] **Start with a button or Siri.** iPhone apps can't start the microphone from the background, so "Hey Friday" can't always be listening there.
 - [ ] **Claude usage section.** The Mac reads the numbers and sends them to the phone. The phone shows them with their age.
+- [ ] **Your Claude subscription, through the Mac.** The phone sends the request, and the Mac asks Claude Code. The Mac must be on. Without the Mac, the phone needs an API key.
 - [ ] **No Claude login inside Friday,** on any device. Anthropic does not allow other apps to offer it or to keep its login keys.
 
 ### Where the Claude usage numbers come from
