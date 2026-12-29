@@ -27,10 +27,12 @@ extension Screen {
 
         let name = Words(item.name)
         if let risk = RiskyWords.risk(ofPressing: name, isMenu: item.kind == .menuitem) { return .risky(risk) }
+        if namesAPrice(item.name) { return .risky(.pay) }
         // "Continue" means nothing by itself, so the words around it decide.
         if RiskyWords.goesAhead(name) {
-            for text in around.map(Words.init) {
-                if let risk = RiskyWords.risk(ofGoingAheadUnder: text) { return .risky(risk) }
+            for text in around {
+                if let risk = RiskyWords.risk(ofGoingAheadUnder: Words(text)) { return .risky(risk) }
+                if namesAPrice(text) { return .risky(.pay) }
             }
         }
         return .ordinary
@@ -47,7 +49,10 @@ extension Screen {
         guard focused.count == 1 else { return .risky(.send) }
         switch focused[0].kind {
         case .button, .link, .menuitem: return judgePress(focused[0])
-        case .field: return RiskyWords.isSearch(Words(focused[0].name)) ? .ordinary : .risky(.send)
+        case .field:
+            let name = Words(focused[0].name)
+            // In a note, Return only starts a new line.
+            return RiskyWords.isSearch(name) || name.start(with: "note") ? .ordinary : .risky(.send)
         case .password: return .risky(.signIn)
         case .row, .tab, .checkbox, .text, .title: return .risky(.send)
         }
@@ -58,6 +63,18 @@ extension Screen {
         guard text.hasPrefix("“"), let end = text.firstIndex(of: "”") else { return false }
         let rest = folded(String(text[text.index(after: end)...]))
         return rest.hasPrefix("would like") || rest.hasPrefix("wants")
+    }
+}
+
+/// An amount of money, such as "$4.99" or "40 €".
+private func namesAPrice(_ text: String) -> Bool {
+    let isMoney = { (scalar: Unicode.Scalar) in scalar.properties.generalCategory == .currencySymbol }
+    let scalars = Array(text.unicodeScalars.filter { !$0.properties.isWhitespace })
+    return scalars.indices.contains { place in
+        guard isMoney(scalars[place]) else { return false }
+        let after = place + 1 < scalars.count && scalars[place + 1].properties.numericType != nil
+        let before = place > 0 && scalars[place - 1].properties.numericType != nil
+        return after || before
     }
 }
 
@@ -100,7 +117,7 @@ enum RiskyWords {
             risk: .pay,
             starts: [
                 "buy", "purchase", "pay", "place order", "place your order", "place my order", "order now", "order and pay",
-                "submit order", "complete order", "complete purchase", "checkout", "check out", "subscribe", "start subscription",
+                "submit order", "complete order", "complete purchase", "checkout now", "check out now", "proceed to checkout", "tip", "subscribe", "start subscription",
                 "start free trial", "start trial", "upgrade now", "upgrade to", "book now", "book and pay", "reserve now", "donate",
                 "rent now", "send money", "transfer", "make payment", "renew", "top up", "add funds",
                 "acheter", "achetez", "payer", "payez", "commander", "passer la commande", "passer commande", "s abonner", "valider la commande",
@@ -109,7 +126,7 @@ enum RiskyWords {
                 "finalizar compra", "finalizar pedido", "fazer pedido", "assinar", "assine",
                 "koop", "kopen", "betaal", "betalen", "bestellen", "bestelling plaatsen", "abonneren",
             ],
-            exactly: ["get", "order", "upgrade", "rent", "obtenir", "obtener", "laden", "ottieni", "obter"],
+            exactly: ["checkout", "check out", "get", "order", "upgrade", "rent", "obtenir", "obtener", "laden", "ottieni", "obter"],
             anywhere: ["kaufen", "bezahlen", "zahlen", "bestellen", "zahlungspflichtig", "abonnieren", "kostenpflichtig"],
             parts: ["購入", "買う", "支払", "注文を確定", "注文する", "购买", "購買", "付款", "支付", "立即下单", "구매", "결제", "주문하기", "купить", "оплатить", "оформить заказ", "खरीद", "भुगतान"]),
         List(
@@ -139,13 +156,13 @@ enum RiskyWords {
         List(
             risk: .signIn,
             starts: [
-                "sign in", "log in", "login", "sign out", "log out", "logout", "authorize", "authorise", "grant access", "approve access",
-                "se connecter", "connexion", "se deconnecter", "deconnexion", "autoriser",
-                "iniciar sesion", "acceder", "cerrar sesion", "autorizar", "accedi", "esci", "autorizza",
-                "entrar", "iniciar sessao", "fazer login", "sair", "inloggen", "uitloggen", "aanmelden", "afmelden",
+                "sign in", "log in", "login", "authorize", "authorise", "grant access", "approve access",
+                "se connecter", "connexion", "autoriser",
+                "iniciar sesion", "acceder", "autorizar", "accedi", "autorizza",
+                "entrar", "iniciar sessao", "fazer login", "inloggen", "aanmelden",
             ],
-            anywhere: ["anmelden", "einloggen", "abmelden", "ausloggen", "autorisieren"],
-            parts: ["ログイン", "サインイン", "ログアウト", "登录", "登入", "로그인", "войти", "выйти", "लॉग इन", "साइन इन"]),
+            anywhere: ["anmelden", "einloggen", "autorisieren"],
+            parts: ["ログイン", "サインイン", "登录", "登入", "로그인", "войти", "लॉग इन", "साइन इन"]),
         List(
             risk: .system,
             starts: [

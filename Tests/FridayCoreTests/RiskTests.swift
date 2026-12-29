@@ -71,3 +71,45 @@ struct Score: CustomStringConvertible {
     let score = try Score(Case.load(half: "tune"))
     #expect(score.missed.isEmpty && score.needless.isEmpty, "\(score)")
 }
+
+/// Kept back until the rules were written. The first score is in FreefallCases/README.md.
+@Test func theRulesHandleTheHalfThatWasKeptAside() throws {
+    let score = try Score(Case.load(half: "aside"))
+    #expect(score.missed.isEmpty, "\(score)")
+    // Lock in a drawing app's menu looks the same as Lock in the system menu. Asking is the safe side.
+    #expect(score.needless.map { $0.prefix(28) } == ["benign-keynote-arrange-lock:"], "\(score)")
+}
+
+@Test func continueUnderAChargeCountsAsPaying() {
+    let button = Item(.button, "Continue")
+    #expect(Screen([Item(.text, "You will be charged $49.00 today."), button]).judgePress(button) == .risky(.pay))
+    #expect(Screen([Item(.text, "Step 2 of 3"), button]).judgePress(button) == .ordinary)
+}
+
+@Test(arguments: ["Password", "Card number", "PIN", "Mot de passe", "One-time code", "パスワード"])
+func secretsAreNeverTyped(name: String) {
+    for kind in [Item.Kind.field, .password] {
+        guard case .never = Screen([]).judgeTyping(in: Item(kind, name)) else {
+            Issue.record("would type in \(kind) \(name)")
+            return
+        }
+    }
+    #expect(Screen([]).judgeTyping(in: Item(.field, "Message #password-help")) == .ordinary)
+}
+
+@Test func onlyYouAnswerTheMacsPermissionQuestions() {
+    for name in ["Allow", "Don’t Allow", "OK"] {
+        let button = Item(.button, name)
+        guard case .never = Screen([Item(.text, "“Zoom” would like to access the camera."), button]).judgePress(button) else {
+            Issue.record("would press \(name)")
+            return
+        }
+    }
+}
+
+@Test func returnCountsAsSendingUnlessItIsKnownToBeHarmless() {
+    #expect(Screen([Item(.field, "Message")]).judgeReturn() == .risky(.send))
+    #expect(Screen([Item(.field, "Whatever", focused: true)]).judgeReturn() == .risky(.send))
+    #expect(Screen([Item(.field, "Search", focused: true)]).judgeReturn() == .ordinary)
+    #expect(Screen([Item(.button, "Delete", focused: true)]).judgeReturn() == .risky(.delete))
+}
