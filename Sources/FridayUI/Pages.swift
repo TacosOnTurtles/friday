@@ -727,10 +727,10 @@ struct PrivacyPage: View {
                     side("Goes to \(brain?.name ?? "the AI")", "arrow.up.right", theme.warn, ["Your words, and the date", "Names of an app's own buttons and boxes", "What you two said in the last 10 minutes"] + (model.permissions[.screen] == true ? ["One picture of a window when it is stuck, with private things covered"] : []))
                     if let live = model.live {
                         Hairline().padding(.leading, -16)
-                        side("Goes to \(live.name)", "arrow.up.right", theme.warn, ["The same as above, in an app Friday doesn't know"] + (model.settings.talksLive ? ["Your voice, while you talk live", "What you two said in the last 10 minutes", "How each task ended"] : []))
+                        side("Goes to \(live.name)", "arrow.up.right", theme.warn, ["The same as above, in an app Friday doesn't know"] + (model.settings.talksLive ? ["Your voice, while you talk live", "What you two said in the last 10 minutes", "How each task ended, with the names in it"] : []))
                     }
                     Hairline().padding(.leading, -16)
-                    side("Stays on this Mac", "lock.fill", theme.good, (model.settings.talksLive && model.live != nil ? [] : ["Your voice"]) + ["Names of people, notes and lists that you didn't say", "What is typed in a box", "Passwords", "How full your memory, battery and disk are"])
+                    side("Stays on this Mac", "lock.fill", theme.good, (model.settings.talksLive && model.live != nil ? [] : ["Your voice"]) + ["Names of people, notes and lists that you didn't say", "What is typed in a box", "Passwords"] + (model.settings.talksLive && model.live != nil ? [] : ["How full your memory, battery and disk are"]))
                 }
             }
             Part("Last request", note: model.lastSent == nil ? nil : "Nothing else was sent with it.") {

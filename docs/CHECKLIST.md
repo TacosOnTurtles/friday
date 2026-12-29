@@ -176,20 +176,20 @@ Friday works without any of these. Each key adds a choice for one job: the brain
 - [x] **9.1 One place for keys.** Paste, test, remove. Kept in the Mac's Keychain, never in a file or a log. *Done when: a wrong key says so at once, in plain words.* *A wrong key was refused by all six services.*
 - [ ] **9.2 Brain keys.** Claude comes in 4.1. Then OpenAI, Google and OpenRouter, one at a time. *Done when: each one passes the same 20 requests as in 4.6.* *Built. Needs your keys to test.*
 - [ ] **9.3 Voice keys.** ElevenLabs first, then Hugging Face. *Done when: if the key fails or the internet is off, Friday goes on with Kokoro.* *Built. Needs your keys to test.*
-- [ ] **9.4 Live talk keys.** Google's live voice and OpenAI's, one at a time. You can talk over it, as in Skydive. It only listens and talks: every task still goes through the plan, the permit and the checker. *Done when: it can't do anything the permit refuses.* *Not built. It can't be tested without a key.*
+- [ ] **9.4 Live talk.** Google's live voice and OpenAI's, with your own key. You can talk over it, as in Skydive. It only listens and talks: it can say that you want something done, but not what. Friday takes your own words, and the plan, the permit, the checker and the question before sending stay. *Done when: it can't do anything the permit refuses.* *Built on 30 Dec 2026. Tested only against a made-up service on this Mac: no real key, no microphone and no echo removal yet.*
 - [x] **9.5 Say what leaves the Mac.** For each choice: what is sent, and to which company, before it is switched on. *Shown under each choice.*
 - [ ] **9.6 What it costs.** Every key's use shows up in 8.9. *Built for the brains. Needs your keys to test.*
 
 ## Step 10. Three ways to do a task
 
-The order: 1. memory, 2. Claude asked once, 3. live, for an app nobody prepared. The first that fits is used. Whatever suggests a step, the permit decides, the checker proves, and Friday asks before it sends.
+The order: 1. memory, 2. Claude asked once, 3. live, for an app nobody prepared. The first that fits is used, and Claude step by step is behind live. Whatever suggests a step, the permit decides, the checker proves, and Friday asks before it sends.
 
 - [x] **10.1 Memory, no AI.** Saved steps are repeated. *Built in steps 5 and 6.5.*
 - [x] **10.2 Claude, asked once.** In Calculator, Notes and WhatsApp, Claude writes the whole plan once. *Built in steps 4 and 6.*
-- [ ] **10.3 Time it first.** The same tasks in one unknown app: Claude as now (a few steps, a new look, up to 9 times), Claude in one open connection, and a live model. *Done when: we know the seconds, the cost and the mistakes of each. If live isn't clearly faster, it isn't built. Needs a live key.*
-- [ ] **10.4 Live suggests the next step.** Through one open connection. It gets the same as Claude does: your words and button names, private names hidden. No video of the screen. One covered picture only when names are missing. *Done when: it passes the unknown-app tests from 6.5, and can't do anything the permit refuses.*
-- [ ] **10.5 Without a live key, or when it fails,** Claude goes on as today. *Done when: pulling the network plug mid-task ends safely.*
-- [ ] **10.6 The app says which way it used,** and Privacy says what goes to the live service.
+- [ ] **10.3 Time it.** The same tasks in one unknown app: Claude as now (a few steps, a new look, up to 9 times) and a live model. *Done when: we know the seconds, the cost and the mistakes of each. Decided on 30 Dec 2026: live is built before this, because nobody has a key yet. Until then nobody says that it is faster.*
+- [ ] **10.4 Live suggests the next step.** Through one open connection. It gets the same as Claude does: your words and button names, private names hidden. No video and no picture of the screen. *Built. Over a made-up service whole tasks work with both companies' messages, and a forbidden step is refused. Not tried with a real key.*
+- [x] **10.5 Without a live key, or when it fails,** Claude goes on as today. *Tested: the connection was cut in the middle of a task, and the other brain finished it. The same after a nonsense answer.*
+- [x] **10.6 The app says which way it used,** in Activity, and Privacy says what goes to the live service.
 
 ## Step 11. Releases
 

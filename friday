@@ -64,7 +64,7 @@ if ! cmp -s "$new" .build/friday-app.signed || ! codesign --verify "$app" 2>/dev
 <key>LSUIElement</key><true/>
 <key>NSHighResolutionCapable</key><true/>
 <key>CFBundleIconFile</key><string>Friday</string>
-<key>NSMicrophoneUsageDescription</key><string>To hear what you want done. The sound stays on this Mac.</string>
+<key>NSMicrophoneUsageDescription</key><string>To hear what you want done. The sound stays on this Mac unless you turn on live talk.</string>
 <key>NSSpeechRecognitionUsageDescription</key><string>To turn Hindi, Marathi and other languages into text, on this Mac only.</string>
 </dict></plist>
 P
