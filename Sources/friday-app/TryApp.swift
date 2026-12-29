@@ -29,7 +29,7 @@ extension FridayApp {
                     let began = Date()
                     model.act.getSpeech()
                     while let part = model.speechReady, part < 1 { try? await Task.sleep(for: .milliseconds(200)) }
-                    print("ears and voice in \(Int(Date().timeIntervalSince(began))) s, trouble: \(model.speechTrouble ?? "none")")
+                    print("ears and voice \(String(describing: model.speechReady)) in \(Int(Date().timeIntervalSince(began))) s, trouble: \(model.speechTrouble ?? "none")")
                     continue
                 }
                 if let page = Page(rawValue: words) {
