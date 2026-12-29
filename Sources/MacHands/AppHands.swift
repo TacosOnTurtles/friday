@@ -1,0 +1,283 @@
+import AppKit
+import Carbon.HIToolbox
+import FridayCore
+
+/// An app that Friday's hands may touch. There is no way to make another one from
+/// outside this file, so for now the practice window is the only app they can reach.
+public struct AllowedApp: Sendable {
+    /// What a plan calls it.
+    let name: String
+    let bundleID: String
+
+    public static let practice = AllowedApp(name: "Chat", bundleID: "dev.friday.practice")
+
+    private init(name: String, bundleID: String) {
+        self.name = name
+        self.bundleID = bundleID
+    }
+}
+
+/// Reads, presses and types in one real app.
+public final class AppHands {
+    private enum Home {
+        case app(AllowedApp, at: URL)
+        /// The window checks itself. It isn't in front then, so that isn't asked.
+        case thisProcess
+    }
+
+    private let home: Home
+    private let stop: StopSignal
+    private var pid: pid_t?
+    /// What the last look found, by `Item.id`.
+    private var shown: [Int: (element: Element, item: Item)] = [:]
+    private var ids: [Identity: Int] = [:]
+
+    /// A list may use one row again for another chat, so the name and place count too.
+    private struct Identity: Hashable {
+        let element: Element
+        let kind: Item.Kind
+        let name: String
+        let index: Int?
+    }
+
+    public init(_ app: AllowedApp, at url: URL, stop: StopSignal) {
+        home = .app(app, at: url)
+        self.stop = stop
+    }
+
+    private init(stop: StopSignal) {
+        home = .thisProcess
+        self.stop = stop
+        pid = getpid()
+    }
+
+    /// Works on the windows of the program that calls it, for a window's check of itself.
+    public static func forThisProcess(stop: StopSignal = StopSignal()) -> AppHands { AppHands(stop: stop) }
+
+    // MARK: Opening
+
+    public func open(_ name: String) async throws {
+        try stop.check()
+        guard case .app(let app, let url) = home else { return }
+        guard name == app.name else { throw NothingDone("my hands can't reach \(name)") }
+        guard Bundle(url: url)?.bundleIdentifier == app.bundleID else { throw NothingDone("\(url.lastPathComponent) isn't the app I expected") }
+        let how = NSWorkspace.OpenConfiguration()
+        how.activates = true
+        let running = try await NSWorkspace.shared.openApplication(at: url, configuration: how)
+        guard running.bundleIdentifier == app.bundleID else { throw NothingDone("another app opened instead") }
+        pid = running.processIdentifier
+        for _ in 0..<50 {
+            try stop.check()
+            if isInFront(), (try? window()) != nil { return }
+            try? Element.app(running.processIdentifier).set("AXFrontmost", kCFBooleanTrue)
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        throw Element.Failed(description: "it didn't come to the front")
+    }
+
+    // MARK: Looking
+
+    public func read() throws -> Screen {
+        try stop.check()
+        var left = 3000
+        let found = WindowReader.read(try node(window(), &left))
+        shown = [:]
+        return Screen(try found.map { found in
+            var item = found.item
+            // Plain words can't be pressed, so they get no id.
+            guard item.kind != .text, item.kind != .title else { return item }
+            let index = item.kind == .row ? try found.handle.value("AXIndex") as? Int : nil
+            let identity = Identity(element: found.handle, kind: item.kind, name: item.name, index: index)
+            let id = ids[identity] ?? ids.count + 1
+            ids[identity] = id
+            item.id = id
+            shown[id] = (found.handle, item)
+            return item
+        })
+    }
+
+    private func window() throws -> Element {
+        guard let pid else { throw Element.Failed(description: "no app is open yet") }
+        let app = Element.app(pid)
+        if let window = try app.element("AXFocusedWindow") ?? app.element("AXMainWindow") { return window }
+        let windows = try app.elements("AXWindows") ?? []
+        guard windows.count == 1 else { throw Element.Failed(description: "it has \(windows.count) windows and none is in front") }
+        return windows[0]
+    }
+
+    private static let basics = [
+        "AXRole", "AXSubrole", "AXTitle", "AXDescription", "AXPlaceholderValue", "AXHelp", "AXFocused", "AXChildren", "AXVisibleRows",
+    ]
+
+    private func node(_ element: Element, _ left: inout Int) throws -> Node<Element> {
+        left -= 1
+        guard left > 0 else { throw Element.Failed(description: "the window has too many things in it") }
+        let values = try element.values(Self.basics)
+        func words(_ name: String) -> String { values[name] as? String ?? "" }
+        var node = Node(handle: element, role: words("AXRole"))
+        node.subrole = words("AXSubrole")
+        node.title = words("AXTitle")
+        node.label = words("AXDescription")
+        node.placeholder = words("AXPlaceholderValue")
+        node.help = words("AXHelp")
+        node.focused = values["AXFocused"] as? Bool ?? false
+        // What is in a password box isn't even asked for.
+        if WindowReader.rolesWithWords.contains(node.role), node.subrole != "AXSecureTextField" {
+            node.value = try element.value("AXValue") as? String
+        }
+        // A list says which of its rows can be seen. The rest are off the screen.
+        let children = (values["AXVisibleRows"] ?? values["AXChildren"]) as? [AnyObject] ?? []
+        node.children = try children.compactMap(Element.init).map { try self.node($0, &left) }
+        return node
+    }
+
+    // MARK: Pressing
+
+    public func pressNow(_ id: Int) throws {
+        let (element, item) = try stillThere(id)
+        try stop.check()
+        if item.kind == .row {
+            try element.set("AXSelected", kCFBooleanTrue)
+        } else {
+            do { try element.press() } catch is Element.NothingPressed { throw NothingDone("it can't be pressed") }
+        }
+    }
+
+    /// Reads that one thing again, just before touching it. It must still be what it was.
+    private func stillThere(_ id: Int) throws -> (Element, Item) {
+        guard let (element, item) = shown[id] else { throw NothingDone("it's no longer on the screen") }
+        var left = 200
+        let now = (try? node(element, &left)).map(WindowReader.read)?.first?.item
+        guard let now, now.kind == item.kind, now.name == item.name else {
+            throw NothingDone("it changed just before I touched it")
+        }
+        return (element, item)
+    }
+
+    // MARK: Typing
+
+    public func typeNow(_ text: String, into id: Int) throws {
+        // A new line typed in a chat can send it.
+        guard !text.unicodeScalars.contains(where: { $0.properties.generalCategory == .control }) else {
+            throw NothingDone("the words have a new line or tab in them")
+        }
+        let field = try focus(id)
+        for (place, part) in Self.parts(of: text).enumerated() {
+            do { try mayType(in: field) } catch let why as NothingDone where place > 0 {
+                throw Element.Failed(description: "I stopped partway: \(why)")
+            }
+            try send(key: 0, words: part)
+        }
+    }
+
+    public func clearNow(_ id: Int) throws {
+        let field = try focus(id)
+        let length = (try field.value("AXValue") as? String ?? "").utf16.count
+        guard length > 0 else { return }
+        var all = CFRange(location: 0, length: length)
+        guard let range = AXValueCreate(.cfRange, &all) else { return }
+        try field.set("AXSelectedTextRange", range)
+        try mayType(in: field)
+        try send(key: CGKeyCode(kVK_Delete))
+    }
+
+    public func keyNow(_ key: Step.Key) throws {
+        try stop.check()
+        guard isInFront() else { throw NothingDone("the app isn't in front any more") }
+        try send(key: CGKeyCode(key == .enter ? kVK_Return : kVK_Escape))
+    }
+
+    private func focus(_ id: Int) throws -> Element {
+        let (field, item) = try stillThere(id)
+        guard item.kind == .field else { throw NothingDone("it isn't a box to type in") }
+        do { try field.set("AXFocused", kCFBooleanTrue) } catch { throw NothingDone("I couldn't click into it: \(error)") }
+        for _ in 0..<20 where try field.value("AXFocused") as? Bool != true { usleep(10_000) }
+        try mayType(in: field)
+        return field
+    }
+
+    /// Asked before every few letters: is the right app in front, and is the cursor in the right box?
+    private func mayType(in field: Element) throws {
+        try stop.check()
+        guard isInFront() else { throw NothingDone("the app isn't in front any more") }
+        guard try field.value("AXFocused") as? Bool == true else { throw NothingDone("the cursor isn't in the box") }
+        guard !IsSecureEventInputEnabled() else { throw NothingDone("a password box is in use somewhere on the Mac") }
+    }
+
+    private func isInFront() -> Bool {
+        if case .thisProcess = home { return true }
+        return pid != nil && Element.frontApp() == pid
+    }
+
+    /// Few letters at a time, and never half of one: some letters and all emoji take several units.
+    static func parts(of text: String) -> [String] {
+        var parts: [String] = []
+        for letter in text {
+            if let last = parts.last, last.utf16.count + letter.utf16.count <= 16 {
+                parts[parts.count - 1].append(letter)
+            } else {
+                parts.append(String(letter))
+            }
+        }
+        return parts
+    }
+
+    /// Goes to this one app only, even if another comes to the front in that moment.
+    private func send(key: CGKeyCode, words: String? = nil) throws {
+        guard let pid else { throw NothingDone("no app is open yet") }
+        for down in [true, false] {
+            guard let event = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: down) else {
+                throw Element.Failed(description: "the Mac wouldn't make a key press")
+            }
+            // A Shift or Command that you happen to hold must not count.
+            event.flags = []
+            if let words {
+                let units = Array(words.utf16)
+                event.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
+            }
+            event.postToPid(pid)
+        }
+        usleep(8000)
+    }
+
+    // MARK: Scrolling
+
+    /// Moves a little less than one windowful, so that no row is skipped.
+    public func scrollNow(_ direction: ScrollDirection) throws {
+        try stop.check()
+        guard let area = try scrollArea(in: window(), depth: 0) else { return }
+        let list = try area.elements("AXContents")?.first ?? area.elements("AXChildren")?.first
+        guard let bar = try area.element("AXVerticalScrollBar"), let at = try bar.value("AXValue") as? Double,
+            let whole = try list?.height(), let part = try area.height(), whole > part
+        else { return }
+        let step = part * 0.8 / (whole - part)
+        let to = min(1, max(0, at + (direction == .down ? step : -step)))
+        if to != at { try bar.set("AXValue", to as NSNumber) }
+    }
+
+    /// The first part of the window that scrolls and has rows in it.
+    private func scrollArea(in element: Element, depth: Int) throws -> Element? {
+        guard depth < 30 else { return nil }
+        let values = try element.values(["AXRole", "AXChildren"])
+        let children = (values["AXChildren"] as? [AnyObject] ?? []).compactMap(Element.init)
+        if values["AXRole"] as? String == "AXScrollArea" {
+            for child in children where try child.value("AXRows") != nil { return element }
+        }
+        for child in children {
+            if let area = try scrollArea(in: child, depth: depth + 1) { return area }
+        }
+        return nil
+    }
+}
+
+extension AppHands: TargetApp {
+    public func look() async throws -> Screen { try read() }
+    public func press(_ id: Int) async throws { try pressNow(id) }
+    public func type(_ text: String, into id: Int) async throws { try typeNow(text, into: id) }
+    public func clear(_ id: Int) async throws { try clearNow(id) }
+    public func key(_ key: Step.Key) async throws { try keyNow(key) }
+    public func scroll(_ direction: ScrollDirection) async throws { try scrollNow(direction) }
+
+    public var now: Duration { .seconds(ProcessInfo.processInfo.systemUptime) }
+    public func wait(_ time: Duration) async throws { try await Task.sleep(for: time) }
+}

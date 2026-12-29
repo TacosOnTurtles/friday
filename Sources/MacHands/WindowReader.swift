@@ -34,9 +34,12 @@ enum WindowReader {
         return [Found(item: Item(kind, name, value: value, focused: node.focused), handle: node.handle)]
     }
 
+    /// The kinds of things whose value is the words they hold.
+    static let rolesWithWords: Set = ["AXStaticText", "AXHeading", "AXTextField", "AXTextArea", "AXSearchField", "AXComboBox"]
+
     private static let windowParts: Set = [
         "AXCloseButton", "AXMinimizeButton", "AXZoomButton", "AXFullScreenButton", "AXToolbarButton",
-        "AXIncrementArrow", "AXDecrementArrow", "AXIncrementPage", "AXDecrementPage", "AXSearchField",
+        "AXIncrementArrow", "AXDecrementArrow", "AXIncrementPage", "AXDecrementPage",
     ]
 
     private static func kind<Handle>(of node: Node<Handle>) -> Item.Kind? {
