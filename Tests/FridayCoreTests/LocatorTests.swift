@@ -20,6 +20,8 @@ private final class NoSearch: TargetApp {
     func press(_ id: Int) throws { try inner.press(id) }
     func type(_ text: String, into id: Int) throws { try inner.type(text, into: id) }
     func clear(_ id: Int) throws { try inner.clear(id) }
+    func open(_ name: String) throws { try inner.open(name) }
+    func key(_ key: Step.Key) { inner.key(key) }
     func scroll(_ direction: ScrollDirection) { inner.scroll(direction) }
     func wait(_ time: Duration) { inner.wait(time) }
 }

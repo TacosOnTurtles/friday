@@ -5,6 +5,9 @@ public protocol TargetApp {
     /// What is on the screen now.
     func look() async throws -> Screen
 
+    /// Opens the app with this name, or brings it to the front.
+    func open(_ name: String) async throws
+
     /// Presses the thing with this `Item.id`. The app may ignore it without an error,
     /// so a press proves nothing until it is checked.
     func press(_ id: Int) async throws
@@ -12,6 +15,7 @@ public protocol TargetApp {
     /// Adds text to the field with this `Item.id`, as a keyboard does.
     func type(_ text: String, into id: Int) async throws
     func clear(_ id: Int) async throws
+    func key(_ key: Step.Key) async throws
 
     /// Moves the main list by about one windowful. At either end it stays put.
     func scroll(_ direction: ScrollDirection) async throws

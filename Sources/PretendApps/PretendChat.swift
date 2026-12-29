@@ -41,6 +41,7 @@ public final class PretendChat {
     public enum Refusal: Error, Equatable {
         case notOnScreen
         case notAField
+        case noSuchApp
     }
 
     private static let searchBox = 1
@@ -65,6 +66,9 @@ public final class PretendChat {
 
     /// How many of the next presses do nothing, with no error. Use `.max` for a dead button.
     public var ignoredPresses = 0
+
+    /// The name of a chat that opens instead of the one that is pressed.
+    public var opensInstead: String?
 
     public private(set) var now: Duration = .zero
     private var waiting: [(due: Duration, change: (PretendChat) -> Void)] = []
@@ -121,6 +125,16 @@ public final class PretendChat {
         firstRow = min(max(0, firstRow + (direction == .down ? rows : -rows)), last)
     }
 
+    /// It is always open already.
+    public func open(_ name: String) throws {
+        guard name == "Chat" else { throw Refusal.noSuchApp }
+    }
+
+    /// Return sends what is typed. Escape does nothing here.
+    public func key(_ key: Step.Key) {
+        if key == .enter { afterDelay { $0.send() } }
+    }
+
     public func press(_ id: Int) throws {
         try mustBeOnScreen(id)
         guard ignoredPresses == 0 else {
@@ -130,7 +144,8 @@ public final class PretendChat {
         if id == Self.sendButton {
             afterDelay { $0.send() }
         } else if chats.contains(where: { $0.id == id }) {
-            afterDelay { $0.openChat = id }
+            let other = chats.first { $0.name == opensInstead }?.id
+            afterDelay { $0.openChat = other ?? id }
         }
     }
 

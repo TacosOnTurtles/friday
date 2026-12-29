@@ -10,6 +10,7 @@ final class TrickyApp: TargetApp {
     var beforeTyping: (TrickyApp) throws -> Void = { _ in }
     var pressed: [Int] = []
     var typed: [String] = []
+    var keys: [Step.Key] = []
     private(set) var now: Duration = .zero
 
     init(_ items: [Item]) { screen = Screen(items) }
@@ -33,6 +34,8 @@ final class TrickyApp: TargetApp {
     }
 
     func clear(_ id: Int) {}
+    func open(_ name: String) {}
+    func key(_ key: Step.Key) { keys.append(key) }
     func scroll(_ direction: ScrollDirection) {}
     func wait(_ time: Duration) { now += time }
 }
