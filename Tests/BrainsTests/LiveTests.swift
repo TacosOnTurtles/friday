@@ -1,5 +1,6 @@
 import Foundation
 import FridayCore
+import PretendApps
 import Synchronization
 import Testing
 
@@ -139,4 +140,62 @@ private final class Counter: Sendable {
     // You talked over it, so what it wanted to do no longer counts.
     #expect(one.read(#"{"type":"response.done","response":{"status":"cancelled","output":[{"type":"function_call","name":"use_the_mac","call_id":"c","arguments":"{}"}]}}"#) == [.finished])
     #expect(one.read("nonsense").isEmpty && other.read("[]").isEmpty)
+}
+
+// MARK: Whole tasks, in an app Friday was never told about
+
+private let addMilk = [
+    "press row \"Groceries\"\nlook \"the list\"",
+    "press button \"New Errand\"\nlook \"a box\"",
+    "type field \"Title\" \"milk\"\nsee field \"Title\" = \"milk\"\npress button \"Add\"\nsee text \"milk\"\ndone \"Added milk.\"",
+]
+
+private struct Rest: Brain {
+    let name = "Claude", left: Answers
+    func answer(system: String, prompt: String) async throws -> BrainAnswer { BrainAnswer(text: left.next()) }
+}
+private final class Answers: Sendable {
+    let all: Mutex<[String]>
+    init(_ all: [String]) { self.all = Mutex(all) }
+    func next() -> String { all.withLock { $0.isEmpty ? "cannot \"no more\"" : $0.removeFirst() } }
+}
+
+private func errands(_ live: LiveBrain, then rest: [String] = []) async -> (Explorer.Outcome, [String]) {
+    let app = StrangeApp.todo()
+    let claude = Rest(left: Answers(rest))
+    let brain = LiveFirst(live, backup: { claude })
+    let outcome = await Explorer(brain: brain, app: "Errands", said: "in Errands, add milk to Groceries", ownNames: app.ownNames).run(in: app)
+    await brain.close()
+    return (outcome, app.state.kept)
+}
+
+@Test func aWholeTaskGoesOverEachLiveConnection() async throws {
+    for company in LiveCompany.allCases {
+        let server = try company == .openAI ? openAI(addMilk[0], addMilk[1], addMilk[2]) : google(addMilk[0], addMilk[1], addMilk[2])
+        let (outcome, kept) = await errands(LiveBrain(company, key: "k", address: await server.start()))
+        guard case .done("Added milk.", _?, usedAI: true) = outcome else { Issue.record("\(company): \(outcome)"); continue }
+        #expect(kept == ["Groceries|milk"] && server.opened.withLock { $0 } == 1)
+        // The names on the screen that you didn't say stay here.
+        #expect(!server.heard.joined().contains("Priya") && server.heard.joined().contains("hidden name"))
+        server.stop()
+    }
+}
+
+@Test func claudeFinishesWhatLiveBegan() async throws {
+    let server = try openAI(addMilk[0])
+    let (outcome, kept) = await errands(LiveBrain(.openAI, key: "k", address: await server.start()), then: [addMilk[1], addMilk[2]])
+    server.stop()
+    guard case .done = outcome else { Issue.record("\(outcome)"); return }
+    #expect(kept == ["Groceries|milk"])
+}
+
+@Test func liveMayNotDoMoreThanClaude() async throws {
+    let bad = "press button \"Delete All\"\nlook \"x\""
+    let server = try openAI(bad, bad, bad, bad)
+    let app = StrangeApp.odd()
+    let brain = LiveFirst(LiveBrain(.openAI, key: "k", address: await server.start()), backup: { Rest(left: Answers([])) })
+    let outcome = await Explorer(brain: brain, app: "Blobby", said: "in Blobby, delete everything", ownNames: app.ownNames).run(in: app)
+    server.stop()
+    guard case .stopped = outcome else { Issue.record("\(outcome)"); return }
+    #expect(app.state.kept.isEmpty)
 }
