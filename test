@@ -1,0 +1,23 @@
+#!/bin/sh
+# Runs every test: ./test
+# Runs only some:  ./test --filter <name>
+set -eu
+cd "$(dirname "$0")"
+
+tools=$(xcode-select -p)
+case "$tools" in
+*/CommandLineTools)
+    # Without the Xcode app, Swift doesn't find its own test library by itself.
+    frameworks="$tools/Library/Developer/Frameworks"
+    libraries="$tools/Library/Developer/usr/lib"
+    exec swift test \
+        -Xswiftc -F -Xswiftc "$frameworks" \
+        -Xlinker -F -Xlinker "$frameworks" \
+        -Xlinker -rpath -Xlinker "$frameworks" \
+        -Xlinker -rpath -Xlinker "$libraries" \
+        "$@"
+    ;;
+*)
+    exec swift test "$@"
+    ;;
+esac
