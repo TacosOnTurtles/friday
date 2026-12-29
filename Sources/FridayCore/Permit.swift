@@ -49,7 +49,7 @@ extension Permit {
         for line in plan.lines {
             func no(_ why: String) { problems.append(.init(line: line.number, reason: why)) }
             switch line.step {
-            case .ask, .done: continue
+            case .read, .ask, .done: continue
             case .open(let name):
                 opened = true
                 place = nil
@@ -65,7 +65,7 @@ extension Permit {
                 if let why = refusal(ofTypingIn: Item(.field, field), place: place) { no(why) }
             case .key: if !actions.contains(.press) { no("the permit doesn't allow pressing") }
             case .check(let check): place = check.place(after: place)
-            case .open, .ask, .done: break
+            case .open, .read, .ask, .done: break
             }
         }
         return problems

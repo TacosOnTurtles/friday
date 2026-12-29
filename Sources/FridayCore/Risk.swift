@@ -20,7 +20,7 @@ extension Screen {
         switch item.kind {
         case .button, .link, .menuitem: break
         // Opening a row or a tab called "Payments" pays nothing.
-        case .row, .tab, .checkbox, .text, .title, .field, .password: return .ordinary
+        case .row, .tab, .checkbox, .text, .title, .field, .display, .password: return .ordinary
         }
         let around = items.filter { $0.kind == .text || $0.kind == .title }.map(\.name)
         if around.contains(where: isPermissionQuestion) { return .never("the Mac is asking for a permission, and only you may answer") }
@@ -54,7 +54,7 @@ extension Screen {
             // In a note, Return only starts a new line.
             return RiskyWords.isSearch(name) || name.start(with: "note") ? .ordinary : .risky(.send)
         case .password: return .risky(.signIn)
-        case .row, .tab, .checkbox, .text, .title: return .risky(.send)
+        case .row, .tab, .checkbox, .text, .title, .display: return .risky(.send)
         }
     }
 
