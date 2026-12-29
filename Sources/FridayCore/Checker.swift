@@ -83,3 +83,53 @@ private func visible(_ text: String) -> String {
     kept.append(contentsOf: text.unicodeScalars.filter { !$0.properties.isBidiControl })
     return String(kept).trimmingCharacters(in: .whitespacesAndNewlines)
 }
+
+/// Checks an app that may be slow: it keeps looking until the answer is yes or time is up.
+public struct Checker: Sendable {
+    public var limit: Duration
+    public var pause: Duration
+
+    /// `limit` is how long to keep trying. `pause` is the time between two looks.
+    public init(limit: Duration = .seconds(5), pause: Duration = .milliseconds(200)) {
+        self.limit = limit
+        self.pause = pause
+    }
+
+    /// Always looks at least once. Throws only if the task was cancelled.
+    public func check(_ check: Check, in app: some TargetApp) async throws -> Answer {
+        let start = app.now
+        var yesesInARow = 0
+        while true {
+            try Task.checkCancellation()
+            let answer = try await look(for: check, in: app)
+            yesesInARow = answer.isYes ? yesesInARow + 1 : 0
+            if yesesInARow == check.yesesNeeded { return answer }
+
+            let left = limit - (app.now - start)
+            guard left > .zero else {
+                return answer.isYes ? .no("it only just went away, so I can't be sure") : answer
+            }
+            try await app.wait(min(pause, left))
+        }
+    }
+
+    private func look(for check: Check, in app: some TargetApp) async throws -> Answer {
+        do {
+            return try await app.look().answer(check)
+        } catch let stop as CancellationError {
+            throw stop
+        } catch {
+            return .no("I couldn't read the screen: \(error)")
+        }
+    }
+}
+
+extension Check {
+    /// Things can vanish for a moment while a screen redraws, so "gone" must hold for two looks.
+    fileprivate var yesesNeeded: Int {
+        switch self {
+        case .see: 1
+        case .gone: 2
+        }
+    }
+}

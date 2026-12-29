@@ -65,7 +65,7 @@ public final class PretendChat {
     /// How many of the next presses do nothing, with no error. Use `.max` for a dead button.
     public var ignoredPresses = 0
 
-    private var now: Duration = .zero
+    public private(set) var now: Duration = .zero
     private var waiting: [(due: Duration, change: (PretendChat) -> Void)] = []
 
     /// `chats` is the list from top to bottom. `rows` is how many fit at once.
@@ -171,4 +171,8 @@ public final class PretendChat {
     private func mustBeOnScreen(_ id: Int) throws {
         guard screen.items.contains(where: { $0.id == id }) else { throw Refusal.notOnScreen }
     }
+}
+
+extension PretendChat: TargetApp {
+    public func look() -> Screen { screen }
 }
