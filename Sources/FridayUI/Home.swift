@@ -5,6 +5,7 @@ import SwiftUI
 /// Where you talk to Friday, and see what it is doing.
 struct Home: View {
     @Environment(\.theme) private var theme
+    @Environment(\.isWide) private var isWide
     @Environment(\.accessibilityReduceMotion) private var calm
     let model: AppModel
     @Environment(\.controlActiveState) private var window
@@ -13,14 +14,14 @@ struct Home: View {
 
     private var isAtRest: Bool { !model.isBusy && model.missing == nil && model.steps.isEmpty && model.answer == nil }
 
-    private var starSize: Double { isAtRest ? 246 : 132 }
+    private var starSize: Double { isWide ? (isAtRest ? 360 : 180) : isAtRest ? 246 : 132 }
 
     var body: some View {
         VStack(spacing: 0) {
-            Spacer(minLength: 20).frame(maxHeight: isAtRest ? 48 : 26)
+            Spacer(minLength: 20).frame(maxHeight: isWide ? 140 : isAtRest ? 48 : 26)
             Button { model.burst += 1 } label: {
                 LivingStar(model.bar == .hidden ? .listening("") : model.bar, light: theme.light, voice: model.voice, size: starSize, burst: model.burst)
-                    .background { if !theme.isNight { NightPatch(size: isAtRest ? 150 : 88) } }
+                    .background { if !theme.isNight { NightPatch(size: starSize * (isAtRest ? 0.61 : 0.67)) } }
                     .contentShape(.circle.inset(by: starSize * 0.22))
             }
             .buttonStyle(.plain).accessibilityHidden(true)
@@ -28,26 +29,26 @@ struct Home: View {
             // The light may lie behind the words.
             .padding(.vertical, -starSize * 0.13)
             if let answer = model.answer, !model.isBusy { Answer(said: model.said, words: answer) { model.answer = nil } } else {
-            Text(headline).font(isAtRest ? .display : .system(size: 16.5, weight: .semibold)).tracking(isAtRest ? -0.7 : -0.3)
+            Text(headline).font(isAtRest ? (isWide ? .system(size: 38, weight: .semibold) : .display) : .system(size: isWide ? 21 : 16.5, weight: .semibold)).tracking(isAtRest ? -0.7 : -0.3)
                 .multilineTextAlignment(.center).lineLimit(2)
                 .contentTransition(.opacity)
                 .padding(.top, isAtRest ? -8 : 6)
                 .padding(.horizontal, 40)
-            if let note { Text(note).font(.system(size: 12.5)).foregroundStyle(theme.quiet).padding(.top, 6) }
+            if let note { Text(note).font(.system(size: isWide ? 15 : 12.5)).foregroundStyle(theme.quiet).padding(.top, 6) }
             }
             VStack(spacing: 18) {
                 if let question = model.question { Asking(question: question, seconds: model.settings.answerSeconds, answer: model.act.answer) }
                 if !model.steps.isEmpty || model.next != nil { Steps(done: model.steps, next: model.isBusy && model.question == nil ? model.next : nil) }
             }
-            .frame(maxWidth: 460)
+            .frame(maxWidth: isWide ? 580 : 460)
             .padding(.top, 18)
             if let next = model.waiting.first {
                 Label("Then: \(next)" + (model.waiting.count > 1 ? ", and \(model.waiting.count - 1) more" : ""), systemImage: "text.line.last.and.arrowtriangle.forward")
                     .font(.system(size: 12.5)).foregroundStyle(theme.quiet).lineLimit(1).frame(maxWidth: 420).padding(.top, 12)
             }
             Spacer(minLength: 12)
-            if isAtRest { recent.frame(maxWidth: 500).padding(.bottom, 14) }
-            box.frame(maxWidth: 500).padding(.bottom, 20)
+            if isAtRest { recent.frame(maxWidth: isWide ? 680 : 500).padding(.bottom, 14) }
+            box.frame(maxWidth: isWide ? 680 : 500).padding(.bottom, isWide ? 44 : 20)
         }
         .padding(.horizontal, 36)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -101,7 +102,7 @@ struct Home: View {
             }
             .buttonStyle(.plain).accessibilityLabel("Talk to Friday").help("Talk")
             TextField("", text: $draft, prompt: Text(model.missing != nil ? "Your answer" : model.isBusy ? "What should come next?" : "Ask or tell Friday anything").foregroundStyle(theme.faint))
-                .textFieldStyle(.plain).font(.system(size: 13.5)).focused($typing).onSubmit(send)
+                .textFieldStyle(.plain).font(.system(size: isWide ? 15.5 : 13.5)).focused($typing).onSubmit(send)
             if model.isBusy || model.missing != nil, !draft.isEmpty { go }
             if model.isBusy {
                 Button(action: model.act.stop) { Label("Stop", systemImage: "stop.fill") }.buttonStyle(SoftButton(tone: theme.bad))
@@ -113,9 +114,9 @@ struct Home: View {
                 go
             }
         }
-        .padding(.horizontal, 7)
-        .frame(height: 42)
-        .floating(21)
+        .padding(.horizontal, isWide ? 11 : 7)
+        .frame(height: isWide ? 50 : 42)
+        .floating(isWide ? 25 : 21)
         .overlay { Capsule().strokeBorder(theme.glow.opacity(typing && !draft.isEmpty ? 0.55 : 0), lineWidth: 1) }
     }
 
