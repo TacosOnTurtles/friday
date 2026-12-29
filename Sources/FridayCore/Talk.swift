@@ -84,7 +84,6 @@ public struct Router: Sendable {
         1. A question or small talk you can answer yourself: reply with only the answer. It is read out loud, so use plain sentences: no lists, no headings, no Markdown, no links. One or two short sentences, or up to five if they ask you to explain or write something. Use the user's language.
         2. Something to do in an app on the Mac: reply with one line, app "NAME", with the app's usual English name on a Mac. For example: app "Music". A reminder is app "Reminders", an event is app "Calendar", a note is app "Notes", a setting of the Mac is app "System Settings".
         3. Something to do, but one thing is missing that you can't know: reply with one line, need "QUESTION". If they want to send a message and didn't say in which app, reply need "In which app?".
-
         4. A website to open, or something to look for on the web: reply with one line, site "ADDRESS". For example: site "github.com", or site "google.com/search?q=cheap+flights".
 
         Rules:
