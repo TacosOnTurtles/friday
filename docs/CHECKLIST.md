@@ -122,6 +122,9 @@ Each one must work 10 times out of 10 before the next.
   **What it can't do.** Each note is one line. The words are checked right after typing, so a later correction by Notes wouldn't be noticed.
 
 - [ ] **6.1c See the star bar early.** A moving demo at real size, right after Notes (this is 8.5, moved up). A demo only: it isn't connected to Friday until you like it. *Done when: you say it looks better than Freefall's.*
+
+  **So far.** `./star` plays it. The star is the one from our own Freefall bar, with its rays and sparks. It lights the glass, the edge lights up as steps are proven, and at rest nothing is left. The voice and the tasks in it are made up. It draws 120 pictures a second with none late, but uses about a third of one processor core while it shows, in a test build: bring that down in 8.5.
+
 - [ ] **6.2 A chat app, drafts only.** The permit blocks sending. *First: a box that gives no answer must not be read as empty, in any app. Notes does this already.*
 - [ ] **6.3 Send to yourself.** It asks first.
 - [ ] **6.4 Send to someone else.** It asks first, and shows who and what.
