@@ -1,9 +1,9 @@
 #!/bin/sh
-# Builds, signs and starts Friday. It can press and type in the practice window, Calculator and Notes (new notes) only.
+# Builds, signs and starts Friday. It can press and type in the practice window, Calculator, Notes (new notes) and WhatsApp (drafts) only.
 set -eu
 cd "$(dirname "$0")"
 case "${1:-}" in
-  allow | do | tasks | forget | update | sent | brain | look | calculator | sums | notes-look | notes-ten | whatsapp-look | whatsapp-try | whatsapp | notes | esc | message | send | ten | --build-only) ;;
+  allow | do | tasks | forget | update | sent | brain | look | calculator | sums | notes-look | notes-ten | whatsapp-look | whatsapp-ten | whatsapp | notes | esc | message | send | ten | --build-only) ;;
   *)
     echo "  ./friday allow      ask the Mac to let Friday read and press (once)"
     echo "  ./friday do \"tell Maya I'll be late\"    say it in your own words"
@@ -18,7 +18,7 @@ case "${1:-}" in
     echo "  ./friday notes-look show how the Notes window is built, without your notes"
     echo "  ./friday notes-ten  write 10 test notes, without AI; you delete them after"
     echo "  ./friday whatsapp-look    show how WhatsApp's window is built, without names or messages"
-    echo "  ./friday whatsapp-try     try WhatsApp's search and message box, in the chat with yourself"
+    echo "  ./friday whatsapp-ten     type 10 drafts in the chat with yourself, without AI, and take them out"
     echo "  ./friday whatsapp   count what is in WhatsApp's window; presses nothing"
     echo "  ./friday notes      the same for Notes"
     echo "  ./friday esc        test the stop: wait for you to press Esc twice"

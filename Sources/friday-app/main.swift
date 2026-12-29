@@ -331,12 +331,44 @@ func lookAt(_ place: Place) async {
     } catch { print("I couldn't read it: \(error)") }
 }
 
-/// The second look at WhatsApp: presses Search, and types only in the chat with yourself.
-func trySearch() async {
-    let task = Task.detached { await Place.whatsapp.hands(signal).tryWhatsApp() }
-    let about = await task.value
-    try? about.write(to: lastSent.deletingLastPathComponent().appending(path: "whatsapp-search.txt"), atomically: true, encoding: .utf8)
-    print(about)
+/// Types 10 drafts in the WhatsApp chat with yourself, and takes each one out again. No AI, and nothing can be sent.
+func tenDrafts() async {
+    let texts = ["I'll be late", "Are you free at 5?", "It's \"done\"", "Café, naïve, Zoë", "नमस्ते, कैसे हो", "50% off / 2 for 1", "happy birthday 🎂", "teh quick brwon fox", ":) see you", "A longer message, to see that nothing is lost when there is more than one line of words in the box at the bottom of the chat"]
+    // Its own hands, only to read the name and to take the draft out.
+    let report = await Task.detached { () -> String in
+        let hands = Place.whatsapp.hands(signal)
+        do {
+            try await hands.open("WhatsApp")
+            try await Task.sleep(for: .milliseconds(500))
+            guard let name = try hands.chatWithYourself() else { return "The open chat isn't the one with yourself, so I typed nothing. Open the chat with (You) after your name." }
+            let who = Step.press(Target(.row, name)).description.dropFirst("press row ".count)
+            for (place, end) in texts.enumerated() {
+                let text = "Friday test \(place + 1). \(end)"
+                let quote = Step.type(field: "Message", text: text).description.dropFirst("type field \"Message\" ".count)
+                let plan = try Plan(reading: "open \"WhatsApp\"\nsee field \"Search\"\npress row \(who)\nsee title \(who)\nsee field \"Message\" = \"\"\ntype field \"Message\" \(quote)\nsee field \"Message\" = \(quote)\ndone \"ok\"")
+                let start = ContinuousClock.now
+                let result = await Runner().run(plan, permit: Permit(app: "WhatsApp", people: [name], actions: [.press, .type]), in: hands)
+                let time = seconds(since: start)
+                guard case .done = result else {
+                    var why = "\(result)".replacingOccurrences(of: name, with: "(your chat)")
+                    if signal.why == nil { why += "\n\n" + (await hands.describeSearch(for: name)) }
+                    return why
+                }
+                guard let box = try hands.read().items.first(where: { $0.kind == .field && $0.name == "Message" }), box.value == text, let id = box.id else { return "The draft changed after it was checked, so I left it there." }
+                try hands.clearNow(id)
+                var empty = false
+                for _ in 0..<15 where !empty {
+                    try await Task.sleep(for: .milliseconds(100))
+                    empty = try hands.read().items.contains { $0.kind == .field && $0.name == "Message" && $0.value == "" }
+                }
+                guard empty else { return "I couldn't take draft \(place + 1) out again. Please delete it yourself." }
+                print("  ✓ \(text)  (\(time))")
+                if place == 0, ContinuousClock.now - start > .seconds(20) { return "Too slow, so I stopped after one.\n\n" + (await hands.describeSearch(for: name)) }
+            }
+            return ""
+        } catch { return signal.why.map { "✋ You stopped me: \($0). Look in the message box for a leftover draft." } ?? "stopped: \(error)" }
+    }.value
+    print(report.isEmpty ? "\n10 of 10 drafts held exactly the right words. Each was taken out again, and nothing was sent." : "\n\(report)")
 }
 
 let calculatorWindow = lastSent.deletingLastPathComponent().appending(path: "calculator-window.txt")
@@ -433,7 +465,7 @@ case "calculator": await lookAtCalculator()
 case "sums": await tenSums()
 case "notes-look": await lookAt(.notes)
 case "whatsapp-look": await lookAt(.whatsapp)
-case "whatsapp-try": await trySearch()
+case "whatsapp-ten": await tenDrafts()
 case "notes-ten": await tenNotes()
 case "do": await doWhatYouSaid()
 case "whatsapp", "notes":
