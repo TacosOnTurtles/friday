@@ -40,8 +40,8 @@ The small steps are in [CHECKLIST.md](CHECKLIST.md). What was learned from Freef
 ## The plan language (second draft)
 
     open "App"
-    press ROLE "name"
-    maybe press ROLE "name"
+    press KIND "name"
+    maybe press KIND "name"
     type FIELD "name" "text"
     key "Return"
     ask "question"
@@ -50,9 +50,9 @@ The small steps are in [CHECKLIST.md](CHECKLIST.md). What was learned from Freef
 
 Checks:
 
-    see ROLE "words in the name"
-    see ROLE "words in the name" = "value"
-    gone ROLE "words in the name"
+    see KIND "words in the name"
+    see KIND "words in the name" = "value"
+    gone KIND "words in the name"
 
 What the study of Freefall changed:
 

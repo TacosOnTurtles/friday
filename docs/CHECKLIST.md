@@ -1,6 +1,6 @@
 # Checklist
 
-**Next: 1.2.** The empty project and its test command are done. Friday can't do anything yet.
+**Next: 1.3.** Done so far: the project with its test command, and how a screen is described. Friday can't do anything yet.
 
 How we use this list:
 
@@ -14,7 +14,7 @@ How we use this list:
 No AI, no real app. The *runner* follows a written plan. The *checker* proves each step worked.
 
 - [x] **1.1 Empty project.** A Swift project with one command that runs all tests. *Done when: a good test passes and a broken one fails, without installing Xcode.*
-- [ ] **1.2 What a screen is.** Each thing on it has a kind, a name and a value, such as row, "Maya". *Done when: a screen can be listed as plain text.*
+- [x] **1.2 What a screen is.** Each thing on it has a kind, a name and a value, such as row, "Maya". *Done when: a screen can be listed as plain text.*
 - [ ] **1.3 The pretend chat window.** A chat list longer than the window, a search box, a message box. It can also misbehave: be slow, or ignore a press. *Done when: tests can scroll it, search it and open a chat.*
 - [ ] **1.4 Plan reader.** Turns the written plan into steps. *Done when: a bad line, a step with no check, or a Tab in typed text is refused before anything runs.*
 - [ ] **1.5 Checker.** "See this", "this is gone", "this says that". It waits for slow screens, up to a limit. *Done when: it never says yes on a wrong screen in the tests.*
