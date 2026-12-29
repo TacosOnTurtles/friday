@@ -192,6 +192,7 @@ public final class AppHands {
     }
 
     public func clearNow(_ id: Int) throws {
+        if draftsOnly, shown[id]?.item.name == "Search" { return try closeSearch() }
         let field = try focus(id)
         let length = (try field.value("AXValue") as? String ?? "").utf16.count
         guard length > 0 else { return }
@@ -212,17 +213,47 @@ public final class AppHands {
     private func focus(_ id: Int) throws -> Element {
         let (field, item) = try stillThere(id)
         guard item.kind == .field else { throw NothingDone("it isn't a box to type in") }
-        do { try field.set("AXFocused", kCFBooleanTrue) } catch { throw NothingDone("I couldn't click into it: \(error)") }
-        for _ in 0..<20 where try field.value("AXFocused") as? Bool != true { usleep(10_000) }
+        if draftsOnly, item.name == "Search" {
+            // WhatsApp's search opens when it is pressed.
+            do { try field.press() } catch { throw NothingDone("I couldn't open the search: \(error)") }
+        } else {
+            do { try field.set("AXFocused", kCFBooleanTrue) } catch { throw NothingDone("I couldn't click into it: \(error)") }
+        }
+        for _ in 0..<100 where try !hasCursor(field) { usleep(10_000) }
         try mayType(in: field)
         return field
+    }
+
+    private func hasCursor(_ field: Element) throws -> Bool {
+        if try field.value("AXFocused") as? Bool == true { return true }
+        // WhatsApp's search box may not say so itself. Then the app is asked which box has it.
+        guard draftsOnly, let pid else { return false }
+        return try Element.app(pid).element("AXFocusedUIElement") == field
+    }
+
+    /// The only button Friday presses in WhatsApp. It empties the search and shows the whole list again.
+    private func closeSearch() throws {
+        try stop.check()
+        func look(_ element: Element, _ depth: Int) throws -> Element? {
+            guard depth < 30 else { return nil }
+            let values = try element.values(["AXRole", "AXDescription", "AXIdentifier", "AXChildren"])
+            if values["AXRole"] as? String == "AXButton", values["AXDescription"] as? String == "Close search" { return element }
+            // Someone's message could hold a button too.
+            if values["AXIdentifier"] as? String == "ChatMessagesTableView" { return nil }
+            for child in (values["AXChildren"] as? [AnyObject] ?? []).compactMap(Element.init) {
+                if let found = try look(child, depth + 1) { return found }
+            }
+            return nil
+        }
+        guard let button = try look(window(), 0) else { throw NothingDone("I don't see how to close the search") }
+        try button.press()
     }
 
     /// Asked before every few letters: is the right app in front, and is the cursor in the right box?
     func mayType(in field: Element) throws {
         try stop.check()
         guard isInFront() else { throw NothingDone("the app isn't in front any more") }
-        guard try field.value("AXFocused") as? Bool == true else { throw NothingDone("the cursor isn't in the box") }
+        guard try hasCursor(field) else { throw NothingDone("the cursor isn't in the box") }
         guard !IsSecureEventInputEnabled() else { throw NothingDone("a password box is in use somewhere on the Mac") }
     }
 

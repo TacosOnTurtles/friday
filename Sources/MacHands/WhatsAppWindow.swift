@@ -6,6 +6,8 @@ import Foundation
 enum WhatsAppWindow {
     static let list = "ChatListView_TableView", title = "NavigationBar_HeaderViewButton"
     static let box = "ChatBar_ComposerTextView", voice = "ChatBar_VoiceMessageButton"
+    /// WhatsApp tells these apart from messages that have the words in them.
+    static let results: Set = ["ChatListSearchView_ChatResult", "ChatListSearchView_ContactResult"]
 
     static func onlyWhatIsNeeded<Handle>(_ window: Node<Handle>) -> Node<Handle> {
         // One thing, read again just before it is touched.
@@ -15,7 +17,12 @@ enum WhatsAppWindow {
         let microphone = all.contains { $0.identifier == voice }
         let send = all.contains { $0.identifier.hasPrefix("ChatBar_") && $0.identifier.contains("Send") }
         var shown: [Node<Handle>] = []
-        for node in all where node.identifier == list { shown += node.children.compactMap(row) }
+        // While something is searched for, only what was found counts. The whole list may still be behind it.
+        if all.first(where: isSearch).map(searched) ?? "" != "" {
+            shown += found(all)
+        } else {
+            for node in all where node.identifier == list { shown += node.children.compactMap(row) }
+        }
         shown += all.filter { $0.identifier == title || $0.identifier == box || isSearch($0) }
             .compactMap { part($0, boxIsEmpty: microphone && !send) }
         return Node(handle: window.handle, role: "AXWindow", children: shown)
@@ -24,6 +31,22 @@ enum WhatsAppWindow {
     private static func everything<Handle>(in node: Node<Handle>) -> [Node<Handle>] { [node] + node.children.flatMap(everything) }
 
     static func isSearch<Handle>(_ node: Node<Handle>) -> Bool { node.subrole == "AXSearchField" }
+
+    /// The words in the search box. With none, it shows its own name.
+    private static func searched<Handle>(_ node: Node<Handle>) -> String {
+        let words = plain(node.value ?? "")
+        return words == plain(node.label) || words == "Search" ? "" : words
+    }
+
+    private static func found<Handle>(_ all: [Node<Handle>]) -> [Node<Handle>] {
+        let parts = all.filter { $0.identifier.hasPrefix("ChatListSearchView_") }
+        // Not finished: a row that fits no name, so that Friday waits.
+        if let wait = parts.first(where: { $0.identifier.hasSuffix("LoadingRow") }) { return [Node(handle: wait.handle, role: "AXRow", title: "…")] }
+        // "See all" right after the chats or contacts hides some, and one of those could have the same name.
+        // Then nothing is shown, and Friday looks through the whole list instead.
+        for (one, next) in zip(parts, parts.dropFirst()) where results.contains(one.identifier) && next.identifier == "ChatListSearchView_SeeAllButton" { return [] }
+        return parts.compactMap(row)
+    }
 
     private static func part<Handle>(_ node: Node<Handle>, boxIsEmpty: Bool) -> Node<Handle>? {
         switch node.identifier {
@@ -34,14 +57,15 @@ enum WhatsAppWindow {
             field.focused = node.focused
             return field
         default:
-            if isSearch(node) { return Node(handle: node.handle, role: "AXTextField", title: "Search", value: nil) }
+            if isSearch(node) { return Node(handle: node.handle, role: "AXTextField", title: "Search", value: searched(node), focused: node.focused) }
             return row(node)
         }
     }
 
     /// A chat in the list. The open one is a text, the others are buttons; all of them explain themselves to VoiceOver.
     private static func row<Handle>(_ node: Node<Handle>) -> Node<Handle>? {
-        guard ["AXButton", "AXStaticText"].contains(node.role), node.identifier.isEmpty, !node.help.isEmpty, !node.label.isEmpty else { return nil }
+        guard ["AXButton", "AXStaticText"].contains(node.role), !node.label.isEmpty,
+            results.contains(node.identifier) || node.identifier.isEmpty && !node.help.isEmpty else { return nil }
         return Node(handle: node.handle, role: "AXRow", title: name(node.label))
     }
 

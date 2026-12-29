@@ -86,7 +86,7 @@ private func notes(_ boxes: Int = 1, value: String? = "") -> Node<Int> {
 }
 
 /// Laid out as the real WhatsApp was on 30 December 2026, with made-up people.
-private func whatsApp(box value: String? = nil, bar: [String] = ["ChatBar_VoiceMessageButton"]) -> Node<Int> {
+private func whatsApp(box value: String? = nil, bar: [String] = ["ChatBar_VoiceMessageButton"], search words: String = "Search", found: [(id: String, label: String)] = []) -> Node<Int> {
     func thing(_ role: String, _ label: String, id: String = "", help: String = "", _ children: [Node<Int>] = []) -> Node<Int> {
         var it = node(role, children)
         (it.label, it.identifier, it.help) = (label, id, help)
@@ -94,6 +94,7 @@ private func whatsApp(box value: String? = nil, bar: [String] = ["ChatBar_VoiceM
     }
     var search = thing("AXStaticText", "Search")
     search.subrole = "AXSearchField"
+    search.value = words
     var open = thing("AXStaticText", "\u{200E}Maya", help: "Opens the chat")
     open.value = "Secret message"
     var box = thing("AXTextArea", "Compose message", id: "ChatBar_ComposerTextView")
@@ -104,6 +105,7 @@ private func whatsApp(box value: String? = nil, bar: [String] = ["ChatBar_VoiceM
             open, thing("AXButton", "Tom, 2 unread messages", help: "Opens the chat"), thing("AXButton", "Smith, Ana, pinned", help: "Opens the chat"),
             thing("AXGroup", "", [thing("AXButton", "Secret advert")]),
         ]),
+        thing("AXGroup", "", found.map { thing("AXButton", $0.label, id: "ChatListSearchView_" + $0.id) }),
         thing("AXButton", "Maya", id: "NavigationBar_HeaderViewButton"),
         thing("AXGroup", "Secret list", id: "ChatMessagesTableView", [thing("AXStaticText", "Secret words", help: "Secret help")]),
         box,
@@ -112,7 +114,7 @@ private func whatsApp(box value: String? = nil, bar: [String] = ["ChatBar_VoiceM
 
 @Test func whatsAppShowsOnlyChatsTheTitleAndTheBox() {
     func shown(_ window: Node<Int>) -> [Item] { WindowReader.read(WhatsAppWindow.onlyWhatIsNeeded(window)).map(\.item) }
-    let rest = [Item(.row, "Maya"), Item(.row, "Tom"), Item(.row, "Smith, Ana"), Item(.field, "Search"), Item(.title, "Maya")]
+    let rest = [Item(.row, "Maya"), Item(.row, "Tom"), Item(.row, "Smith, Ana"), Item(.field, "Search", value: ""), Item(.title, "Maya")]
     #expect(shown(whatsApp()) == rest + [Item(.field, "Message", value: "")])
     #expect(shown(whatsApp(box: "Hi", bar: ["ChatBar_SendButton"])) == rest + [Item(.field, "Message", value: "Hi")])
     // No answer, and no microphone to say that it is empty.
@@ -124,4 +126,14 @@ private func whatsApp(box value: String? = nil, bar: [String] = ["ChatBar_VoiceM
     #expect(WhatsAppWindow.name("Maya, muted, 12 unread messages") == "Maya")
     #expect(WhatsAppWindow.name("Class of 2009, 2010") == "Class of 2009, 2010")
     #expect(WhatsAppWindow.name("Maya, typing something") == "Maya, typing something")
+}
+
+@Test func whatsAppsSearchShowsChatsAndContactsButNotMessages() {
+    func rows(_ found: (id: String, label: String)...) -> [String] {
+        WindowReader.read(WhatsAppWindow.onlyWhatIsNeeded(whatsApp(search: "ma", found: found))).map(\.item).filter { $0.kind == .row }.map(\.name)
+    }
+    #expect(rows(("ChatResult", "Maya, 1 unread message"), ("ContactResult", "Mark"), ("MessageResult", "Maya"), ("SeeAllButton", "See all")) == ["Maya", "Mark"])
+    #expect(rows(("ChatResult", "Maya"), ("SeeAllButton", "See all"), ("MessageResult", "Tom")) == [], "a hidden one could have the same name")
+    #expect(rows(("ChatResult", "Maya"), ("LoadingRow", "")) == ["…"], "it isn't finished")
+    #expect(rows() == [], "the whole list behind it doesn't count")
 }
