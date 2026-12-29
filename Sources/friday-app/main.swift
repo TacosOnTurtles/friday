@@ -291,6 +291,7 @@ func askTheAI(_ said: String, _ place: Place, _ hands: AppHands, _ tasks: SavedT
 
 /// Writes down how the real Calculator is built, without pressing or bringing it to the front.
 func lookAtCalculator() async {
+    print("Waiting for Calculator's window. If you don't see it, click Calculator in the Dock.")
     do {
         let about = try await AppHands.describe(.calculator, at: Place.calculator.url)
         let file = lastSent.deletingLastPathComponent().appending(path: "calculator-window.txt")

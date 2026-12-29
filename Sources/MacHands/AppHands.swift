@@ -80,18 +80,19 @@ public final class AppHands {
 
     /// Everything in the app's window, for finding out how a new app is built.
     /// The app is started behind the others if it isn't open. Nothing is pressed.
+    /// A window on another desktop can't be read, so it waits up to 10 minutes for you to bring it up.
     public static func describe(_ app: AllowedApp, at url: URL) async throws -> String {
         let how = NSWorkspace.OpenConfiguration()
         how.activates = false
         let running = try await NSWorkspace.shared.openApplication(at: url, configuration: how)
         guard running.bundleIdentifier == app.bundleID else { throw NothingDone("another app opened instead") }
-        for _ in 0..<30 {
+        for _ in 0..<2000 {
             if let window = try? Element.app(running.processIdentifier).elements("AXWindows")?.first {
                 try await Task.sleep(for: .milliseconds(500))
                 var left = 3000
                 return try window.node(&left).outline()
             }
-            try await Task.sleep(for: .milliseconds(100))
+            try await Task.sleep(for: .milliseconds(300))
         }
         throw NothingDone("it showed no window")
     }
