@@ -47,7 +47,7 @@ public struct BarView<Behind: View>: View {
                 y: bar.minY + model.starY.value * bar.height / model.height.value)
     }
 
-    private var radius: Double { min(bar.height / 2, 24) }
+    private var radius: Double { min(bar.height / 2, 19) }
 
     public var body: some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .circular)
@@ -115,20 +115,22 @@ public struct BarView<Behind: View>: View {
         let go = line.gone.map { ease($0 / 0.18) } ?? 0
         let move = model.calm ? 0 : (1 - come) * 7 - go * 7
         let start = bar.minX + (model.card.value * 4 + BarModel.words)
-        let room = min(BarModel.longest, BarModel.measure(line.words)) + 2
+        let room = line.isPage ? BarModel.pageRoom : min(BarModel.longest, BarModel.measure(line.words)) + 2
+        let high = line.isPage ? BarModel.pageHeight(line.words) - 20 : 20
         return Text(lit(line))
             .font(.system(size: BarModel.textSize, weight: .medium))
-            .lineLimit(1)
-            .truncationMode(.head)
-            .frame(width: room, alignment: .leading)
+            .lineLimit(line.isPage ? BarModel.mostLines : 1)
+            .truncationMode(line.isPage ? .tail : .head)
+            .frame(width: room, height: high, alignment: line.isPage ? .topLeading : .leading)
             .blur(radius: model.calm ? 0 : ((1 - come) + go) * 4)
             .opacity(come * (1 - go) * model.glass.value)
-            .position(x: start + room / 2, y: center.y + move)
+            .position(x: start + room / 2, y: (line.isPage ? bar.minY + 10 + high / 2 : center.y) + move)
             // The bar uncovers the words as it opens.
             .mask(LinearGradient(colors: [.black, .black.opacity(0)], startPoint: .leading, endPoint: .trailing)
-                .frame(width: 18).position(x: bar.maxX - 13 - model.stop.value * 21, y: bar.midY)
+                .frame(width: 14).position(x: bar.maxX - 9 - model.stop.value * 18, y: bar.midY)
                 .frame(width: Self.space.width, height: Self.space.height)
-                .background(alignment: .leading) { Color.black.frame(width: max(0, bar.maxX - 22 - model.stop.value * 21)) })
+                .background(alignment: .leading) { Color.black.frame(width: max(0, bar.maxX - 16 - model.stop.value * 18)) })
+            .mask(Rectangle().frame(width: bar.width, height: bar.height).position(x: bar.midX, y: bar.midY))
             .accessibilityHidden(line.gone != nil)
     }
 
@@ -163,14 +165,14 @@ public struct BarView<Behind: View>: View {
         Button(action: onStop) {
             RoundedRectangle(cornerRadius: 2.5, style: .continuous)
                 .fill(.white.opacity(0.85))
-                .frame(width: 8, height: 8)
-                .frame(width: 24, height: 24)
+                .frame(width: 7, height: 7)
+                .frame(width: 20, height: 20)
                 .background(Circle().fill(.white.opacity(model.pointed ? 0.2 : 0.1)))
                 .contentShape(Circle().inset(by: -6))
         }
         .buttonStyle(Pressed())
         .opacity(model.stop.value * model.glass.value)
-        .position(x: bar.maxX - 20, y: center.y)
+        .position(x: bar.maxX - 15, y: center.y)
         .accessibilityLabel("Stop")
     }
 
@@ -180,24 +182,24 @@ public struct BarView<Behind: View>: View {
         // Laid out for the open card, and uncovered as the card opens.
         return VStack(alignment: .leading, spacing: 0) {
             Text(message)
-                .font(.system(size: 15))
+                .font(.system(size: 13))
                 .foregroundStyle(.white.opacity(0.82))
                 .lineLimit(2)
                 .frame(maxWidth: .infinity, alignment: .topLeading)
-                .padding(.leading, 48)
-                .padding(.trailing, 20)
+                .padding(.leading, 38)
+                .padding(.trailing, 16)
             Spacer(minLength: 0)
             HStack(spacing: 8) {
                 choice("Cancel", main: false) { onAnswer(false) }
                 choice(yes, main: true) { onAnswer(true) }
             }
-            .padding(.horizontal, 12)
-            .padding(.bottom, 12)
+            .padding(.horizontal, 10)
+            .padding(.bottom, 10)
         }
-        .frame(width: w, height: BarModel.cardSize.height - 46)
+        .frame(width: w, height: BarModel.cardSize.height - 38)
         .opacity(max(0, show * 1.6 - 0.6))
         .blur(radius: model.calm ? 0 : (1 - show) * 6)
-        .position(x: bar.midX, y: bar.minY + 46 + (BarModel.cardSize.height - 46) / 2)
+        .position(x: bar.midX, y: bar.minY + 38 + (BarModel.cardSize.height - 38) / 2)
         .mask(RoundedRectangle(cornerRadius: radius, style: .circular)
             .frame(width: bar.width, height: bar.height).position(x: bar.midX, y: bar.midY))
         .allowsHitTesting(model.state.isAsking)
@@ -206,11 +208,11 @@ public struct BarView<Behind: View>: View {
     private func choice(_ name: String, main: Bool, _ act: @escaping () -> Void) -> some View {
         Button(action: act) {
             Text(name)
-                .font(.system(size: 13, weight: .semibold))
+                .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(main ? Self.night : .white.opacity(0.92))
                 .lineLimit(1)
                 .frame(maxWidth: .infinity)
-                .frame(height: 32)
+                .frame(height: 27)
                 .background(Capsule().fill(.white.opacity(main ? 0.95 : 0.13)))
                 .contentShape(Capsule())
         }
@@ -246,7 +248,7 @@ struct LightOnGlass: View {
             var inside = all
             inside.clip(to: shape.path(in: bar))
             inside.blendMode = .plusLighter
-            let reach = 46 + 64 * e
+            let reach = 34 + 48 * e
             inside.fill(Path(CGRect(x: center.x - reach, y: center.y - reach, width: reach * 2, height: reach * 2)), with: .radialGradient(
                 Gradient(stops: [.init(color: light.color(0.40), location: 0), .init(color: light.color(0.13), location: 0.45), .init(color: light.color(0), location: 1)]),
                 center: center, startRadius: 0, endRadius: reach))
@@ -259,7 +261,7 @@ struct LightOnGlass: View {
             all.blendMode = .plusLighter
             all.stroke(rim, with: .radialGradient(
                 Gradient(colors: [light.color(0.95), light.color(0.25), light.color(0)]),
-                center: center, startRadius: 12, endRadius: 40 + 70 * e), lineWidth: 1)
+                center: center, startRadius: 9, endRadius: 30 + 52 * e), lineWidth: 1)
             if model.edge.value > 0.01, model.proven.value > 0.001 { proven(all, light) }
         }
         .allowsHitTesting(false)

@@ -10,7 +10,7 @@ Not tried for real yet: talking to it through a microphone, sending to another p
 
 1. You say what you want.
 2. If Friday has done it before, it repeats the saved steps, with no AI.
-3. If it's new, an AI model writes the whole plan once.
+3. If it's new, an AI model writes the whole plan once. A question that needs no app is simply answered.
 4. Friday carries out the plan on your Mac and checks every step.
 5. It asks you before it sends, deletes or pays for anything.
 
@@ -28,7 +28,7 @@ This opens a real window with made-up chats, for you to click in. Its Send butto
 
     ./friday
 
-This builds and opens the app. Its setup asks for the Accessibility permission, and offers a download of about 670 MB for hearing and speaking on the Mac.
+This builds and opens the app. Its setup asks for the Accessibility permission, and offers a download of about 1 GB for hearing and speaking on the Mac.
 
     ./friday do "tell Maya I'll be late"
 
@@ -44,6 +44,6 @@ It needs a Mac with Apple's Command Line Tools. The full Xcode app isn't needed.
 
 ## Credit
 
-Hearing and speaking use [FluidAudio](https://github.com/FluidInference/FluidAudio) (Apache 2.0), Parakeet (CC BY 4.0, NVIDIA) and Kokoro (Apache 2.0).
+Hearing and speaking use [FluidAudio](https://github.com/FluidInference/FluidAudio) (Apache 2.0), Parakeet (CC BY 4.0, NVIDIA; Redux and Ultra by Moondream) and Kokoro (Apache 2.0). If you download them in Friday, also Phonon (Apache 2.0, Gradium) and Supertonic 3 (OpenRAIL-M, Supertone; its licence forbids some uses).
 
 Some of these ideas come from studying [Freefall](https://github.com/walidboulanouar/freefall) (MIT license). There is no Freefall app code here. Some of its test examples are used to test Friday's safety rules; they are in [Tests/FridayCoreTests/FreefallCases](Tests/FridayCoreTests/FreefallCases), with Freefall's license.

@@ -154,12 +154,15 @@ Each one must work 10 times out of 10 before the next.
 - [x] **8.2 Speech to text,** on the Mac. Compare Apple's built-in one with Parakeet, the one used today. Same rule: it must also run on an iPhone. *Parakeet, with Apple's as a choice. 7 of 7 sentences read back right, with Friday's own voice, not yours.*
 - [ ] **8.3 "Hey Friday" and "hello Friday".** Talk about the day Friday is ignored. *Built, tried with made-up sound. Not yet with a microphone.*
 - [ ] **8.4 It doesn't hear itself.** *Built. Not yet tried with a microphone.*
-- [ ] **8.5 Star bar.** The demo from 6.1c, connected to Friday. *Connected. Not yet watched in the real app.*
-- [ ] **8.6 Setup and settings screens.** Proposed first, with the star in every empty screen. *Done when: you say it looks better than Freefall, side by side.* *Built: eight colour themes, solid or glass, day and night. Waits for your judgement.*
+- [ ] **8.5 Star bar.** The demo from 6.1c, connected to Friday. *Connected, and used by you in the real app. Now as small as the pill in Freefall.*
+- [ ] **8.6 Setup and settings screens.** Proposed first, with the star in every empty screen. *Done when: you say it looks better than Freefall, side by side.* *Built: eight colour themes, each with its own sidebar, hover and selection colour, solid or glass, day and night. Waits for your judgement.*
 - [ ] **8.10 App icon.** The star, at every size from the menu bar to the Dock. *Done when: you have picked one of a few versions.* *One version made. Waits for your judgement.*
 - [ ] **8.7 Only my voice.** *Built, tried with made-up voices. Waits for your recording.*
 - [ ] **8.8 Claude usage section.** How much of the 5-hour and weekly limits is used, and when each resets. *Done when: it matches Settings > Usage in Claude, and says how old the numbers are.* *Built in the branch claude-subscription. Not yet compared with Claude's own page.*
 - [x] **8.9 What Friday itself spends.** Tasks, tokens and cost of its own AI calls, kept apart from 8.8. *Built.*
+
+- [ ] **8.11 Answers to plain questions.** "How are you?" or "why is the sky blue?" gets an answer, not "In which app?". *15 of 15 real questions handled well. Waits for you to try it by voice.*
+- [ ] **8.12 Pick your own models.** Download, use and remove what hears and speaks on the Mac. *Built.*
 
 ## Step 9. Your own keys, for more choices
 

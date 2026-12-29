@@ -40,8 +40,18 @@ app.setActivationPolicy(.prohibited)
         .init(id: "google", name: "Google Gemini", about: "With your own key", job: .brain, sends: "Your words and the names of buttons go to Google.", needsKey: true, hasKey: false),
         .init(id: "elevenLabs", name: "ElevenLabs", about: "Lifelike voices, with your own key", job: .voice, sends: "What Friday says goes to ElevenLabs.", needsKey: true, hasKey: false),
     ]
+    if CommandLine.arguments.contains("answer") { (model.said, model.answer) = ("Why is the sky blue?", "Sunlight is a mix of all colours. The air scatters the short blue waves much more than the long red ones, so blue light reaches your eyes from every side.") }
     model.voices = [("af_heart", "Heart", "Warm, American"), ("af_bella", "Bella", "Bright, American"), ("am_michael", "Michael", "Calm, American"), ("am_fenrir", "Fenrir", "Deep, American"), ("bf_emma", "Emma", "Clear, British"), ("bm_george", "George", "Steady, British")]
     model.speechReady = 1
+    model.local = [
+        .init(id: "parakeet", name: "Parakeet Redux", about: "Small and quick. English and 24 more European languages.", job: .ears, megabytes: 220, state: .here),
+        .init(id: "ultra", name: "Parakeet Ultra", about: "Makes the fewest mistakes. The same 25 languages.", job: .ears, megabytes: 630, state: .coming(0.42)),
+        .init(id: "apple", name: "Apple", about: "For Hindi, Marathi and many more. The language must be added in the Mac's Dictation settings.", job: .ears, megabytes: 0, state: .builtIn),
+        .init(id: "kokoro", name: "Kokoro", about: "The most natural. English, with 7 voices.", job: .voice, megabytes: 750, state: .here),
+        .init(id: "phonon", name: "Phonon", about: "Small and quick. English, with 4 voices.", job: .voice, megabytes: 175, state: .here),
+        .init(id: "supertonic", name: "Supertonic 3", about: "31 languages, Hindi too, with 6 voices.", job: .voice, megabytes: 220, state: .absent),
+        .init(id: "mac", name: "The Mac's voice", about: "Simple, and always there.", job: .voice, megabytes: 0, state: .builtIn),
+    ]
     model.playing = nil
     return model
 }
@@ -68,7 +78,7 @@ final class FarWindow: NSWindow {
 /// Real windows, as the Mac draws them, but outside the screen. All of them first, and one wait for all.
 var waiting: [(name: String, window: NSWindow)] = []
 
-@MainActor func place(_ view: some View, _ name: String, _ size: CGSize = CGSize(width: 980, height: 700), night: Bool) {
+@MainActor func place(_ view: some View, _ name: String, _ size: CGSize = CGSize(width: 800, height: 560), night: Bool) {
     let spot = NSRect(x: -30000 - Double(waiting.count) * 1300, y: 0, width: size.width, height: size.height)
     // A made-up desktop behind it, for the glass to show.
     let desk = FarWindow(contentRect: spot.insetBy(dx: -40, dy: -40), styleMask: [.borderless], backing: .buffered, defer: false)
@@ -119,25 +129,44 @@ if CommandLine.arguments.contains("themes") {
         model.page = page
         place(MainWindow(model), "theme-\(palette.rawValue)-\(glass ? "glass" : "solid")-\(night ? "night" : "day")-\(page.rawValue)", night: night)
     }
-    one(.midnight, true, false, .home); one(.midnight, true, true, .home); one(.midnight, false, true, .home); one(.midnight, true, false, .general)
-    one(.carbon, true, false, .home); one(.carbon, true, true, .voice); one(.lavender, true, false, .home); one(.lavender, false, false, .general)
-    one(.lavender, true, true, .general); one(.purple, true, false, .home); one(.purple, true, true, .home); one(.indigo, true, false, .usage)
-    one(.ocean, true, true, .home); one(.rose, false, true, .home); one(.sand, false, false, .home); one(.sand, true, false, .brain)
+    one(.midnight, true, false, .home); one(.midnight, true, true, .home); one(.midnight, false, false, .home); one(.midnight, true, false, .general)
+    one(.carbon, true, false, .home); one(.carbon, true, true, .voice); one(.lavender, false, false, .home); one(.lavender, false, false, .general)
+    one(.indigo, true, false, .home); one(.purple, true, false, .home); one(.purple, true, true, .home); one(.indigo, false, true, .home)
+    one(.ocean, true, true, .home); one(.rose, false, true, .home); one(.sand, false, false, .home); one(.ocean, false, false, .brain)
     takeAll()
 }
 let only = CommandLine.arguments.dropFirst()
+if only.first == "rest" {
+    app.setActivationPolicy(.accessory)
+    func used() -> Double { var now = rusage(); getrusage(RUSAGE_SELF, &now); return Double(now.ru_utime.tv_sec + now.ru_stime.tv_sec) + Double(now.ru_utime.tv_usec + now.ru_stime.tv_usec) / 1e6 }
+    func measure(_ what: String) {
+        RunLoop.main.run(until: .now + 1)
+        let start = used()
+        RunLoop.main.run(until: .now + 5)
+        print("\(what): \(((used() - start) / 5 * 100).formatted(.number.precision(.fractionLength(1)))) % of one core")
+    }
+    let model = made(true)
+    // It counts as working, so the star moves in a window that isn't in use too.
+    model.bar = .thinking("hi")
+    place(MainWindow(model), "rest", night: true)
+    let window = waiting[0].window
+    measure("on the screen's list, visible: \(window.occlusionState.contains(.visible))")
+    window.orderOut(nil)
+    measure("closed, visible: \(window.occlusionState.contains(.visible))")
+    exit(0)
+}
 if only.first == "icon" {
     // At 512 points twice as sharp: 1024 pixels.
     shoot(IconArt().scaleEffect(0.5).frame(width: 512, height: 512), "icon", CGSize(width: 512, height: 512), night: true)
     exit(0)
 }
-let size = CGSize(width: 960, height: 680)
+let size = CGSize(width: 800, height: 560)
 for night in [true, false] {
     for page in Page.allCases where only.isEmpty || only.contains(page.rawValue) {
         let model = made(night)
         model.page = page
         // Long pages are drawn whole.
-        shoot(MainWindow(model), page.rawValue, [.voice, .safety, .general].contains(page) ? CGSize(width: 960, height: 1080) : size, night: night)
+        shoot(MainWindow(model), page.rawValue, [.voice, .safety, .general].contains(page) ? CGSize(width: 800, height: 1000) : size, night: night)
     }
     if only.isEmpty || only.contains("working") {
         let model = made(night)
@@ -158,6 +187,6 @@ for night in [true, false] {
         model.isSetUp = false
         shoot(MainWindow(model), "welcome", size, night: night)
     }
-    if only.isEmpty || only.contains("menu") { shoot(MenuPanel(made(night), open: { _ in }, quit: {}), "menu", CGSize(width: 340, height: 330), night: night) }
+    if only.isEmpty || only.contains("menu") { shoot(MenuPanel(made(night), open: { _ in }, quit: {}), "menu", CGSize(width: 300, height: 262), night: night) }
 }
 exit(0)

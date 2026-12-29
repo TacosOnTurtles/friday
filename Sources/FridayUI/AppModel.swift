@@ -7,8 +7,8 @@ import SwiftUI
 public struct Settings: Codable, Equatable, Sendable {
     public enum Look: String, Codable, CaseIterable, Sendable { case auto, night, day }
     public enum Place: String, Codable, CaseIterable, Sendable { case bottom, top }
-    public enum Ears: String, Codable, CaseIterable, Sendable { case parakeet, apple }
-    public enum Mouth: String, Codable, CaseIterable, Sendable { case kokoro, mac, elevenLabs, huggingFace }
+    public enum Ears: String, Codable, CaseIterable, Sendable { case parakeet, ultra, apple }
+    public enum Mouth: String, Codable, CaseIterable, Sendable { case kokoro, phonon, supertonic, mac, elevenLabs, huggingFace }
     public enum Speaks: String, Codable, CaseIterable, Sendable { case always, voiceOnly, never }
 
     // General
@@ -153,6 +153,31 @@ public struct Service: Identifiable, Equatable, Sendable {
     }
 }
 
+/// Something that hears or speaks on this Mac, without internet.
+public struct LocalModel: Identifiable, Equatable, Sendable {
+    public enum Job: Sendable { case ears, voice }
+    public enum State: Equatable, Sendable {
+        case absent
+        /// 0 to 1, or `nil` while it gets ready and can't say how far it is.
+        case coming(Double?)
+        case here
+        /// It belongs to the Mac, so there is nothing to download or remove.
+        case builtIn
+    }
+    public let id: String, name: String, about: String
+    public let job: Job
+    public let megabytes: Int
+    public var state: State
+    public var trouble: String?
+
+    public init(id: String, name: String, about: String, job: Job, megabytes: Int, state: State) {
+        (self.id, self.name, self.about, self.job, self.megabytes, self.state) = (id, name, about, job, megabytes, state)
+    }
+
+    public var isReady: Bool { state == .here || state == .builtIn }
+    var size: String { megabytes < 1000 ? "\(megabytes) MB" : "\((Double(megabytes) / 1000).formatted(.number.precision(.fractionLength(1)))) GB" }
+}
+
 /// Everything the windows show. They never do anything themselves; they call `act`.
 @MainActor @Observable
 public final class AppModel {
@@ -172,6 +197,8 @@ public final class AppModel {
         public var testVoice: (String) -> Void = { _ in }
         public var learnMyVoice: () -> Void = {}
         public var getSpeech: () -> Void = {}
+        public var getModel: (String) -> Void = { _ in }
+        public var removeModel: (String) -> Void = { _ in }
         public var recordKeys: (Bool) -> Void = { _ in }
         public var finishSetup: () -> Void = {}
         public init() {}
@@ -199,6 +226,8 @@ public final class AppModel {
     public var question: Question?
     /// Something is missing, and Friday wants it in words.
     public var missing: String?
+    /// The answer to your last question. It stays until you ask something else.
+    public var answer: String?
 
     public var history: [Entry] = []
     public var learned: [Learned] = []
@@ -218,8 +247,15 @@ public final class AppModel {
     /// 0 to 1 while the speech models come in; 1 when they are here.
     public var speechReady: Double?
     public var speechTrouble: String?
+    /// What can hear and speak on this Mac.
+    public var local: [LocalModel] = []
+
+    public func isHere(_ id: String) -> Bool { local.first { $0.id == id }?.isReady == true }
 
     public init(_ settings: Settings = Settings()) { self.settings = settings }
+
+    /// Whether what you type now can be taken: a new request, or what Friday asked for.
+    var canType: Bool { !isBusy || missing != nil }
 
     var isBusy: Bool {
         switch bar {

@@ -16,6 +16,8 @@ public struct Engine: Sendable {
 
     public enum Outcome: Equatable, Sendable {
         case done(String, usedAI: Bool)
+        /// You asked a question, and this is the answer. Nothing on the Mac was touched.
+        case answered(String, usedAI: Bool)
         /// Friday can't or won't.
         case cannot(String)
         case stopped(String)
@@ -44,6 +46,8 @@ public struct Engine: Sendable {
     /// Hears about each answer, for counting what was used.
     public var answered: @Sendable (String, BrainAnswer) -> Void = { _, _ in }
     public var mouseStops = true
+    /// What you two said in the last minutes, so that "and in French?" makes sense.
+    public var before: [Planner.Exchange] = []
 
     public init(brain: @escaping @Sendable () async throws -> any Brain) { self.brain = brain }
 
@@ -72,42 +76,48 @@ public struct Engine: Sendable {
 
     /// `stop` can be set from anywhere, at any time.
     public func perform(_ said: String, stop: StopSignal, with you: You) async -> (outcome: Outcome, app: String) {
-        var said = said.trimmingCharacters(in: .whitespacesAndNewlines)
+        let said = said.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !said.isEmpty else { return (.unanswered("You said nothing"), "") }
         let installed = InstalledApp.all()
-        var app = Self.app(for: said, among: installed)
-        if app == nil {
-            guard let more = await you.answer("In which app?") else { return (.unanswered("I don't know which app you mean"), "") }
-            said += "\nin " + more
-            app = AppName.named(in: "in " + more, among: installed.map(\.name)).flatMap { name in installed.first { $0.name == name } }
-        }
-        guard let app else { return (.cannot("I can't find that app on this Mac"), "") }
-        guard !blocked.contains(app.bundleID) else { return (.cannot("You told me to leave \(app.name) alone"), app.name) }
+        let known = Self.app(for: said, among: installed)
+        if known == nil, let reply = SmallTalk.reply(to: said) { return (.answered(reply, usedAI: false), "") }
 
         let task = Mutex<Task<Outcome, Never>?>(nil)
         let watch = UserWatch(stop) { task.withLock { $0?.cancel() } }
-        guard watch.start() else { return (.cannot("I can't see the Esc key, so you couldn't stop me. Please turn on Accessibility for Friday"), app.name) }
+        // Before anything else, so that Esc works while Friday thinks and asks too.
+        guard watch.start() else { return (.cannot("I can't see the Esc key, so you couldn't stop me. Please turn on Accessibility for Friday"), known?.name ?? "") }
         defer { watch.end() }
         watch.giveMouse()
         // While Friday waits for you, the mouse is yours.
-        var you = you
-        let (agree, answer) = (you.agree, you.answer), mouseStops = mouseStops
-        you.agree = { question in
+        var asked = you
+        let mouseStops = mouseStops, moves = Mutex(false)
+        asked.agree = { question in
             watch.giveMouse()
             defer { if mouseStops { watch.takeMouse() } }
-            return await agree(question)
+            return await you.agree(question)
         }
-        you.answer = { question in
+        asked.answer = { question in
             watch.giveMouse()
-            defer { if mouseStops { watch.takeMouse() } }
-            return await answer(question)
+            defer { if mouseStops, moves.withLock({ $0 }) { watch.takeMouse() } }
+            return await you.answer(question)
         }
-        let (words, asked) = (said, you)
+        let yours = asked, used = Mutex(known?.name ?? "")
         let work = Task.detached { () -> Outcome in
             do {
+                var words = said, app = known
+                if app == nil {
+                    switch try await route(said, among: installed, with: yours) {
+                    case .end(let outcome): return outcome
+                    case .app(let found, let all): (app, words) = (found, all)
+                    }
+                }
+                guard let app else { return .cannot("I can't find that app on this Mac") }
+                used.withLock { $0 = app.name }
+                guard !blocked.contains(app.bundleID) else { return .cannot("You told me to leave \(app.name) alone") }
                 you.tell(.opening(app.name))
+                moves.withLock { $0 = true }
                 if mouseStops { watch.takeMouse() }
-                return try await run(words, in: app, stop: stop, with: asked)
+                return try await run(words, in: app, stop: stop, with: yours)
             } catch is CancellationError { return .stopped("Stopped") } catch let why as PlanRefused {
                 return .cannot("The AI's plan isn't one I can follow, so nothing was done. \(why)")
             } catch { return .stopped("\(error)") }
@@ -115,8 +125,53 @@ public struct Engine: Sendable {
         task.withLock { $0 = work }
         if stop.why != nil { work.cancel() }
         let outcome = await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
-        if let why = stop.why, case .done = outcome {} else if let why = stop.why { return (.stopped("Stopped: \(why)"), app.name) }
-        return (outcome, app.name)
+        let app = used.withLock { $0 }
+        if let why = stop.why {
+            switch outcome {
+            case .done, .answered: break
+            default: return (.stopped("Stopped: \(why)"), app)
+            }
+        }
+        return (outcome, app)
+    }
+
+    // MARK: Words that name no app
+
+    enum Way: Equatable {
+        case end(Outcome)
+        /// The app, and your words with what you added.
+        case app(InstalledApp, String)
+    }
+
+    func route(_ said: String, among installed: [InstalledApp], with you: You) async throws -> Way {
+        let router = Router(brain: try await brain())
+        var exchanges: [Planner.Exchange] = []
+        while true {
+            let sent = router.request(said, exchanges: exchanges, before: before)
+            try store.save(Data(sent.description.utf8), store.lastSent)
+            you.tell(.thinking)
+            let (route, answer) = try await router.ask(sent)
+            answered(router.brain.name, answer)
+            try Task.checkCancellation()
+            switch route {
+            case .answer(let words): return .end(.answered(words, usedAI: true))
+            case .app(let name):
+                guard let app = Self.called(name, among: installed) else { return .end(.cannot("That needs \(name), and I can't find it on this Mac")) }
+                return .app(app, ([said] + exchanges.map(\.answer)).joined(separator: "\n"))
+            case .need(let missing):
+                guard exchanges.count < 2, let more = await you.answer(missing) else { return .end(.unanswered(missing)) }
+                // Often only the app was missing, and then there is no need to ask the AI again.
+                if let app = Self.called(more, among: installed) { return .app(app, ([said] + exchanges.map(\.answer) + ["in " + more]).joined(separator: "\n")) }
+                exchanges.append(.init(question: missing, answer: more))
+            }
+        }
+    }
+
+    /// The AI only says a name. Plain code finds it among the apps that are here.
+    static func called(_ name: String, among installed: [InstalledApp]) -> InstalledApp? {
+        func plain(_ name: String) -> String { name.lowercased().filter { $0.isLetter || $0.isNumber } }
+        let wanted = plain(name)
+        return installed.first { plain($0.name) == wanted } ?? installed.first { plain($0.name) == wanted + "app" || "apple" + plain($0.name) == wanted }
     }
 
     private func run(_ said: String, in app: InstalledApp, stop: StopSignal, with you: You) async throws -> Outcome {

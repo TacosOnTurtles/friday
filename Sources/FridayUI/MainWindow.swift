@@ -25,7 +25,7 @@ public struct MainWindow: View {
             }
         }
         .animation(calm ? nil : .easeOut(duration: 0.3), value: model.isSetUp)
-        .frame(minWidth: 860, minHeight: 600)
+        .frame(minWidth: 720, minHeight: 500)
         .background { if theme.isGlass { Behind() } else { theme.ground } }
         .environment(\.theme, theme)
         .environment(\.colorScheme, theme.isNight ? .dark : .light)
@@ -58,17 +58,17 @@ private struct Sidebar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             ForEach([Page.home, .learned, .activity, .usage]) { place($0) }
-            Text("Settings").font(.label).foregroundStyle(theme.faint).padding(.leading, 12).padding(.top, 20).padding(.bottom, 4).accessibilityAddTraits(.isHeader)
+            Text("Settings").font(.label).foregroundStyle(theme.faint).padding(.leading, 10).padding(.top, 14).padding(.bottom, 3).accessibilityAddTraits(.isHeader)
             ForEach([Page.general, .voice, .brain, .safety, .privacy, .shortcuts, .about]) { place($0) }
             Spacer()
             status
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, 8)
         // Room for the window's three buttons.
-        .padding(.top, 52)
-        .padding(.bottom, 12)
-        .frame(width: 208)
-        .floating(18)
+        .padding(.top, 44)
+        .padding(.bottom, 11)
+        .frame(width: 180)
+        .floating(16, isSide: true)
         .padding(8)
     }
 
@@ -79,11 +79,11 @@ private struct Sidebar: View {
     /// Always answers: is it listening to me?
     private var status: some View {
         let listens = model.settings.heyFriday && model.permissions[.microphone] == true
-        return HStack(spacing: 8) {
-            Star().fill(listens ? theme.glow : theme.faint).frame(width: 11, height: 11)
-            Text(listens ? "Listening for \u{201C}Hey Friday\u{201D}" : "Not listening").font(.system(size: 11.5)).foregroundStyle(theme.quiet)
+        return HStack(spacing: 6) {
+            Star().fill(listens ? theme.glow : theme.faint).frame(width: 10, height: 10)
+            Text(listens ? "Listening for \u{201C}Hey Friday\u{201D}" : "Not listening").font(.system(size: 10.5)).foregroundStyle(theme.quiet).lineLimit(1)
         }
-        .padding(.leading, 12)
+        .padding(.leading, 9)
         .accessibilityElement(children: .combine)
     }
 }
@@ -98,23 +98,24 @@ private struct SidebarItem: View {
 
     var body: some View {
         Button(action: go) {
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 Group {
-                    if page == .home { Star().frame(width: 15, height: 15) } else { Image(systemName: page.icon).font(.system(size: 13, weight: .medium)) }
+                    if page == .home { Star().frame(width: 13, height: 13) } else { Image(systemName: page.icon).font(.system(size: 12, weight: .medium)) }
                 }
                 .frame(width: 18)
-                .foregroundStyle(isHere ? theme.glow : theme.quiet)
-                Text(page.name).font(.system(size: 13, weight: isHere ? .semibold : .medium)).foregroundStyle(isHere ? theme.words : theme.words.opacity(0.8))
+                .foregroundStyle(isHere ? theme.pickedIcon : over ? theme.glow : theme.quiet)
+                Text(page.name).font(.system(size: 12.5, weight: isHere ? .semibold : .medium)).foregroundStyle(isHere ? theme.onPicked : theme.words.opacity(over ? 1 : 0.85))
                 Spacer(minLength: 0)
                 if needsYou { Circle().fill(theme.warn).frame(width: 7, height: 7).accessibilityLabel("Needs you") }
             }
-            .padding(.horizontal, 10)
-            .frame(height: 32)
-            .background(isHere ? AnyShapeStyle(theme.isNight ? .white.opacity(0.11) : .black.opacity(0.07)) : AnyShapeStyle(over ? theme.hover : .clear), in: .rect(cornerRadius: 10, style: .continuous))
+            .padding(.horizontal, 8)
+            .frame(height: 26)
+            .background(isHere ? theme.picked : over ? theme.hover : .clear, in: .rect(cornerRadius: 8, style: .continuous))
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .onHover { over = $0 }
+        .animation(.easeOut(duration: 0.12), value: over)
         .accessibilityAddTraits(isHere ? .isSelected : [])
     }
 }
@@ -128,18 +129,18 @@ struct Scroller<Content: View>: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 26) {
+            VStack(alignment: .leading, spacing: 20) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(name).font(.pageTitle).tracking(-0.4).accessibilityAddTraits(.isHeader)
-                    if let about { Text(about).font(.system(size: 13.5)).foregroundStyle(theme.quiet).fixedSize(horizontal: false, vertical: true) }
+                    if let about { Text(about).font(.system(size: 12.5)).foregroundStyle(theme.quiet).fixedSize(horizontal: false, vertical: true) }
                 }
                 .padding(.leading, 4)
                 content
             }
-            .frame(maxWidth: 620)
-            .padding(.horizontal, 32)
-            .padding(.top, 48)
-            .padding(.bottom, 40)
+            .frame(maxWidth: 560)
+            .padding(.horizontal, 26)
+            .padding(.top, 38)
+            .padding(.bottom, 30)
             .frame(maxWidth: .infinity)
         }
         .scrollIndicators(.automatic)
@@ -159,9 +160,9 @@ struct Nothing: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            LivingStar(light: theme.light, size: 110).background { if !theme.isNight { NightPatch(size: 110) } }
-            Text(title).font(.system(size: 16, weight: .semibold))
-            Text(about).font(.system(size: 13)).foregroundStyle(theme.quiet).multilineTextAlignment(.center).frame(maxWidth: 340)
+            LivingStar(light: theme.light, size: 88).background { if !theme.isNight { NightPatch(size: 74) } }
+            Text(title).font(.system(size: 14.5, weight: .semibold))
+            Text(about).font(.system(size: 12.5)).foregroundStyle(theme.quiet).multilineTextAlignment(.center).frame(maxWidth: 340)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 40)

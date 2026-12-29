@@ -3,7 +3,11 @@ import FridayCore
 import Voice
 
 setvbuf(stdout, nil, _IOLBF, 0)
-if CommandLine.arguments.contains("speak") { await KokoroHelper.serve() }
+if CommandLine.arguments.contains("speak") {
+    if CommandLine.arguments.count > 2 { LocalModels.folder = URL(filePath: CommandLine.arguments[2]) }
+    await VoiceHelper.serve()
+}
+if CommandLine.arguments.count > 2, CommandLine.arguments[1] == "models" { exit(try await tryModels(in: CommandLine.arguments[2]) ? 0 : 1) }
 if CommandLine.arguments.contains("helper") { exit(try await tryHelper() ? 0 : 1) }
 if CommandLine.arguments.contains("stream") { exit(try await tryStream() ? 0 : 1) }
 

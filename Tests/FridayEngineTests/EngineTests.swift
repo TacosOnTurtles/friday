@@ -39,3 +39,52 @@ private let apps = ["Clock", "Reminders", "Calendar", "Calculator", "Notes", "Wh
     let mode = try FileManager.default.attributesOfItem(atPath: store.folder.appending(path: "history.json").path)[.posixPermissions] as? Int
     #expect(mode == 0o600)
 }
+
+@Test func anAppTheAINamesMustBeHere() {
+    #expect(Engine.called("voice memos", among: apps)?.name == "Voice Memos")
+    #expect(Engine.called("Apple Notes", among: apps)?.name == "Notes")
+    #expect(Engine.called("Spotify", among: apps) == nil && Engine.called("", among: apps) == nil)
+}
+
+@Test func smallTalkIsAnsweredAtOnce() async {
+    let store = Store(URL.temporaryDirectory.appending(path: "friday-test-\(UUID().uuidString)"))
+    defer { try? FileManager.default.removeItem(at: store.folder) }
+    var engine = Engine { fatalError("no AI for this") }
+    engine.store = store
+    let result = await engine.perform("How are you?", stop: StopSignal(), with: .init(tell: { _ in }, agree: { _ in false }, answer: { _ in nil }))
+    #expect(result.outcome == .answered("I'm good, thanks. What can I do for you?", usedAI: false))
+}
+
+/// Gives its answers in order, and keeps what it was asked.
+private actor Script: Brain {
+    nonisolated let name = "script"
+    private var answers: [String]
+    private(set) var prompts: [String] = []
+    init(_ answers: [String]) { self.answers = answers }
+    func answer(system: String, prompt: String) async throws -> BrainAnswer {
+        prompts.append(prompt)
+        return BrainAnswer(text: answers.removeFirst(), tokensIn: 1, tokensOut: 1)
+    }
+}
+
+@Test func wordsWithoutAnAppAreAnsweredOrSentToTheRightOne() async throws {
+    let store = Store(URL.temporaryDirectory.appending(path: "friday-test-\(UUID().uuidString)"))
+    defer { try? FileManager.default.removeItem(at: store.folder) }
+    func way(_ said: String, _ answers: [String], you: String? = nil) async throws -> (Engine.Way, Script) {
+        let brain = Script(answers)
+        var engine = Engine { brain }
+        engine.store = store
+        return (try await engine.route(said, among: apps, with: .init(tell: { _ in }, agree: { _ in false }, answer: { _ in you })), brain)
+    }
+    #expect(try await way("why is the sky blue", ["Because of the air."]).0 == .end(.answered("Because of the air.", usedAI: true)))
+    #expect(try await way("record me", ["app \"Voice Memos\""]).0 == .app(apps[7], "record me"))
+    #expect(try await way("play a song", ["app \"Spotify\""]).0 == .end(.cannot("That needs Spotify, and I can't find it on this Mac")))
+    // You named the app, so the AI isn't asked again.
+    let (named, once) = try await way("text Maya I'm late", ["need \"In which app?\""], you: "WhatsApp")
+    #expect(named == .app(apps[5], "text Maya I'm late\nin WhatsApp"))
+    #expect(await once.prompts.count == 1)
+    let (told, twice) = try await way("do it", ["need \"What should I do?\"", "app \"Safari\""], you: "open a new tab")
+    #expect(told == .app(apps[6], "do it\nopen a new tab"))
+    #expect(await twice.prompts.last?.contains("The user answered: \"open a new tab\"") == true)
+    #expect(try await way("do it", ["need \"What should I do?\""]).0 == .end(.unanswered("What should I do?")))
+}

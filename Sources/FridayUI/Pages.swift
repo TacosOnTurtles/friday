@@ -267,6 +267,7 @@ private struct LookCard: View {
     var height = 78.0
     let isOn: Bool
     let pick: () -> Void
+    @State private var over = false
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -278,12 +279,12 @@ private struct LookCard: View {
                 }
                 .frame(height: height).clipShape(shape)
                 .overlay { shape.strokeBorder(theme.line, lineWidth: 0.5) }
-                .overlay { shape.inset(by: -3.5).stroke(isOn ? theme.glow : .clear, lineWidth: 2) }
+                .overlay { shape.inset(by: -3.5).stroke(isOn ? theme.glow : over ? theme.glow.opacity(0.4) : .clear, lineWidth: 2) }
                 Text(name).font(.system(size: 12, weight: isOn ? .semibold : .medium)).foregroundStyle(isOn ? theme.words : theme.quiet)
             }
             .contentShape(.rect)
         }
-        .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
+        .buttonStyle(.plain).onHover { over = $0 }.accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
     private func small(_ look: Theme) -> some View {
@@ -295,9 +296,9 @@ private struct LookCard: View {
             look.ground.opacity(look.isGlass ? 0.55 : 1)
             RadialGradient(colors: [look.light.color(look.isNight ? 0.42 : 0.6), .clear], center: .init(x: 0.62, y: 0.3), startRadius: 0, endRadius: 70)
             HStack(spacing: 0) {
-                VStack(alignment: .leading, spacing: 4.5) { ForEach(0..<4, id: \.self) { place in Capsule().fill(place == 0 ? look.glow : look.faint.opacity(0.45)).frame(width: place == 2 ? 13 : 18, height: 2.5) } }
+                VStack(alignment: .leading, spacing: 4.5) { ForEach(0..<4, id: \.self) { place in Capsule().fill(place == 0 ? look.picked : look.faint.opacity(0.45)).frame(width: place == 2 ? 13 : 18, height: place == 0 ? 4.5 : 2.5) } }
                     .padding(7).frame(width: 33).frame(maxHeight: .infinity, alignment: .top)
-                    .background(look.isNight ? .white.opacity(look.isGlass ? 0.16 : 0.07) : .white.opacity(look.isGlass ? 0.5 : 0.85), in: .rect(cornerRadius: 7, style: .continuous))
+                    .background(look.side.opacity(look.isGlass ? 0.7 : 1), in: .rect(cornerRadius: 7, style: .continuous))
                     .padding(5)
                 VStack(spacing: 9) {
                     Star().fill(look.isNight ? .white : look.glow).frame(width: 15, height: 15)
@@ -351,22 +352,13 @@ struct VoicePage: View {
 
     var body: some View {
         Scroller(name: "Voice", about: "Hearing and speaking happen on this Mac, unless you pick a voice service.") {
-            if let ready = model.speechReady, ready < 1 {
-                Card(padding: 16) {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Getting its ears and voice ready").font(.rowTitle)
-                        ProgressView(value: ready).tint(theme.glow)
-                        Text("About 670 MB, once. After that it works without internet.").font(.note).foregroundStyle(theme.quiet)
-                    }
-                }
-            } else if model.speechReady == nil {
-                Part("Set up") { Row("Get ears and a voice", model.speechTrouble ?? "About 670 MB, once. After that it works without internet.") { Button("Download", action: model.act.getSpeech).buttonStyle(GlowButton(small: true)) } }
-            }
             Part("Hearing you") {
                 SwitchRow("Listen for \u{201C}Hey Friday\u{201D}", "\u{201C}Hello Friday\u{201D} works too. The day Friday is ignored. Off: the microphone opens only while you hold \(model.settings.talkKey.text).", isOn: $model.settings.heyFriday)
                 Row("Microphone") { Pick(options: [(nil, "Like the Mac")] + model.microphones.map { (Optional($0.id), $0.name) }, value: $model.settings.microphone) }
-                Row("Speech to text", model.settings.ears == .parakeet ? "Parakeet, on this Mac: fast, for English and 24 more European languages." : "The Mac's own, on this Mac: for Hindi, Marathi and many more.") {
-                    Choice(options: [(Settings.Ears.parakeet, "Parakeet"), (.apple, "Apple")], value: $model.settings.ears)
+            }
+            Part("What turns your speech into words", note: "All of these work without internet. Friday uses the one you pick.") {
+                ForEach(model.local.filter { $0.job == .ears }) { one in
+                    LocalRow(one: one, isOn: model.settings.ears.rawValue == one.id, model: model) { if let ears = Settings.Ears(rawValue: one.id) { model.settings.ears = ears } }
                 }
                 if model.settings.ears == .apple {
                     Row("Language") { Pick(options: [("en-IN", "English (India)"), ("en-US", "English (US)"), ("en-GB", "English (UK)"), ("hi-IN", "Hindi"), ("mr-IN", "Marathi"), ("es-ES", "Spanish"), ("fr-FR", "French"), ("de-DE", "German")], value: $model.settings.language) }
@@ -380,11 +372,16 @@ struct VoicePage: View {
                     }
                 }
             }
+            Part("Who speaks", note: source) {
+                ForEach(model.local.filter { $0.job == .voice }) { one in
+                    LocalRow(one: one, isOn: model.settings.mouth.rawValue == one.id, model: model) { if let mouth = Settings.Mouth(rawValue: one.id) { model.settings.mouth = mouth } }
+                }
+                ForEach(model.services.filter { $0.job == .voice && $0.isReady }) { one in
+                    Pickable(name: one.name, about: "\(one.about). \(one.sends)", isOn: model.settings.mouth.rawValue == one.id, pick: { if let mouth = Settings.Mouth(rawValue: one.id) { model.settings.mouth = mouth } }) {}
+                }
+            }
             Part("Friday's voice") {
                 Row("Speak answers") { Choice(options: [(Settings.Speaks.voiceOnly, "When I talk"), (.always, "Always"), (.never, "Never")], value: $model.settings.speaks) }
-                Row("From", source) {
-                    Pick(options: [(.kokoro, "Kokoro, on this Mac"), (.mac, "The Mac's voice")] + voiceServices, value: $model.settings.mouth)
-                }
                 if !model.voices.isEmpty {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 168), spacing: 10)], spacing: 10) {
                         ForEach(model.voices, id: \.id) { voice in
@@ -405,16 +402,74 @@ struct VoicePage: View {
         }
     }
 
-    private var voiceServices: [(Settings.Mouth, String)] {
-        model.services.filter { $0.job == .voice && $0.isReady }.compactMap { service in Settings.Mouth(rawValue: service.id).map { ($0, service.name) } }
-    }
-
     private var source: String {
         switch model.settings.mouth {
-        case .kokoro: "Nothing leaves this Mac."
-        case .mac: "Nothing leaves this Mac."
-        case .elevenLabs, .huggingFace: "What Friday says is sent to them. If that fails, Kokoro takes over."
+        case .kokoro, .phonon, .supertonic, .mac: "Nothing leaves this Mac. For a voice service with your own key, see Brain and keys."
+        case .elevenLabs, .huggingFace: "What Friday says is sent to them. If that fails, a voice on this Mac takes over."
         }
+    }
+}
+
+/// A row with a round mark in front: one of these is picked.
+struct Pickable<End: View>: View {
+    @Environment(\.theme) private var theme
+    let name: String, about: String, isOn: Bool
+    let pick: () -> Void
+    @ViewBuilder var end: End
+    @State private var over = false
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Button(action: pick) {
+                HStack(spacing: 11) {
+                    ZStack {
+                        Circle().strokeBorder(isOn ? theme.glow : theme.faint.opacity(0.6), lineWidth: 1.5)
+                        if isOn { Star().fill(theme.glow).frame(width: 10, height: 10) }
+                    }.frame(width: 19, height: 19)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(name).font(.rowTitle)
+                        Text(about).font(.note).foregroundStyle(theme.quiet).fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
+            end
+        }
+        .padding(.horizontal, 14).padding(.vertical, 9)
+        .background(over && !isOn ? theme.hover : .clear)
+        .onHover { over = $0 }
+    }
+}
+
+/// A model on this Mac: pick it, download it or remove it.
+private struct LocalRow: View {
+    @Environment(\.theme) private var theme
+    let one: LocalModel, isOn: Bool
+    let model: AppModel
+    let pick: () -> Void
+    @State private var asks = false
+
+    var body: some View {
+        // Picking one that isn't here downloads it, and then it is used.
+        Pickable(name: one.name, about: one.trouble ?? one.about, isOn: isOn && one.isReady, pick: { if one.isReady { pick() } else if one.state == .absent { model.act.getModel(one.id) } }) {
+            switch one.state {
+            case .builtIn: Text("Part of the Mac").font(.note).foregroundStyle(theme.faint)
+            case .absent: Button("Download \(one.size)") { model.act.getModel(one.id) }.buttonStyle(SoftButton())
+            case .coming(let part):
+                VStack(alignment: .trailing, spacing: 3) {
+                    if let part { ProgressView(value: part).tint(theme.glow) } else { ProgressView().progressViewStyle(.linear).tint(theme.glow) }
+                    Text(part.map { "\(Int($0 * 100)) % of \(one.size)" } ?? "Getting ready").font(.system(size: 10.5).monospacedDigit()).foregroundStyle(theme.faint)
+                }.frame(width: 112)
+            case .here:
+                Text(one.size).font(.note).foregroundStyle(theme.faint)
+                Button { asks = true } label: { Image(systemName: "trash").font(.system(size: 11)) }.buttonStyle(SoftButton()).disabled(isOn).help(isOn ? "Friday uses this one now" : "Remove").accessibilityLabel("Remove \(one.name)")
+            }
+        }
+        .confirmationDialog("Remove \(one.name)?", isPresented: $asks) {
+            Button("Move to Trash", role: .destructive) { model.act.removeModel(one.id) }
+        } message: { Text("That frees \(one.size) once you empty the Trash. You can download it again here.\(["parakeet", "kokoro"].contains(one.id) ? " Other apps on this Mac that use the same model would need to download it again too." : "")") }
     }
 }
 
@@ -587,7 +642,7 @@ struct PrivacyPage: View {
         Scroller(name: "Privacy") {
             Card(padding: 20) {
                 VStack(alignment: .leading, spacing: 16) {
-                    side("Goes to \(brain?.name ?? "the AI")", "arrow.up.right", theme.warn, ["Your words", "Names of an app's own buttons and boxes"] + (model.permissions[.screen] == true ? ["One picture of a window when it is stuck, with private things covered"] : []))
+                    side("Goes to \(brain?.name ?? "the AI")", "arrow.up.right", theme.warn, ["Your words, and the date", "Names of an app's own buttons and boxes", "For a question: what you two said in the last 10 minutes"] + (model.permissions[.screen] == true ? ["One picture of a window when it is stuck, with private things covered"] : []))
                     Hairline().padding(.leading, -16)
                     side("Stays on this Mac", "lock.fill", theme.good, ["Your voice", "Names of people, notes and lists that you didn't say", "What is typed in a box", "Passwords"])
                 }
@@ -659,7 +714,7 @@ struct AboutPage: View {
             Text("An AI writes the plan once. Friday does it, checks every step, and remembers what worked.").font(.system(size: 14)).foregroundStyle(theme.quiet).multilineTextAlignment(.center).frame(maxWidth: 380).padding(.top, 8)
             Button("Go through setup again") { model.isSetUp = false }.buttonStyle(SoftButton()).padding(.top, 14)
             Spacer()
-            Text("Hearing and voice: FluidAudio (Apache 2.0), Parakeet (CC BY 4.0), Kokoro (Apache 2.0)").font(.system(size: 11)).foregroundStyle(theme.faint).padding(.bottom, 24)
+            Text("Hearing and voice: FluidAudio (Apache 2.0), Parakeet (NVIDIA and Moondream, CC BY 4.0), Kokoro (Apache 2.0), Phonon (Gradium, Apache 2.0), Supertonic 3 (Supertone, OpenRAIL-M)").font(.system(size: 11)).foregroundStyle(theme.faint).padding(.bottom, 24)
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

@@ -1,4 +1,7 @@
 import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
 
 /// The star: light scattered in every direction, with sparks flying off.
 ///
@@ -7,7 +10,7 @@ import SwiftUI
 struct StarLight: View {
     let model: BarModel
     let center: CGPoint
-    var scale = 1.3
+    var scale = 0.95
 
     struct Ray { var angle, phase, size: Double }
     struct Spark { var angle, offset, speed: Double }
@@ -81,6 +84,7 @@ public struct LivingStar: View {
     let voice: Double
     let size: Double
     @State private var model = BarModel()
+    @State private var isSeen = true
     @Environment(\.accessibilityReduceMotion) private var calm
     @Environment(\.controlActiveState) private var window
 
@@ -90,11 +94,14 @@ public struct LivingStar: View {
 
     public var body: some View {
         // At rest it needs few pictures a second, and none at all in a window you aren't using.
-        TimelineView(.animation(minimumInterval: busy ? 1 / 60 : 1 / 24, paused: calm || (window == .inactive && !busy))) { time in
+        TimelineView(.animation(minimumInterval: busy ? 1 / 60 : 1 / 24, paused: calm || !isSeen || (window == .inactive && !busy))) { time in
             StarLight(model: model, center: CGPoint(x: size / 2, y: size / 2), scale: size / 46)
                 .onChange(of: time.date) { old, new in model.step(min(0.05, max(0, new.timeIntervalSince(old)))) }
         }
         .frame(width: size, height: size)
+        #if os(macOS)
+        .background { Seen { isSeen = $0 } }
+        #endif
         .onAppear { update(); model.warmUp() }
         .onChange(of: state) { update() }
         .onChange(of: light) { update() }
@@ -112,3 +119,35 @@ public struct LivingStar: View {
         model.show(state.words.isEmpty ? .listening(" ") : state)
     }
 }
+
+#if os(macOS)
+/// Says whether anything of the window can be seen. A closed or covered window goes on drawing otherwise.
+private struct Seen: NSViewRepresentable {
+    let tell: (Bool) -> Void
+
+    func makeNSView(context: Context) -> Watcher { Watcher() }
+    func updateNSView(_ view: Watcher, context: Context) { view.tell = tell }
+
+    final class Watcher: NSView {
+        var tell: (Bool) -> Void = { _ in }
+        private var last: Bool?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            NotificationCenter.default.removeObserver(self)
+            if let window { NotificationCenter.default.addObserver(self, selector: #selector(look), name: NSWindow.didChangeOcclusionStateNotification, object: window) }
+            look()
+        }
+
+        @objc private func look() {
+            let now = window?.occlusionState.contains(.visible) == true
+            guard now != last else { return }
+            last = now
+            // Not in the middle of drawing the view that asks.
+            DispatchQueue.main.async { [weak self] in self?.tell(now) }
+        }
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    }
+}
+#endif

@@ -10,28 +10,30 @@ struct Home: View {
     @State private var draft = ""
     @FocusState private var typing: Bool
 
-    private var isAtRest: Bool { !model.isBusy && model.missing == nil && model.steps.isEmpty }
+    private var isAtRest: Bool { !model.isBusy && model.missing == nil && model.steps.isEmpty && model.answer == nil }
 
     var body: some View {
         VStack(spacing: 0) {
-            Spacer(minLength: 24).frame(maxHeight: isAtRest ? 64 : 34)
-            LivingStar(model.bar == .hidden ? .listening("") : model.bar, light: theme.light, voice: model.voice, size: isAtRest ? 230 : 130)
-                .background { if !theme.isNight { NightPatch(size: isAtRest ? 150 : 96) } }
-            Text(headline).font(isAtRest ? .display : .system(size: 20, weight: .semibold)).tracking(isAtRest ? -0.7 : -0.3)
+            Spacer(minLength: 24).frame(maxHeight: isAtRest ? 52 : 26)
+            LivingStar(model.bar == .hidden ? .listening("") : model.bar, light: theme.light, voice: model.voice, size: isAtRest ? 164 : 96)
+                .background { if !theme.isNight { NightPatch(size: isAtRest ? 108 : 70) } }
+            if let answer = model.answer, !model.isBusy { Answer(said: model.said, words: answer) { model.answer = nil } } else {
+            Text(headline).font(isAtRest ? .display : .system(size: 16.5, weight: .semibold)).tracking(isAtRest ? -0.7 : -0.3)
                 .multilineTextAlignment(.center).lineLimit(2)
                 .contentTransition(.opacity)
                 .padding(.top, isAtRest ? -8 : 6)
                 .padding(.horizontal, 40)
-            if let note { Text(note).font(.system(size: 13.5)).foregroundStyle(theme.quiet).padding(.top, 6) }
+            if let note { Text(note).font(.system(size: 12.5)).foregroundStyle(theme.quiet).padding(.top, 6) }
+            }
             VStack(spacing: 18) {
                 if let question = model.question { Asking(question: question, seconds: model.settings.answerSeconds, answer: model.act.answer) }
                 if !model.steps.isEmpty || model.next != nil { Steps(done: model.steps, next: model.isBusy && model.question == nil ? model.next : nil) }
             }
-            .frame(maxWidth: 520)
-            .padding(.top, 24)
+            .frame(maxWidth: 460)
+            .padding(.top, 18)
             Spacer(minLength: 12)
-            if isAtRest { recent.frame(maxWidth: 560).padding(.bottom, 20) }
-            box.frame(maxWidth: 560).padding(.bottom, 28)
+            if isAtRest { recent.frame(maxWidth: 500).padding(.bottom, 14) }
+            box.frame(maxWidth: 500).padding(.bottom, 20)
         }
         .padding(.horizontal, 36)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -69,32 +71,37 @@ struct Home: View {
     private var box: some View {
         HStack(spacing: 10) {
             Button(action: model.act.listen) {
-                Image(systemName: "mic.fill").font(.system(size: 14, weight: .semibold)).foregroundStyle(theme.glow)
-                    .frame(width: 34, height: 34).background(theme.glow.opacity(0.15), in: .circle).contentShape(.circle)
+                Image(systemName: "mic.fill").font(.system(size: 12, weight: .semibold)).foregroundStyle(theme.glow)
+                    .frame(width: 28, height: 28).background(theme.glow.opacity(0.15), in: .circle).contentShape(.circle)
             }
             .buttonStyle(.plain).accessibilityLabel("Talk to Friday").help("Talk")
-            TextField("", text: $draft, prompt: Text(model.missing == nil ? "Ask Friday to do something" : "Your answer").foregroundStyle(theme.faint))
-                .textFieldStyle(.plain).font(.system(size: 15)).focused($typing).onSubmit(send)
+            TextField("", text: $draft, prompt: Text(model.missing == nil ? "Ask or tell Friday anything" : "Your answer").foregroundStyle(theme.faint))
+                .textFieldStyle(.plain).font(.system(size: 13.5)).focused($typing).onSubmit(send)
+            if model.missing != nil, !draft.isEmpty { go }
             if model.isBusy {
                 Button(action: model.act.stop) { Label("Stop", systemImage: "stop.fill") }.buttonStyle(SoftButton(tone: theme.bad))
             } else if draft.isEmpty {
                 Text(model.settings.talkKey.text).font(.system(size: 11.5, weight: .medium)).foregroundStyle(theme.faint)
-                    .padding(.horizontal, 9).frame(height: 24).background(theme.hover, in: .rect(cornerRadius: 7, style: .continuous)).padding(.trailing, 6)
+                    .padding(.horizontal, 7).frame(height: 20).background(theme.hover, in: .rect(cornerRadius: 7, style: .continuous)).padding(.trailing, 6)
                     .help("Hold these keys anywhere and talk")
             } else {
-                Button(action: send) { Image(systemName: "arrow.up").font(.system(size: 14, weight: .bold)).frame(width: 14) }
-                    .buttonStyle(GlowButton(small: true)).accessibilityLabel("Go")
+                go
             }
         }
-        .padding(.horizontal, 9)
-        .frame(height: 54)
-        .floating(27)
+        .padding(.horizontal, 7)
+        .frame(height: 42)
+        .floating(21)
         .overlay { Capsule().strokeBorder(theme.glow.opacity(typing && !draft.isEmpty ? 0.55 : 0), lineWidth: 1) }
+    }
+
+    private var go: some View {
+        Button(action: send) { Image(systemName: "arrow.up").font(.system(size: 12, weight: .bold)).frame(width: 12) }
+            .buttonStyle(GlowButton(small: true)).accessibilityLabel("Go")
     }
 
     private func send() {
         let words = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !words.isEmpty, !model.isBusy else { return }
+        guard !words.isEmpty, model.canType else { return }
         draft = ""
         if model.missing != nil { model.act.reply(words) } else { model.act.ask(words) }
     }
@@ -105,13 +112,39 @@ struct Home: View {
     private var recent: some View {
         var seen: Set<String> = []
         let last = model.history.reversed().filter { $0.ending == .done && seen.insert($0.said.lowercased()).inserted }.prefix(3).map(\.said)
-        let shown = last.count == 3 ? Array(last) : Array((last + ["What is 48 times 12", "Make a note: call the bank", "Open Calendar"].filter { !last.contains($0) }).prefix(3))
+        let shown = last.count == 3 ? Array(last) : Array((last + ["What is 48 times 12", "Make a note: call the bank", "Why is the sky blue?"].filter { !last.contains($0) }).prefix(3))
         return VStack(alignment: .leading, spacing: 8) {
             Text(last.isEmpty ? "Try one of these" : "Again?").font(.system(size: 12.5, weight: .medium)).foregroundStyle(theme.faint).padding(.leading, 6)
             HStack(spacing: 10) {
                 ForEach(shown, id: \.self) { words in Again(words: words) { model.act.ask(words) } }
             }
         }
+    }
+}
+
+/// What you asked, and the whole answer, to read and to copy.
+private struct Answer: View {
+    @Environment(\.theme) private var theme
+    let said: String, words: String
+    let close: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(said).font(.system(size: 12.5)).foregroundStyle(theme.quiet).lineLimit(2)
+            ScrollView {
+                Text(words).font(.system(size: 14.5)).lineSpacing(3).textSelection(.enabled).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .scrollBounceBehavior(.basedOnSize).frame(maxHeight: 220).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                Spacer()
+                Button("Copy") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(words, forType: .string)
+                }.buttonStyle(SoftButton())
+                Button("Done", action: close).buttonStyle(SoftButton())
+            }
+        }
+        .padding(16).frame(maxWidth: 460).sheet(theme, 16).padding(.top, 12)
     }
 }
 
@@ -124,11 +157,11 @@ private struct Again: View {
     var body: some View {
         Button(action: go) {
             HStack(alignment: .top, spacing: 8) {
-                Text(words).font(.system(size: 13, weight: .medium)).lineLimit(2).multilineTextAlignment(.leading).frame(maxWidth: .infinity, minHeight: 34, alignment: .topLeading)
+                Text(words).font(.system(size: 12, weight: .medium)).lineLimit(2).multilineTextAlignment(.leading).frame(maxWidth: .infinity, minHeight: 30, alignment: .topLeading)
                 Image(systemName: "arrow.up.right").font(.system(size: 10, weight: .bold)).foregroundStyle(over ? theme.glow : theme.faint).offset(x: over ? 1 : 0, y: over ? -1 : 0)
             }
-            .padding(13)
-            .background(over ? theme.hover : .clear, in: .rect(cornerRadius: 16, style: .continuous))
+            .padding(11)
+            .background(over ? theme.hover : .clear, in: .rect(cornerRadius: 13, style: .continuous))
             .sheet(theme)
             .contentShape(.rect(cornerRadius: 14))
         }
@@ -163,12 +196,12 @@ private struct Steps: View {
                         line(isLast: true) { Turning() } words: { Text(next).foregroundStyle(theme.quiet) }.id(-1)
                     }
                 }
-                .padding(.horizontal, 18).padding(.vertical, 14)
+                .padding(.horizontal, 14).padding(.vertical, 11)
             }
             .scrollBounceBehavior(.basedOnSize)
             .frame(maxHeight: 230)
             .fixedSize(horizontal: false, vertical: true)
-            .sheet(theme, 18)
+            .sheet(theme, 14)
             .onChange(of: done.count) { place.scrollTo(next == nil ? done.last?.id ?? 0 : -1) }
         }
     }
@@ -179,7 +212,7 @@ private struct Steps: View {
                 mark()
                 if !isLast { theme.line.frame(width: 1.5, height: 9) }
             }
-            HStack { words() }.font(.system(size: 13.5, weight: .medium)).frame(height: 20)
+            HStack { words() }.font(.system(size: 12.5, weight: .medium)).frame(height: 20)
         }
         .padding(.bottom, isLast ? 0 : 3)
         .accessibilityElement(children: .combine)
@@ -230,7 +263,7 @@ private struct Asking: View {
                 Button(question.risk == .send ? "Send" : "Yes") { answer(true) }.buttonStyle(GlowButton(tone: theme.warn))
             }
         }
-        .padding(18)
+        .padding(14)
         .background(theme.card, in: .rect(cornerRadius: 18, style: .continuous))
         .overlay(alignment: .top) {
             // The time you have left.
