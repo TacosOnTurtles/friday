@@ -1,0 +1,681 @@
+import AppKit
+import Brains
+import FridayCore
+import FridayEngine
+import FridayUI
+import MacHands
+import ServiceManagement
+import StarUI
+import SwiftUI
+import Voice
+
+/// SwiftUI has a `Settings` too.
+typealias Choices = FridayUI.Settings
+
+/// Friday, the app: a star in the menu bar, one window, the star bar, ears and a mouth.
+@MainActor
+final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopoverDelegate {
+    private let store = Store()
+    private var settingsFile: URL { store.folder.appending(path: "settings.json") }
+    private let model: AppModel
+    private let talk = Conversation()
+    private let kokoro = KokoroHelper(program: Bundle.main.executableURL!, arguments: ["speak"])
+    private let keys = HotKeys()
+    private let chime = Chime()
+    private lazy var bar = StarBar(onStop: { [weak self] in self?.stop("you pressed Stop") }, onAnswer: { [weak self] in self?.answer($0) })
+    private var window: NSWindow?
+    private var item: NSStatusItem?
+    private let popover = NSPopover()
+
+    /// The task that runs now.
+    private var work: (task: Task<Void, Never>, stop: StopSignal)?
+    /// Somebody waits for your yes or no, or for words.
+    private var yes: CheckedContinuation<Bool, Never>?
+    private var words: CheckedContinuation<String?, Never>?
+    private var askNumber = 0
+    /// You spoke, so Friday may speak back.
+    private var bySpeech = false
+    private var hiding: Task<Void, Never>?
+    private var watching: Timer?
+    private var elevenVoices: [VoiceAPI.Voice] = []
+
+    override init() {
+        let file = Store().folder.appending(path: "settings.json")
+        var settings = Choices()
+        settings.brain = BrainChoice.usual
+        if let data = try? Data(contentsOf: file) { settings = Choices.read(data) }
+        model = AppModel(settings)
+        super.init()
+    }
+
+    // MARK: Start
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // A second Friday would press and listen twice.
+        if let other = NSRunningApplication.runningApplications(withBundleIdentifier: "dev.friday.app").first(where: { $0 != .current && $0.activationPolicy != .prohibited && $0.isFinishedLaunching }) {
+            other.activate()
+            return NSApp.terminate(nil)
+        }
+        NSApp.mainMenu = menu()
+        connect()
+        load()
+        apply(from: nil)
+        makeItem()
+        model.isSetUp = UserDefaults.standard.bool(forKey: "isSetUp")
+        // At login it only waits in the menu bar.
+        if !model.isSetUp || !launchedAtLogin { open(.home) }
+        if UserDefaults.standard.bool(forKey: "hasSpeech"), ParakeetEars.isHere { model.speechReady = 1 }
+    }
+
+    private var launchedAtLogin: Bool {
+        NSAppleEventManager.shared().currentAppleEvent?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        open(model.page)
+        return false
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        work?.stop.stop("Friday was closed")
+        Task { await kokoro.end() }
+    }
+
+    private func load() {
+        model.history = store.history()
+        model.spending = store.spending()
+        model.planUse = store.planUse()
+        refreshLearned()
+        model.lastSent = try? String(contentsOf: store.lastSent, encoding: .utf8)
+        model.services = BrainChoice.all() + [
+            Service(id: "elevenLabs", name: "ElevenLabs", about: "Lifelike voices, with your own key", job: .voice, sends: "What Friday says goes to ElevenLabs. Your own voice doesn't.", needsKey: true, hasKey: KeyStore.has("elevenLabs")),
+            Service(id: "huggingFace", name: "Hugging Face", about: "Kokoro on a server, with your own key", job: .voice, sends: "What Friday says goes to Hugging Face and fal.ai. Your own voice doesn't.", needsKey: true, hasKey: KeyStore.has("huggingFace")),
+        ]
+        model.microphones = Microphone.all()
+        model.knowsMyVoice = store.voicePrint() != nil
+        model.apps = InstalledApp.all().filter { AllowedApp.other($0) != nil || ["Calculator", "Notes", "WhatsApp"].contains($0.name) }.map { ($0.bundleID, $0.name) }.sorted { $0.1.lowercased() < $1.1.lowercased() }
+        checkPermissions()
+    }
+
+    private func refreshLearned() {
+        let tasks = ((try? store.tasks()) ?? SavedTasks()).list.enumerated().map { Learned(id: "task \($0)", words: $1.words, app: $1.app) }
+        let recipes = ((try? store.recipes()) ?? Recipes()).list.enumerated().map { Learned(id: "recipe \($0)", words: $1.shown, app: $1.app) }
+        model.learned = tasks + recipes
+    }
+
+    // MARK: What the windows ask for
+
+    private func connect() {
+        model.changed = { [weak self] old in self?.apply(from: old) }
+        model.act.ask = { [weak self] in self?.start($0, bySpeech: false) }
+        model.act.stop = { [weak self] in self?.stop("you pressed Stop") }
+        model.act.answer = { [weak self] in self?.answer($0) }
+        model.act.reply = { [weak self] in self?.reply($0) }
+        model.act.listen = { [weak self] in self?.listenOnce() }
+        model.act.forget = { [weak self] in self?.forget($0) }
+        model.act.forgetAll = { [weak self] in
+            guard let self else { return }
+            try? store.save(SavedTasks())
+            try? store.save(Recipes())
+            refreshLearned()
+        }
+        model.act.clearHistory = { [weak self] in
+            self?.model.history = []
+            try? self?.store.save([Entry]())
+        }
+        model.act.allow = { [weak self] in self?.allow($0) }
+        model.act.saveKey = { [weak self] in self?.saveKey($1, for: $0) }
+        model.act.removeKey = { [weak self] in self?.removeKey($0) }
+        model.act.testVoice = { [weak self] in self?.testVoice($0) }
+        model.act.learnMyVoice = { [weak self] in self?.learnMyVoice() }
+        model.act.getSpeech = { [weak self] in self?.getSpeech() }
+        model.act.recordKeys = { [weak self] on in on ? self?.keys.removeAll() : self?.setKeys() }
+        model.act.finishSetup = { [weak self] in
+            UserDefaults.standard.set(true, forKey: "isSetUp")
+            self?.model.page = .home
+            self?.model.isSetUp = true
+        }
+
+        talk.began = { [weak self] in self?.heardName() }
+        talk.asked = { [weak self] in self?.said($0) }
+        talk.nothing = { [weak self] in self?.heardNothing() }
+        talk.level = { [weak self] in
+            self?.model.voice = $0
+            self?.bar.model.voice = $0
+        }
+        talk.trouble = { [weak self] in self?.model.speechTrouble = $0 }
+        talk.overheard = { [weak self] words in
+            guard let self, work != nil, yes == nil, self.words == nil, WakeWord.answer(in: words) == false, words.lowercased().contains("stop") else { return false }
+            stop("you said stop")
+            return true
+        }
+    }
+
+    /// Everything you set takes effect at once.
+    private func apply(from old: Choices?) {
+        let new = model.settings
+        if old != nil { try? store.save(JSONEncoder().encode(new), settingsFile) }
+        if old?.mouth != new.mouth { refreshVoices(keep: old == nil) }
+        bar.isAtTop = new.barPlace == .top
+        bar.isShared = new.showsWhenSharing
+        bar.model.usual = new.star.light
+        if old == nil || old?.talkKey != new.talkKey || old?.openKey != new.openKey { setKeys() }
+        if let old, old.startsAtLogin != new.startsAtLogin {
+            do { new.startsAtLogin ? try SMAppService.mainApp.register() : try SMAppService.mainApp.unregister() } catch { model.settings.startsAtLogin = old.startsAtLogin }
+        }
+        talk.microphone = new.microphone
+        talk.speed = new.speed
+        talk.voice = model.settings.voice
+        talk.mine = new.onlyMyVoice ? store.voicePrint() : nil
+        if old?.ears != new.ears || old?.language != new.language { talk.ears = new.ears == .parakeet ? ParakeetEars() : AppleEars(language: new.language) }
+        if old == nil || old?.mouth != new.mouth { talk.mouth = new.mouth == .mac ? MacMouth() : kokoro }
+        talk.service = switch new.mouth {
+        case .elevenLabs: { text, voice, speed in
+            guard let key = KeyStore.read("elevenLabs") else { throw NoKey() }
+            return try await VoiceAPI.elevenLabs(text, voice: voice, speed: speed, key: key)
+        }
+        case .huggingFace: { text, voice, speed in
+            guard let key = KeyStore.read("huggingFace") else { throw NoKey() }
+            return try await VoiceAPI.huggingFace(text, voice: voice, speed: speed, key: key)
+        }
+        case .kokoro, .mac: nil
+        }
+        setAwake()
+        if let old, !new.keepsHistory, old.keepsHistory { model.act.clearHistory() }
+        window?.appearance = new.look == .auto ? nil : NSAppearance(named: new.look == .night ? .darkAqua : .aqua)
+        popover.appearance = window?.appearance
+    }
+
+    /// Listens for its name only when it can hear and is allowed to.
+    private func setAwake() {
+        guard model.settings.heyFriday else { return talk.isAwake = false }
+        if !Microphone.isAllowed { return allow(.microphone) }
+        guard canHear else { return getSpeech() }
+        talk.isAwake = true
+        // So that the first "hey Friday" isn't slow.
+        Task { try? await talk.ears.load { _ in } }
+    }
+
+    private var canHear: Bool { model.settings.ears == .apple || model.speechReady == 1 }
+
+    private func setKeys() {
+        keys.removeAll()
+        keys.set(1, model.settings.talkKey, down: { [weak self] in self?.keyDown() }, up: { [weak self] in self?.talk.release() })
+        keys.set(2, model.settings.openKey, down: { [weak self] in self?.open(.home) })
+    }
+
+    // MARK: Hearing
+
+    private func keyDown() {
+        guard canListen() else { return }
+        bySpeech = true
+        talk.hold()
+    }
+
+    private func canListen() -> Bool {
+        if !Microphone.isAllowed {
+            allow(.microphone)
+            return false
+        }
+        if canHear { return true }
+        show(.stopped(model.speechReady == nil ? "I need ears first. See Voice in my window" : "My ears are still coming in"))
+        hideSoon()
+        if model.speechReady == nil { open(.voice) }
+        return false
+    }
+
+    private func listenOnce() {
+        guard canListen(), work == nil || words != nil || yes != nil else { return }
+        heardName()
+        Task {
+            if let heard = await talk.listen(for: 7) { said(heard) } else { heardNothing() }
+        }
+    }
+
+    private func heardName() {
+        bySpeech = true
+        guard work == nil else { return }
+        if model.settings.sounds { chime.play(.listen) }
+        show(.listening(""))
+    }
+
+    private func heardNothing() { if work == nil { show(.hidden) } }
+
+    /// Words from your voice. What they mean depends on what Friday is doing.
+    private func said(_ heard: String) {
+        if yes != nil { if let clear = WakeWord.answer(in: heard) { answer(clear) } } else if words != nil { reply(heard) } else if work != nil {
+            if WakeWord.answer(in: heard) == false { stop("you said stop") }
+        } else { start(heard, bySpeech: true) }
+    }
+
+    // MARK: Doing
+
+    private func start(_ said: String, bySpeech: Bool) {
+        guard work == nil else { return }
+        guard AXIsProcessTrusted() else {
+            show(.stopped("Turn on Accessibility for me first"))
+            hideSoon()
+            return allow(.accessibility)
+        }
+        self.bySpeech = bySpeech
+        talk.hush()
+        hiding?.cancel()
+        popover.performClose(nil)
+        model.said = said
+        model.steps = []
+        model.next = "Getting ready"
+        show(.thinking(said))
+        let stop = StopSignal(), settings = model.settings, began = Date()
+        var engine = Engine { try await BrainChoice.make(settings.brain) }
+        engine.store = store
+        engine.blocked = Set(settings.blockedApps.keys)
+        engine.learns = settings.learns
+        engine.mouseStops = settings.mouseStops
+        engine.answered = { name, answer in Task { @MainActor in self.count(answer, from: name) } }
+        // The app lives as long as Friday runs.
+        let you = Engine.You(
+            tell: { event in Task { @MainActor in self.happened(event, since: began) } },
+            agree: { question in await self.ask(question) },
+            answer: { question in await self.askWords(question) })
+        let task = Task {
+            let result = await engine.perform(said, stop: stop, with: you)
+            self.ended(result.outcome, app: result.app, said: said, seconds: Date().timeIntervalSince(began))
+        }
+        work = (task, stop)
+    }
+
+    private func happened(_ event: Engine.Event, since began: Date) {
+        guard work != nil else { return }
+        switch event {
+        case .opening(let app):
+            model.next = "Opening \(app)"
+            show(.working("Opening \(app)", proven: 0, of: 1))
+        case .thinking:
+            model.next = "Thinking"
+            show(.thinking(model.said))
+        case .step(let words, let proven, let all):
+            let before = model.steps.map(\.seconds).reduce(0, +)
+            model.steps.append(.init(id: model.steps.count, words: words, seconds: max(0, Date().timeIntervalSince(began) - before)))
+            model.next = proven < all ? "Next step" : "Checking"
+            show(.working(words, proven: proven, of: all))
+        case .learned: refreshLearned()
+        }
+    }
+
+    private func ended(_ outcome: Engine.Outcome, app: String, said: String, seconds: Double) {
+        work = nil
+        answer(false)
+        reply(nil)
+        model.next = nil
+        let (ending, words, usedAI): (Entry.Ending, String, Bool) = switch outcome {
+        case .done(let words, let usedAI): (.done, words, usedAI)
+        case .cannot(let why): (.cannot, why, true)
+        case .stopped(let why): (.stopped, why, true)
+        case .unanswered(let what): (.unanswered, what, true)
+        }
+        show(ending == .done ? .done(words) : .stopped(words))
+        if model.settings.sounds { chime.play(ending == .done ? .done : .stop) }
+        model.lastSent = try? String(contentsOf: store.lastSent, encoding: .utf8)
+        refreshLearned()
+        if model.settings.keepsHistory {
+            model.history = (model.history + [Entry(said: said, app: app, ending: ending, words: words, seconds: seconds, usedAI: usedAI)]).suffix(500)
+            try? store.save(model.history)
+        }
+        let speaks = shouldSpeak
+        Task {
+            if speaks { await talk.say(words) }
+            hideSoon(after: speaks ? 0.6 : ending == .done ? 2.2 : 5)
+        }
+    }
+
+    private var shouldSpeak: Bool {
+        switch model.settings.speaks {
+        case .always: true
+        case .voiceOnly: bySpeech
+        case .never: false
+        }
+    }
+
+    private func stop(_ why: String) {
+        guard let work else { return }
+        work.stop.stop(why)
+        work.task.cancel()
+        answer(false)
+        reply(nil)
+    }
+
+    private func count(_ answer: BrainAnswer, from name: String) {
+        model.spending = Spent.adding(answer, from: name, to: model.spending)
+        try? store.save(model.spending)
+        if let use = answer.planUse {
+            model.planUse = use
+            try? store.save(use)
+        }
+    }
+
+    // MARK: Asking you
+
+    private func ask(_ question: Question) async -> Bool {
+        askNumber += 1
+        let mine = askNumber, short: String
+        if let who = question.who { short = "Send this to \(who)?" } else { short = question.description }
+        model.question = question
+        show(.asking(short, message: question.what ?? "", yes: question.risk == .send ? "Send" : "Yes"))
+        if model.settings.sounds { chime.play(.ask) }
+        let limit = Task {
+            try? await Task.sleep(for: .seconds(model.settings.answerSeconds))
+            if !Task.isCancelled, askNumber == mine { answer(false) }
+        }
+        let hearing = Task {
+            guard bySpeech, canHear, Microphone.isAllowed else { return }
+            if shouldSpeak { await talk.say(question.what.map { "\(short) It says: \($0)" } ?? short) }
+            // Anything unclear isn't a yes. It listens again until the time is over.
+            while !Task.isCancelled, askNumber == mine, yes != nil {
+                guard let heard = await talk.listen(for: 8) else { continue }
+                if askNumber == mine, yes != nil, let clear = WakeWord.answer(in: heard) { answer(clear) }
+            }
+        }
+        let agreed = await withCheckedContinuation { go in work == nil ? go.resume(returning: false) : (yes = go) }
+        limit.cancel()
+        hearing.cancel()
+        talk.stopListening()
+        talk.hush()
+        model.question = nil
+        if work != nil { show(.working(agreed ? "Going on" : "Leaving it", proven: 0, of: 1)) }
+        return agreed
+    }
+
+    private func answer(_ agreed: Bool) {
+        guard let go = yes else { return }
+        yes = nil
+        askNumber += 1
+        go.resume(returning: agreed)
+    }
+
+    private func askWords(_ question: String) async -> String? {
+        model.missing = question
+        show(.asking(question, message: "", yes: "Answer"))
+        if model.settings.sounds { chime.play(.ask) }
+        let hearing = Task {
+            guard bySpeech, canHear, Microphone.isAllowed else { return open(.home) }
+            if shouldSpeak { await talk.say(question) }
+            let heard = await talk.listen(for: 12)
+            if !Task.isCancelled { heard == nil ? open(.home) : reply(heard) }
+        }
+        let limit = Task {
+            try? await Task.sleep(for: .seconds(90))
+            if !Task.isCancelled { reply(nil) }
+        }
+        let said = await withCheckedContinuation { go in work == nil ? go.resume(returning: nil) : (words = go) }
+        hearing.cancel()
+        limit.cancel()
+        talk.stopListening()
+        model.missing = nil
+        if work != nil { show(.thinking(model.said)) }
+        return said
+    }
+
+    private func reply(_ said: String?) {
+        guard let go = words else { return }
+        words = nil
+        go.resume(returning: said)
+    }
+
+    // MARK: Showing
+
+    private func show(_ state: BarState) {
+        hiding?.cancel()
+        model.bar = state
+        // In Friday's own window you already see it.
+        let isSeen = window?.isKeyWindow == true && model.page == .home && model.isSetUp
+        bar.show(isSeen ? .hidden : state)
+        item?.button?.appearsDisabled = false
+    }
+
+    private func hideSoon(after seconds: Double = 4) {
+        hiding?.cancel()
+        hiding = Task {
+            try? await Task.sleep(for: .seconds(seconds))
+            guard !Task.isCancelled, work == nil else { return }
+            bar.show(.hidden)
+            // The window keeps the result a little longer.
+            try? await Task.sleep(for: .seconds(8))
+            guard !Task.isCancelled, work == nil else { return }
+            model.bar = .hidden
+            model.steps = []
+        }
+    }
+
+    private func open(_ page: Page) {
+        popover.performClose(nil)
+        model.page = page
+        if window == nil {
+            let new = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 980, height: 700), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+            new.title = "Friday"
+            new.titleVisibility = .hidden
+            new.titlebarAppearsTransparent = true
+            new.isReleasedWhenClosed = false
+            new.isMovableByWindowBackground = true
+            new.contentView = NSHostingView(rootView: MainWindow(model))
+            new.contentMinSize = NSSize(width: 860, height: 600)
+            new.center()
+            new.setFrameAutosaveName("Friday")
+            new.delegate = self
+            new.appearance = popover.appearance
+            window = new
+        }
+        // In the Dock only while its window is open.
+        NSApp.setActivationPolicy(.regular)
+        window?.makeKeyAndOrderFront(nil)
+        NSApp.activate()
+        checkPermissions()
+        model.microphones = Microphone.all()
+        // The Mac doesn't say when a permission changes.
+        watching?.invalidate()
+        watching = .scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.checkPermissions() } }
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        watching?.invalidate()
+        watching = nil
+        NSApp.setActivationPolicy(.accessory)
+    }
+
+    private func makeItem() {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { area in
+            NSColor.black.setFill()
+            NSBezierPath(cgPath: Star().path(in: area.insetBy(dx: 1.5, dy: 1.5)).cgPath).fill()
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = "Friday"
+        item.button?.image = image
+        item.button?.target = self
+        item.button?.action = #selector(toggle)
+        self.item = item
+        popover.behavior = .transient
+        popover.contentViewController = NSHostingController(rootView: MenuPanel(model, open: { [weak self] in self?.open($0) }, quit: { NSApp.terminate(nil) }))
+    }
+
+    @objc private func toggle() {
+        guard let button = item?.button else { return }
+        guard model.isSetUp else { return open(.home) }
+        if popover.isShown { return popover.performClose(nil) }
+        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        popover.contentViewController?.view.window?.makeKey()
+    }
+
+    /// Without a menu, ⌘V and ⌘Q don't work.
+    private func menu() -> NSMenu {
+        let bar = NSMenu()
+        func add(_ name: String, _ items: [(String, Selector, String)]) {
+            let menu = NSMenu(title: name)
+            for (title, action, key) in items { menu.addItem(title.isEmpty ? .separator() : NSMenuItem(title: title, action: action, keyEquivalent: key)) }
+            let place = NSMenuItem()
+            place.submenu = menu
+            bar.addItem(place)
+        }
+        add("Friday", [("Settings…", #selector(openSettings), ","), ("", #selector(openSettings), ""), ("Hide Friday", #selector(NSApplication.hide), "h"), ("Quit Friday", #selector(NSApplication.terminate), "q")])
+        bar.items[0].submenu?.items[0].target = self
+        add("Edit", [("Undo", Selector(("undo:")), "z"), ("Redo", Selector(("redo:")), "Z"), ("", #selector(NSText.copy), ""), ("Cut", #selector(NSText.cut), "x"), ("Copy", #selector(NSText.copy), "c"), ("Paste", #selector(NSText.paste), "v"), ("Select All", #selector(NSText.selectAll), "a")])
+        add("Window", [("Minimize", #selector(NSWindow.performMiniaturize), "m"), ("Close", #selector(NSWindow.performClose), "w")])
+        return bar
+    }
+
+    @objc private func openSettings() { open(.general) }
+
+    // MARK: Permissions
+
+    private func checkPermissions() {
+        let now: [Permission: Bool] = [.accessibility: AXIsProcessTrusted(), .microphone: Microphone.isAllowed, .screen: CGPreflightScreenCaptureAccess()]
+        guard now != model.permissions else { return }
+        let couldHear = model.permissions[.microphone] == true
+        model.permissions = now
+        if !couldHear, now[.microphone] == true, model.settings.heyFriday { setAwake() }
+    }
+
+    private func allow(_ one: Permission) {
+        func settings(_ place: String) { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?\(place)")!) }
+        switch one {
+        case .accessibility:
+            // Shows the Mac's own question, which leads to the right place.
+            _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
+        case .microphone:
+            if Microphone.isRefused { return settings("Privacy_Microphone") }
+            Task {
+                _ = await Microphone.ask()
+                checkPermissions()
+            }
+        case .screen: if !CGRequestScreenCaptureAccess() { settings("Privacy_ScreenCapture") }
+        }
+    }
+
+    // MARK: Forgetting, keys and voices
+
+    private func forget(_ one: Learned) {
+        guard let place = Int(one.id.split(separator: " ").last ?? "") else { return }
+        if one.id.hasPrefix("task") {
+            guard var tasks = try? store.tasks() else { return }
+            _ = tasks.forget(place + 1)
+            try? store.save(tasks)
+        } else {
+            guard var recipes = try? store.recipes() else { return }
+            recipes.forget(place)
+            try? store.save(recipes)
+        }
+        refreshLearned()
+    }
+
+    private func set(_ check: Service.Check, for id: String) {
+        guard let place = model.services.firstIndex(where: { $0.id == id }) else { return }
+        model.services[place].check = check
+        model.services[place].hasKey = KeyStore.has(id)
+    }
+
+    /// A key is kept only if the company says it works.
+    private func saveKey(_ key: String, for id: String) {
+        guard let service = model.services.first(where: { $0.id == id }) else { return }
+        set(.checking, for: id)
+        Task {
+            do {
+                try await KeyCheck.works(id, called: service.name, key: key)
+                try KeyStore.save(key, for: id)
+                set(.works, for: id)
+                // The first key you add is the one you want to use.
+                if service.job == .brain, model.services.first(where: { $0.id == model.settings.brain })?.isReady != true { model.settings.brain = id }
+            } catch { set(.failed("\(error). It wasn't saved."), for: id) }
+        }
+    }
+
+    private func removeKey(_ id: String) {
+        KeyStore.forget(id)
+        set(.none, for: id)
+        if model.settings.mouth.rawValue == id { model.settings.mouth = .kokoro }
+        if model.settings.brain == id, let other = model.services.first(where: { $0.job == .brain && $0.isReady }) { model.settings.brain = other.id }
+    }
+
+    private func refreshVoices(keep: Bool) {
+        func use(_ voices: [(id: String, name: String, about: String)]) {
+            model.voices = voices
+            if !keep || !voices.contains(where: { $0.id == model.settings.voice }), let first = voices.first { model.settings.voice = first.id }
+        }
+        switch model.settings.mouth {
+        case .kokoro: use(KokoroMouth.voices)
+        // That one speaks American English only.
+        case .huggingFace: use(KokoroMouth.voices.filter { $0.id.hasPrefix("a") })
+        case .mac: use(MacMouth.voices())
+        case .elevenLabs:
+            model.voices = []
+            Task {
+                guard let key = KeyStore.read("elevenLabs") else { return }
+                do { use(try await VoiceAPI.elevenVoices(key: key).map { ($0.id, $0.name, $0.about) }) } catch { set(.failed("\(error)"), for: "elevenLabs") }
+            }
+        }
+    }
+
+    private func testVoice(_ id: String) {
+        model.playing = id
+        Task {
+            await talk.say("Hi, I'm Friday. What can I do for you?", as: id)
+            if model.playing == id { model.playing = nil }
+        }
+    }
+
+    private func getSpeech() {
+        guard model.speechReady == nil else { return }
+        model.speechReady = 0
+        model.speechTrouble = nil
+        Task {
+            do {
+                // The ears are most of it.
+                try await ParakeetEars().load { part in Task { @MainActor [weak self] in if let now = self?.model.speechReady, now < 1 { self?.model.speechReady = max(now, part * 0.7) } } }
+                try await Listener().load()
+                model.speechReady = 0.75
+                try await kokoro.load { _ in }
+                UserDefaults.standard.set(true, forKey: "hasSpeech")
+                model.speechReady = 1
+                setAwake()
+            } catch {
+                model.speechReady = nil
+                model.speechTrouble = "It didn't come in: \(error). Try again"
+            }
+        }
+    }
+
+    private func learnMyVoice() {
+        guard model.learningVoice == nil, canListen() else { return }
+        model.learningVoice = 0
+        let lines = ["Hey Friday, what can you do for me today?", "I would like you to know my voice, and nobody else's.", "Remind me to call the bank tomorrow morning."]
+        Task {
+            defer {
+                model.learningVoice = nil
+                hideSoon(after: 3)
+            }
+            var sounds: [[Float]] = []
+            for (place, line) in lines.enumerated() {
+                show(.listening("Read out loud: \(line)"))
+                bar.show(.listening("Read out loud: \(line)"))
+                guard let sound = await talk.sound(for: 15), sound.count > 16000 else { return show(.stopped("I didn't hear you well. Please try again")) }
+                sounds.append(sound)
+                model.learningVoice = Double(place + 1) / Double(lines.count + 1)
+            }
+            do {
+                try store.save(voicePrint: try await talk.learnVoice(sounds))
+                model.knowsMyVoice = true
+                model.settings.onlyMyVoice = true
+                talk.mine = store.voicePrint()
+                show(.done("I know your voice now"))
+            } catch { show(.stopped("That didn't work: \(error)")) }
+        }
+    }
+}
+
+@MainActor func runApp() -> Never {
+    let app = NSApplication.shared
+    app.setActivationPolicy(.accessory)
+    let friday = FridayApp()
+    app.delegate = friday
+    withExtendedLifetime(friday) { app.run() }
+    exit(0)
+}

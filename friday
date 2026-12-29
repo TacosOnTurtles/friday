@@ -1,10 +1,11 @@
 #!/bin/sh
-# Builds, signs and starts Friday. It can press and type in the practice window, Calculator, Notes (new notes) and WhatsApp (drafts) only.
+# Builds, signs and starts Friday. Without words it opens the app; with words it works here in the Terminal.
 set -eu
 cd "$(dirname "$0")"
-case "${1:-}" in
-  allow | do | tasks | forget | update | sent | brain | look | calculator | sums | notes-look | notes-ten | whatsapp-look | whatsapp-ten | app-look | whatsapp | notes | esc | message | send | ten | --build-only) ;;
+case "${1:-app}" in
+  app | allow | do | tasks | forget | update | sent | brain | look | calculator | sums | notes-look | notes-ten | whatsapp-look | whatsapp-ten | app-look | whatsapp | notes | esc | message | send | ten | --build-only) ;;
   *)
+    echo "  ./friday            open the Friday app"
     echo "  ./friday allow      ask the Mac to let Friday read and press (once)"
     echo "  ./friday do \"tell Maya I'll be late\"    say it in your own words"
     echo "  ./friday tasks      show what Friday can repeat without AI"
@@ -30,15 +31,18 @@ case "${1:-}" in
     exit 2 ;;
 esac
 ./practice-window --build-only
-swift build -q --scratch-path .build/practice --product friday-app
+# The fast build: this is what you use every day.
+swift build -q -c release --scratch-path .build/practice --product friday-app
 app="$PWD/.build/Friday.app"
-new=.build/practice/debug/friday-app
+new=.build/practice/release/friday-app
 # The Mac remembers a permission by the signature, so always sign with the same Apple certificate.
 if ! cmp -s "$new" .build/friday-app.signed || ! codesign --verify "$app" 2>/dev/null; then
   who=$(security find-identity -v -p codesigning | awk '/"Apple Development/ {print $2; exit}')
   [ -n "$who" ] || { echo "No Apple Development certificate on this Mac, so Friday can't keep its permission." >&2; exit 1; }
   mkdir -p "$app/Contents/MacOS"
+  mkdir -p "$app/Contents/Resources"
   cp "$new" "$app/Contents/MacOS/friday-app"
+  cp art/Friday.icns "$app/Contents/Resources/Friday.icns"
   cat > "$app/Contents/Info.plist" <<'P'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -50,12 +54,17 @@ if ! cmp -s "$new" .build/friday-app.signed || ! codesign --verify "$app" 2>/dev
 <key>CFBundleShortVersionString</key><string>0.1</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 <key>LSUIElement</key><true/>
+<key>NSHighResolutionCapable</key><true/>
+<key>CFBundleIconFile</key><string>Friday</string>
+<key>NSMicrophoneUsageDescription</key><string>To hear what you want done. The sound stays on this Mac.</string>
+<key>NSSpeechRecognitionUsageDescription</key><string>To turn Hindi, Marathi and other languages into text, on this Mac only.</string>
 </dict></plist>
 P
-  codesign --force --sign "$who" --options runtime "$app" 2>/dev/null || { echo "Signing didn't work." >&2; exit 1; }
+  codesign --force --sign "$who" --options runtime --entitlements Friday.entitlements "$app" 2>/dev/null || { echo "Signing didn't work." >&2; exit 1; }
   cp "$new" .build/friday-app.signed
 fi
-[ "$1" = "--build-only" ] && exit 0
+[ "${1:-}" = "--build-only" ] && exit 0
+case "${1:-app}" in app) exec open "$app" ;; esac
 # These touch no window, so they need no permission.
 case "$1" in
   tasks | forget | update | sent) exec "$app/Contents/MacOS/friday-app" $$ "$PWD/.build/Friday Practice.app" "$PWD/plans" "$@" ;;

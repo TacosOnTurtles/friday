@@ -226,7 +226,7 @@ struct GeneralPage: View {
                     ForEach(Settings.Place.allCases, id: \.self) { place in ScreenCard(place: place, isOn: model.settings.barPlace == place) { model.settings.barPlace = place } }
                     Spacer()
                 }.padding(16)
-                SwitchRow("Show in screen sharing", "Off: people on a call and recordings don't see the bar.", isOn: $model.settings.showsWhenSharing)
+                SwitchRow("Show in screen sharing", "Off: the bar asks to be left out of calls and recordings. Not every app follows that.", isOn: $model.settings.showsWhenSharing)
                 SwitchRow("Sounds", "A soft tone when it starts to listen, when it is done and when it asks.", isOn: $model.settings.sounds)
             }
             Part("Mac") {
@@ -602,7 +602,7 @@ struct ShortcutsPage: View {
             Part("Say") {
                 Row("\u{201C}Hey Friday\u{201D}", "Then what you want, in one go.") { EmptyView() }
                 Row("\u{201C}Yes\u{201D} or \u{201C}No\u{201D}", "When it asks you something. Only a clear yes counts.") { EmptyView() }
-                Row("\u{201C}Stop\u{201D}", "While it works.") { EmptyView() }
+                Row("\u{201C}Stop\u{201D}", "While it works, if it listens for \u{201C}Hey Friday\u{201D}.") { EmptyView() }
             }
         }
     }

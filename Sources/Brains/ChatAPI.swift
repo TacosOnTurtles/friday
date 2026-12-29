@@ -30,6 +30,15 @@ public struct ChatAPI: Brain {
             case .openRouter: "anthropic/claude-opus-5.6"
             }
         }
+
+        /// Dollars for a million tokens in and out, in December 2026.
+        var price: (Double, Double)? {
+            switch self {
+            case .openAI: (2, 10)
+            case .google: (1.5, 7.5)
+            case .openRouter: nil
+            }
+        }
     }
 
     public let company: Company
@@ -43,7 +52,10 @@ public struct ChatAPI: Brain {
 
     private func answer(_ system: String, _ prompt: String, _ picture: Data?) async throws -> BrainAnswer {
         let (data, status) = try await Web.send(try request(system: system, prompt: prompt, picture: picture), to: company.name)
-        return try Self.read(data, status: status, from: company)
+        var answer = try Self.read(data, status: status, from: company)
+        // OpenRouter says what it cost. For the others it is worked out.
+        if answer.dollars == nil, let price = company.price { answer.dollars = (Double(answer.tokensIn) * price.0 + Double(answer.tokensOut) * price.1) / 1e6 }
+        return answer
     }
 
     func request(system: String, prompt: String, picture: Data? = nil) throws -> URLRequest {

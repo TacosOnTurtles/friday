@@ -60,6 +60,11 @@ app.setActivationPolicy(.prohibited)
 }
 
 let only = CommandLine.arguments.dropFirst()
+if only.first == "icon" {
+    // At 512 points twice as sharp: 1024 pixels.
+    shoot(IconArt().scaleEffect(0.5).frame(width: 512, height: 512), "icon", CGSize(width: 512, height: 512), night: true)
+    exit(0)
+}
 let size = CGSize(width: 960, height: 680)
 for night in [true, false] {
     for page in Page.allCases where only.isEmpty || only.contains(page.rawValue) {

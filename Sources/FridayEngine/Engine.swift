@@ -114,7 +114,7 @@ public struct Engine: Sendable {
         }
         task.withLock { $0 = work }
         if stop.why != nil { work.cancel() }
-        let outcome = await work.value
+        let outcome = await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
         if let why = stop.why, case .done = outcome {} else if let why = stop.why { return (.stopped("Stopped: \(why)"), app.name) }
         return (outcome, app.name)
     }

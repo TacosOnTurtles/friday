@@ -5,10 +5,14 @@ import AppKit
 import Brains
 import FridayCore
 import MacHands
+import Voice
 import Synchronization
 
 setvbuf(stdout, nil, _IOLBF, 0)
 let words = Array(CommandLine.arguments.dropFirst())
+// Opened like any other app, it is one. With words after it, it is the Terminal program below.
+if words.isEmpty { runApp() }
+if words == ["speak"] { await KokoroHelper.serve() }
 guard words.count >= 4, let shell = pid_t(words[0]) else {
     print("Start Friday with ./friday")
     exit(2)

@@ -24,6 +24,8 @@ public struct BrainAnswer: Equatable, Sendable {
     public var tokensOut: Int
     /// What it would cost at the API's prices, if known.
     public var dollars: Double?
+    /// How full your plan is, if the answer said so.
+    public var planUse: PlanUse?
 
     public init(text: String, tokensIn: Int = 0, tokensOut: Int = 0, dollars: Double? = nil) {
         self.text = text

@@ -6,7 +6,11 @@ import FridayCore
 public final class Conversation {
     // What you set.
     public var ears: any Ears = ParakeetEars()
-    public var mouth: any Mouth = KokoroMouth()
+    public var mouth: any Mouth = MacMouth()
+    /// A voice service. If it fails, `mouth` speaks.
+    public var service: ((_ text: String, _ voice: String, _ speed: Double) async throws -> Data)?
+    /// The voice of `mouth` when the service fails.
+    public var spare = "af_heart"
     public var voice = "af_heart"
     public var speed = 1.0
     public var microphone: String? { didSet { if microphone != oldValue { reopen() } } }
@@ -24,6 +28,8 @@ public final class Conversation {
     public var nothing: () -> Void = {}
     public var level: (Double) -> Void = { _ in }
     public var trouble: (String) -> Void = { _ in }
+    /// Hears sentences without the name while Friday works, so that "stop" is enough. True: it was for Friday.
+    public var overheard: (String) -> Bool = { _ in false }
 
     private let room = Microphone()
     private let listener = Listener()
@@ -114,9 +120,17 @@ public final class Conversation {
             // The room still echoes for a moment.
             deafUntil = .now.addingTimeInterval(0.35)
         }
+        let voice = other ?? voice
+        if let service {
+            do {
+                let file = try await service(text, voice, speed)
+                guard isSpeaking else { return }
+                return try await speaker.play(file)
+            } catch { trouble("\(error). I used the voice on this Mac") }
+        }
         do {
             let sound: (samples: [Float], rate: Double)
-            do { sound = try await mouth.say(text, voice: other ?? voice, speed: speed) } catch {
+            do { sound = try await mouth.say(text, voice: service == nil ? voice : spare, speed: speed) } catch {
                 trouble("That voice didn't work, so I used the Mac's. \(error)")
                 sound = try await backup.say(text, voice: "", speed: speed)
             }
@@ -196,7 +210,8 @@ public final class Conversation {
 
     private func wake(_ sound: [Float]) async {
         // A sentence without the name is forgotten here.
-        guard let request = WakeWord.request(in: await understand(sound, quietly: true)), isAwake else { return }
+        let words = await understand(sound, quietly: true)
+        guard isAwake, !overheard(words), let request = WakeWord.request(in: words) else { return }
         if let mine {
             guard let voice = try? await print.numbers(of: sound), VoicePrint.likeness(voice, mine) >= VoicePrint.same else { return }
         }

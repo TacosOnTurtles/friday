@@ -19,7 +19,10 @@ public struct ClaudeAPI: Brain {
         } catch let stop as CancellationError { throw stop } catch {
             throw BrainTrouble("I couldn't reach Claude: \(error.localizedDescription)")
         }
-        return try Self.read(data, status: (response as? HTTPURLResponse)?.statusCode ?? 0)
+        var answer = try Self.read(data, status: (response as? HTTPURLResponse)?.statusCode ?? 0)
+        // Claude Opus 5.6: $4 and $20 for a million tokens.
+        answer.dollars = Double(answer.tokensIn) * 4e-6 + Double(answer.tokensOut) * 20e-6
+        return answer
     }
 
     func request(system: String, prompt: String, picture: Data? = nil) throws -> URLRequest {

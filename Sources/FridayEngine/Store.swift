@@ -19,7 +19,7 @@ public struct Store: Sendable {
         try save(JSONEncoder().encode(value), folder.appending(path: name))
     }
 
-    func save(_ data: Data, _ file: URL) throws {
+    public func save(_ data: Data, _ file: URL) throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try data.write(to: file, options: .atomic)
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
@@ -33,6 +33,13 @@ public struct Store: Sendable {
 
     public func history() -> [Entry] { ((try? read([Entry].self, "history.json")) ?? nil) ?? [] }
     public func save(_ history: [Entry]) throws { try write(history, "history.json") }
+
+    public func planUse() -> PlanUse? { (try? read(PlanUse.self, "plan-use.json")) ?? nil }
+    public func save(_ use: PlanUse) throws { try write(use, "plan-use.json") }
+
+    /// Your voice as 256 numbers.
+    public func voicePrint() -> [Float]? { (try? read([Float].self, "voice.json")) ?? nil }
+    public func save(voicePrint: [Float]) throws { try write(voicePrint, "voice.json") }
 
     public func spending() -> [Spent] { ((try? read([Spent].self, "spending.json")) ?? nil) ?? [] }
     public func save(_ spending: [Spent]) throws { try write(spending, "spending.json") }

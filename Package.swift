@@ -30,8 +30,8 @@ let package = Package(
         .target(name: "Brains", dependencies: ["FridayCore"]),
         // Scores the planner on 20 requests, in the pretend app.
         .executableTarget(name: "measure", dependencies: ["FridayCore", "PretendApps", "Brains"]),
-        // Friday itself. For now it works in the practice window only.
-        .executableTarget(name: "friday-app", dependencies: ["FridayCore", "MacHands", "Brains"]),
+        // Friday itself: the app, and the Terminal program.
+        .executableTarget(name: "friday-app", dependencies: ["FridayCore", "MacHands", "Brains", "FridayEngine", "FridayUI", "StarUI", "Voice"]),
         // The star and its bar. SwiftUI only, so an iPhone app can use it too.
         .target(name: "StarUI"),
         // Friday's windows. They only show things, so they can be drawn without Friday running.

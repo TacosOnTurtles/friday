@@ -152,17 +152,6 @@ public struct Service: Identifiable, Equatable, Sendable {
     }
 }
 
-/// How much of your Claude plan is used. Claude says so with each answer.
-public struct PlanUse: Codable, Equatable, Sendable {
-    public struct Window: Codable, Equatable, Sendable {
-        public var used: Double, resets: Date
-        public init(used: Double, resets: Date) { (self.used, self.resets) = (used, resets) }
-    }
-    public var fiveHours: Window?, week: Window?
-    public var asOf: Date
-    public init(fiveHours: Window?, week: Window?, asOf: Date) { (self.fiveHours, self.week, self.asOf) = (fiveHours, week, asOf) }
-}
-
 /// Everything the windows show. They never do anything themselves; they call `act`.
 @MainActor @Observable
 public final class AppModel {
