@@ -1,6 +1,6 @@
 # Checklist
 
-**Next: step 6, the first real apps.** Steps 1 to 3 and 5 are done, and step 4 is done except for trying a real API key (4.1). In the practice window you can say what you want in your own words, with `./friday do`, and an AI writes the plan. Once that has worked, Friday repeats it for anyone without AI. The only real app Friday can press in is Calculator. All the code is written fresh, with no Freefall parts.
+**Next: step 6, the first real apps.** Steps 1 to 3 and 5 are done, and step 4 is done except for trying a real API key (4.1). In the practice window you can say what you want in your own words, with `./friday do`, and an AI writes the plan. Once that has worked, Friday repeats it for anyone without AI. The only real apps Friday can press in are Calculator and Notes, and in Notes it only makes new notes. All the code is written fresh, with no Freefall parts.
 
 How we use this list:
 
@@ -113,7 +113,14 @@ Each one must work 10 times out of 10 before the next.
 
   **What it showed.** An app on another desktop can't be read until it is brought up. Calculator doesn't name its displays, so Friday has a small part made just for its window. Each new app may need one. Sums aren't saved for repeating yet.
 
-- [ ] **6.1b Notes, new notes only.** Friday makes a new note and types in it. It never opens, changes or deletes a note you already have. *Done when: 10 of 10 new notes hold exactly the right words.*
+- [x] **6.1b Notes, new notes only.** Friday makes a new note and types in it. It never opens, changes or deletes a note you already have. *Done when: 10 of 10 new notes hold exactly the right words.*
+
+  **How it went.** `./friday notes-ten` wrote 10 of 10 notes in the real Notes, 0.2 to 0.7 seconds each, among them emoji, Hindi, quotes and misspelled words. That run used no AI. Separately, the AI's plans were right for 11 of 11 requests on a pretend Notes. The two together haven't been tried on the real one yet.
+
+  **The first try stopped before typing.** Notes doesn't give its text the usual way, so Friday couldn't tell that the new note was empty. Now it asks for the number of letters: 0 is empty, and no answer is not.
+
+  **What it can't do.** Each note is one line. The words are checked right after typing, so a later correction by Notes wouldn't be noticed.
+
 - [ ] **6.1c See the star bar early.** A moving demo at real size, right after Notes (this is 8.5, moved up). A demo only: it isn't connected to Friday until you like it. *Done when: you say it looks better than Freefall's.*
 - [ ] **6.2 A chat app, drafts only.** The permit blocks sending. *First: a box that gives no answer must not be read as empty, in any app. Notes does this already.*
 - [ ] **6.3 Send to yourself.** It asks first.
