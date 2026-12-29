@@ -50,9 +50,11 @@ The small steps are in [CHECKLIST.md](CHECKLIST.md). What was learned from Freef
 
 Checks:
 
-    see KIND "words in the name"
-    see KIND "words in the name" = "value"
-    gone KIND "words in the name"
+    see KIND "name"
+    see KIND "name" = "value"
+    gone KIND "name"
+
+"See" needs the exact name, so "Maya's mum" never passes for "Maya". "Gone" is careful the other way: anything that might still be it counts as still there, and it must be gone for two looks in a row.
 
 What the study of Freefall changed:
 
