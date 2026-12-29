@@ -36,9 +36,11 @@ struct Place: Sendable {
 
     static let notes = Place(app: .notes, url: URL(filePath: "/System/Applications/Notes.app"), guide: .notes)
 
+    static let whatsapp = Place(app: .whatsapp, url: URL(filePath: "/Applications/WhatsApp.app"), guide: .whatsapp)
+
     static func meant(by words: String) -> Place {
         let app = AppGuide.meant(by: words).app
-        return [calculator, notes].first { $0.name == app } ?? .practice
+        return [calculator, notes, whatsapp].first { $0.name == app } ?? .practice
     }
 
     func hands(_ stop: StopSignal) -> AppHands { AppHands(app, at: url, stop: stop) }
@@ -233,7 +235,8 @@ func doWhatYouSaid() async {
         let hands = place.hands(signal)
         try await hands.open(place.name)
         var tasks: SavedTasks?
-        do { tasks = try savedTasks() } catch { print("  I couldn't read the saved tasks, so I'll ask the AI. To start again: ./friday forget all") }
+        // Repeats without AI come to WhatsApp once drafts are proven there.
+        if place.name != Place.whatsapp.name { do { tasks = try savedTasks() } catch { print("  I couldn't read the saved tasks, so I'll ask the AI. To start again: ./friday forget all") } }
 
         if tasks?.list.isEmpty == false { print("  Looking... To stop me, move the mouse or press Esc twice.") }
         watch.takeMouse()
@@ -318,12 +321,12 @@ func tenNotes(_ count: Int) async {
     print("\n\(right) of \(count) notes hold exactly the right words.")
 }
 
-/// Writes down how the Notes window is built. Your notes are left out.
-func lookAtNotes() async {
-    print("Waiting for the Notes window. If you don't see it, click Notes in the Dock.")
+/// Writes down how the window of Notes or WhatsApp is built. Your notes, names and messages are left out.
+func lookAt(_ place: Place) async {
+    print("Waiting for the \(place.name) window. If you don't see it, click \(place.name) in the Dock.")
     do {
-        let about = try await AppHands.describe(.notes, at: Place.notes.url)
-        try about.write(to: lastSent.deletingLastPathComponent().appending(path: "notes-window.txt"), atomically: true, encoding: .utf8)
+        let about = try await AppHands.describe(place.app, at: place.url)
+        try about.write(to: lastSent.deletingLastPathComponent().appending(path: "\(place.name.lowercased())-window.txt"), atomically: true, encoding: .utf8)
         print(about)
     } catch { print("I couldn't read it: \(error)") }
 }
@@ -412,7 +415,7 @@ guard isAllowed() else {
     print("Friday can't read or press anything yet. First run: ./friday allow")
     exit(1)
 }
-if command != "look", command != "calculator", command != "notes-look", AppCount.App(rawValue: command) == nil, !watch.start() {
+if command != "look", command != "calculator", !command.hasSuffix("-look"), AppCount.App(rawValue: command) == nil, !watch.start() {
     print("I can't see the Esc key, so you couldn't stop me. I won't start.")
     exit(1)
 }
@@ -420,7 +423,8 @@ switch command {
 case "look": await look()
 case "calculator": await lookAtCalculator()
 case "sums": await tenSums()
-case "notes-look": await lookAtNotes()
+case "notes-look": await lookAt(.notes)
+case "whatsapp-look": await lookAt(.whatsapp)
 case "notes-ten": await tenNotes()
 case "do": await doWhatYouSaid()
 case "whatsapp", "notes":

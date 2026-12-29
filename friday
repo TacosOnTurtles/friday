@@ -3,7 +3,7 @@
 set -eu
 cd "$(dirname "$0")"
 case "${1:-}" in
-  allow | do | tasks | forget | update | sent | brain | look | calculator | sums | notes-look | notes-ten | whatsapp | notes | esc | message | send | ten | --build-only) ;;
+  allow | do | tasks | forget | update | sent | brain | look | calculator | sums | notes-look | notes-ten | whatsapp-look | whatsapp | notes | esc | message | send | ten | --build-only) ;;
   *)
     echo "  ./friday allow      ask the Mac to let Friday read and press (once)"
     echo "  ./friday do \"tell Maya I'll be late\"    say it in your own words"
@@ -17,6 +17,7 @@ case "${1:-}" in
     echo "  ./friday sums       do 10 sums with Calculator's real buttons, without AI"
     echo "  ./friday notes-look show how the Notes window is built, without your notes"
     echo "  ./friday notes-ten  write 10 test notes, without AI; you delete them after"
+    echo "  ./friday whatsapp-look    show how WhatsApp's window is built, without names or messages"
     echo "  ./friday whatsapp   count what is in WhatsApp's window; presses nothing"
     echo "  ./friday notes      the same for Notes"
     echo "  ./friday esc        test the stop: wait for you to press Esc twice"
