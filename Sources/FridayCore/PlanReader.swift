@@ -1,0 +1,171 @@
+/// Why a written plan was refused. It lists everything wrong, not just the first thing.
+public struct PlanRefused: Error, Equatable, CustomStringConvertible {
+    public struct Problem: Equatable, Sendable {
+        public let line: Int
+        public let reason: String
+    }
+
+    public let problems: [Problem]
+
+    public var description: String {
+        problems.map { "line \($0.line): \($0.reason)" }.joined(separator: "\n")
+    }
+}
+
+extension Plan {
+    /// Reads a whole written plan, or refuses all of it.
+    ///
+    ///     press row "Maya"
+    ///     see title "Maya"
+    ///     done "Maya's chat is open"
+    public init(reading text: String) throws {
+        var lines: [Line] = []
+        var problems: [PlanRefused.Problem] = []
+        for (place, line) in text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).enumerated() {
+            guard line.contains(where: { !$0.isWhitespace }) else { continue }
+            do {
+                lines.append(Line(number: place + 1, step: try readStep(line)))
+            } catch {
+                problems.append(.init(line: place + 1, reason: error.reason))
+            }
+        }
+        guard problems.isEmpty else { throw PlanRefused(problems: problems) }
+        self.lines = lines
+    }
+}
+
+private struct BadLine: Error {
+    let reason: String
+}
+
+private enum Piece: Equatable {
+    case word(String)
+    case quote(String)
+    case equals
+}
+
+private func readStep(_ line: Substring) throws(BadLine) -> Step {
+    let pieces = try split(line)
+    switch (pieces.first, Array(pieces.dropFirst())) {
+    case (.word("open"), let rest):
+        return .open(app: try filled(try onlyQuote(rest, form: #"open "App""#)))
+    case (.word("press"), let rest):
+        return .press(try target(rest, form: #"press KIND "name""#))
+    case (.word("maybe"), let rest):
+        let form = #"maybe press KIND "name""#
+        guard rest.first == .word("press") else { throw expected(form) }
+        return .maybePress(try target(Array(rest.dropFirst()), form: form))
+    case (.word("type"), let rest):
+        guard rest.count == 3, rest[0] == .word("field"), case .quote(let field) = rest[1],
+            case .quote(let text) = rest[2]
+        else {
+            throw expected(#"type field "name" "text""#)
+        }
+        return .type(field: try filled(field), text: try filled(text))
+    case (.word("key"), let rest):
+        let name = try onlyQuote(rest, form: #"key "Return""#)
+        guard let key = Step.Key(rawValue: name) else {
+            throw BadLine(reason: "unknown key \(quoted(name)); use \(list(Step.Key.allCases.map(\.rawValue)))")
+        }
+        return .key(key)
+    case (.word("ask"), let rest):
+        return .ask(try filled(try onlyQuote(rest, form: #"ask "question""#)))
+    case (.word("confirm"), let rest):
+        return .confirm(try filled(try onlyQuote(rest, form: #"confirm "what will happen""#)))
+    case (.word("done"), let rest):
+        return .done(try filled(try onlyQuote(rest, form: #"done "summary""#)))
+    case (.word("see"), let rest):
+        let form = #"see KIND "name", or see KIND "name" = "value""#
+        if rest.count == 4, rest[2] == .equals, case .quote(let value) = rest[3] {
+            return .see(try target(Array(rest.prefix(2)), form: form), value: value)
+        }
+        return .see(try target(rest, form: form), value: nil)
+    case (.word("gone"), let rest):
+        return .gone(try target(rest, form: #"gone KIND "name""#))
+    case (.word(let word), _):
+        throw BadLine(reason: "unknown step \(quoted(word))")
+    default:
+        throw BadLine(reason: "a line must start with a step, such as press or see")
+    }
+}
+
+private func target(_ pieces: [Piece], form: String) throws(BadLine) -> Target {
+    guard pieces.count == 2, case .word(let word) = pieces[0], case .quote(let name) = pieces[1] else {
+        throw expected(form)
+    }
+    guard let kind = Item.Kind(rawValue: word) else {
+        throw BadLine(reason: "unknown kind \(quoted(word)); use \(list(Item.Kind.allCases.map(\.rawValue)))")
+    }
+    return Target(kind, try filled(name))
+}
+
+private func onlyQuote(_ pieces: [Piece], form: String) throws(BadLine) -> String {
+    guard pieces.count == 1, case .quote(let text) = pieces[0] else { throw expected(form) }
+    return text
+}
+
+/// An empty name would match anything, so it is refused.
+private func filled(_ text: String) throws(BadLine) -> String {
+    guard text.contains(where: { !$0.isWhitespace }) else { throw BadLine(reason: "the text in quotes is empty") }
+    return text
+}
+
+private func expected(_ form: String) -> BadLine {
+    BadLine(reason: "should look like: \(form)")
+}
+
+private func list(_ words: [String]) -> String {
+    words.joined(separator: ", ")
+}
+
+/// Cuts a line into words, quoted texts and equals signs. Undoes what `quoted` does.
+private func split(_ line: Substring) throws(BadLine) -> [Piece] {
+    var pieces: [Piece] = []
+    var rest = line.unicodeScalars
+    while let next = rest.first {
+        if next.properties.isWhitespace {
+            rest.removeFirst()
+        } else if next == "=" {
+            rest.removeFirst()
+            pieces.append(.equals)
+        } else if next == "\"" {
+            rest.removeFirst()
+            pieces.append(.quote(try readQuote(&rest)))
+        } else {
+            let word = rest.prefix { !$0.properties.isWhitespace && $0 != "\"" && $0 != "=" }
+            rest.removeFirst(word.count)
+            pieces.append(.word(String(word)))
+        }
+    }
+    return pieces
+}
+
+/// Reads up to the closing quote. The opening one is already gone.
+private func readQuote(_ rest: inout Substring.UnicodeScalarView) throws(BadLine) -> String {
+    var text = String.UnicodeScalarView()
+    while let next = rest.popFirst() {
+        switch next {
+        case "\"":
+            return String(text)
+        case "\\":
+            switch rest.popFirst() {
+            case "\"": text.append("\"")
+            case "\\": text.append("\\")
+            case "n": text.append("\n")
+            case "t": text.append("\t")
+            case "u":
+                let code = rest.dropFirst().prefix { $0 != "}" }
+                guard rest.first == "{", let number = UInt32(String(code), radix: 16),
+                    let scalar = Unicode.Scalar(number), rest.count > code.count + 1
+                else { throw BadLine(reason: "a \\u code should look like \\u{2028}") }
+                rest.removeFirst(code.count + 2)
+                text.append(scalar)
+            default:
+                throw BadLine(reason: "a backslash in quotes must be followed by \", \\, n, t or u")
+            }
+        default:
+            text.append(next)
+        }
+    }
+    throw BadLine(reason: "a quote is not closed")
+}
