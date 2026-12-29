@@ -58,8 +58,8 @@ public struct Planner: Sendable {
 
     /// A question the AI had, and what you said.
     public struct Exchange: Equatable, Sendable {
-        let question: String
-        let answer: String
+        public let question: String
+        public let answer: String
 
         public init(question: String, answer: String) {
             self.question = question

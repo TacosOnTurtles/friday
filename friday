@@ -3,9 +3,12 @@
 set -eu
 cd "$(dirname "$0")"
 case "${1:-}" in
-  allow | look | whatsapp | notes | esc | message | send | ten | --build-only) ;;
+  allow | do | sent | brain | look | whatsapp | notes | esc | message | send | ten | --build-only) ;;
   *)
     echo "  ./friday allow      ask the Mac to let Friday read and press (once)"
+    echo "  ./friday do \"tell Maya I'll be late\"    say it in your own words"
+    echo "  ./friday sent       show exactly what was last sent to the AI"
+    echo "  ./friday brain      show which AI is used; brain key or brain claude to change it"
     echo "  ./friday look       show how Friday sees the practice window"
     echo "  ./friday whatsapp   count what is in WhatsApp's window; presses nothing"
     echo "  ./friday notes      the same for Notes"
@@ -46,4 +49,4 @@ fi
 [ "$1" = "--build-only" ] && exit 0
 # Started this way, Friday has its own permission instead of borrowing the Terminal's.
 tty=$(tty) || { echo "Run this in a Terminal." >&2; exit 1; }
-open -n -W --stdin "$tty" --stdout "$tty" --stderr "$tty" "$app" --args $$ "$PWD/.build/Friday Practice.app" "$PWD/plans" "$1"
+open -n -W --stdin "$tty" --stdout "$tty" --stderr "$tty" "$app" --args $$ "$PWD/.build/Friday Practice.app" "$PWD/plans" "$(command -v claude || echo none)" "$@"

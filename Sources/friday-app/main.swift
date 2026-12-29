@@ -2,19 +2,22 @@
 // Start it with ./friday, so that the Mac asks about Friday and not about the Terminal.
 
 import AppKit
+import Brains
 import FridayCore
 import MacHands
 import Synchronization
 
 setvbuf(stdout, nil, _IOLBF, 0)
 let words = Array(CommandLine.arguments.dropFirst())
-guard words.count >= 3, let shell = pid_t(words[0]) else {
+guard words.count >= 5, let shell = pid_t(words[0]) else {
     print("Start Friday with ./friday")
     exit(2)
 }
 let practiceApp = URL(filePath: words[1])
 let plans = words[2]
-let command = words.dropFirst(3).first ?? ""
+let claude = words[3]
+let command = words[4]
+let rest = Array(words.dropFirst(5))
 
 // Control-C ends the script that started Friday. Friday must end with it.
 Thread.detachNewThread {
@@ -75,6 +78,11 @@ func run(_ name: String, quiet: Bool = false) async -> Bool {
     await startAgain()
     var permit = Permit(app: "Chat", people: ["Maya"], actions: [.press, .type])
     if name.hasPrefix("send") { permit.actions.insert(.risky(.send)) }
+    return await run(plan, permit: permit, quiet: quiet)
+}
+
+/// Runs a plan in the practice window as it is.
+func run(_ plan: Plan, permit: Permit, quiet: Bool = false) async -> Bool {
     let task = Task.detached { [permit] in
         let hands = AppHands(.practice, at: practiceApp, stop: signal)
         return await Runner().run(plan, permit: permit, in: hands) { question in
@@ -101,6 +109,88 @@ func run(_ name: String, quiet: Bool = false) async -> Bool {
     return false
 }
 
+// MARK: Your own words
+
+/// Where the last request to the AI is kept, so you can read all of it. Only on this Mac.
+let lastSent = practiceApp.deletingLastPathComponent().appending(path: "last-sent-to-ai.txt")
+
+/// Which way to reach Claude you chose. Your subscription, unless you said otherwise.
+func brain() async throws -> any Brain {
+    guard UserDefaults.standard.string(forKey: "brain") == "key" else { return try await ClaudeCode(at: claude) }
+    guard let key = KeyStore.read() else { throw NothingDone("there is no API key saved; run ./friday brain key") }
+    return ClaudeAPI(key: key)
+}
+
+func chooseBrain() async {
+    switch rest.first {
+    case "claude": UserDefaults.standard.set("claude", forKey: "brain")
+    case "forget":
+        KeyStore.forget()
+        UserDefaults.standard.set("claude", forKey: "brain")
+        print("Your API key is gone from the Keychain.")
+    case "key":
+        var letters = [CChar](repeating: 0, count: 300)
+        // What you paste isn't shown.
+        guard readpassphrase("Paste your Claude API key, then press Return. It won't show: ", &letters, letters.count, 0) != nil else { return }
+        let key = String(decoding: letters.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        letters.withUnsafeMutableBytes { _ = memset_s($0.baseAddress, $0.count, 0, $0.count) }
+        guard key.hasPrefix("sk-ant-") else { return print("That doesn't look like a Claude API key, so I didn't save it.") }
+        do { try KeyStore.save(key) } catch { return print("I couldn't save it: \(error)") }
+        UserDefaults.standard.set("key", forKey: "brain")
+    default: break
+    }
+    do { print("Friday uses \(try await brain().name).") } catch { print("Not ready: \(error)") }
+}
+
+func question(_ text: String) -> String? {
+    tcflush(STDIN_FILENO, TCIFLUSH)
+    print("\n  ? \(text)\n    ", terminator: "")
+    fflush(stdout)
+    let answer = readLine()?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    return answer.isEmpty ? nil : answer
+}
+
+/// Your words in, one plan out, then the plan is run as any other.
+func doWhatYouSaid() async {
+    // Until the plan starts, the mouse is yours.
+    watch.giveMouse()
+    guard let said = rest.isEmpty ? question("What should I do?") : rest.joined(separator: " ") else { return print("Nothing to do.") }
+    do {
+        let planner = Planner(brain: try await brain(), guide: .chat)
+        let hands = AppHands(.practice, at: practiceApp, stop: signal)
+        try await hands.open("Chat")
+        let screen = try await hands.look()
+        var exchanges: [Planner.Exchange] = []
+        while true {
+            let sent = planner.request(said, exchanges: exchanges, on: screen)
+            try sent.description.write(to: lastSent, atomically: true, encoding: .utf8)
+            print("  Asking \(planner.brain.name)...")
+            let start = ContinuousClock.now
+            let (reply, answer) = try await planner.ask(sent)
+            let seconds = (Double((ContinuousClock.now - start) / .milliseconds(1)) / 1000).formatted(.number.precision(.fractionLength(1)))
+            print("  Answered in \(seconds) s. \(answer.tokensIn) tokens in, \(answer.tokensOut) out. To see all that was sent: ./friday sent\n")
+            if let why = signal.why { return print("✋ You stopped me: \(why). Nothing was done.") }
+            switch reply {
+            case .cannot(let why): return print("I can't do that: \(why)")
+            case .need(let missing):
+                guard exchanges.count < 2, let more = question(missing) else { return print("Then I'll leave it. Nothing was done.") }
+                exchanges.append(.init(question: missing, answer: more))
+            case .plan(let plan):
+                print("The plan:")
+                for line in plan.lines { print("    \(line.step)") }
+                print("")
+                // What you answered counts as your words too. The AI's question doesn't.
+                let yours = ([said] + exchanges.map(\.answer)).joined(separator: "\n")
+                watch.takeMouse()
+                _ = await run(plan, permit: Permit(yourWords: yours, plan: plan, app: "Chat"))
+                return
+            }
+        }
+    } catch let why as PlanRefused { print("The AI's plan isn't one I can follow, so nothing was done:\n\(why)") } catch is CancellationError {
+        print("✋ You stopped me: \(signal.why ?? "stopped"). Nothing was done.")
+    } catch { print("Nothing was done: \(error)") }
+}
+
 func look() async {
     do {
         let hands = AppHands(.practice, at: practiceApp, stop: StopSignal())
@@ -117,6 +207,17 @@ if command == "allow" {
     allow()
     exit(0)
 }
+if command == "brain" {
+    await chooseBrain()
+    exit(0)
+}
+if command == "sent" {
+    if let sent = try? String(contentsOf: lastSent, encoding: .utf8) {
+        print(sent)
+        print("That is all Friday sent. Claude Code adds a few hundred tokens of its own, which Friday can't show.")
+    } else { print("Nothing has been sent yet.") }
+    exit(0)
+}
 guard isAllowed() else {
     print("Friday can't read or press anything yet. First run: ./friday allow")
     exit(1)
@@ -127,6 +228,7 @@ if command != "look", AppCount.App(rawValue: command) == nil, !watch.start() {
 }
 switch command {
 case "look": await look()
+case "do": await doWhatYouSaid()
 case "whatsapp", "notes":
     do {
         guard let app = AppCount.App(rawValue: command) else { break }
