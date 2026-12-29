@@ -45,6 +45,24 @@ extension Item: CustomStringConvertible {
     }
 }
 
+/// Puts text in quotes so that it always stays on one line and inside them,
+/// whatever it contains. Other people write chat names and messages.
 func quoted(_ text: String) -> String {
-    "\"\(text)\""
+    var out = "\""
+    for scalar in text.unicodeScalars {
+        switch scalar {
+        case "\"": out += "\\\""
+        case "\\": out += "\\\\"
+        case "\n": out += "\\n"
+        case "\t": out += "\\t"
+        default:
+            switch scalar.properties.generalCategory {
+            case .control, .lineSeparator, .paragraphSeparator:
+                out += "\\u{\(String(scalar.value, radix: 16))}"
+            default:
+                out.unicodeScalars.append(scalar)
+            }
+        }
+    }
+    return out + "\""
 }
