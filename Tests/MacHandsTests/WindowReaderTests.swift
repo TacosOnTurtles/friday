@@ -135,5 +135,5 @@ private func whatsApp(box value: String? = nil, bar: [String] = ["ChatBar_VoiceM
     #expect(rows(("ChatResult", "Maya, 1 unread message"), ("ContactResult", "Mark"), ("MessageResult", "Maya"), ("SeeAllButton", "See all")) == ["Maya", "Mark"])
     #expect(rows(("ChatResult", "Maya"), ("SeeAllButton", "See all"), ("MessageResult", "Tom")) == [], "a hidden one could have the same name")
     #expect(rows(("ChatResult", "Maya"), ("LoadingRow", "")) == ["…"], "it isn't finished")
-    #expect(rows() == [], "the whole list behind it doesn't count")
+    #expect(rows() == ["…"], "nothing yet; the whole list behind it doesn't count")
 }

@@ -183,6 +183,9 @@ public final class AppHands {
             throw NothingDone("the words have a new line or tab in them")
         }
         let field = try focus(id)
+        // WhatsApp adds "(You)" itself, so its search doesn't find it.
+        let toSearch = draftsOnly && shown[id]?.item.name == "Search" && text.hasSuffix(" (You)")
+        let text = toSearch ? String(text.dropLast(" (You)".count)) : text
         for (place, part) in Self.parts(of: text).enumerated() {
             do { try mayType(in: field) } catch let why as NothingDone where place > 0 {
                 throw Element.Failed(description: "I stopped partway: \(why)")
@@ -219,7 +222,13 @@ public final class AppHands {
         } else {
             do { try field.set("AXFocused", kCFBooleanTrue) } catch { throw NothingDone("I couldn't click into it: \(error)") }
         }
-        for _ in 0..<100 where try !hasCursor(field) { usleep(10_000) }
+        for _ in 0..<(draftsOnly ? 30 : 100) where try !hasCursor(field) { usleep(10_000) }
+        if draftsOnly, item.name == "Message", try !hasCursor(field) {
+            // After a search, WhatsApp moves the cursor only for a click. That types and sends nothing.
+            try stop.check()
+            try? field.press()
+            for _ in 0..<70 where try !hasCursor(field) { usleep(10_000) }
+        }
         try mayType(in: field)
         return field
     }
@@ -237,7 +246,7 @@ public final class AppHands {
         func look(_ element: Element, _ depth: Int) throws -> Element? {
             guard depth < 30 else { return nil }
             let values = try element.values(["AXRole", "AXDescription", "AXIdentifier", "AXChildren"])
-            if values["AXRole"] as? String == "AXButton", values["AXDescription"] as? String == "Close search" { return element }
+            if values["AXRole"] as? String == "AXButton", WhatsAppWindow.plain(values["AXDescription"] as? String ?? "") == "Close search" { return element }
             // Someone's message could hold a button too.
             if values["AXIdentifier"] as? String == "ChatMessagesTableView" { return nil }
             for child in (values["AXChildren"] as? [AnyObject] ?? []).compactMap(Element.init) {

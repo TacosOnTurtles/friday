@@ -41,6 +41,7 @@ enum WhatsAppWindow {
     private static func found<Handle>(_ all: [Node<Handle>]) -> [Node<Handle>] {
         let parts = all.filter { $0.identifier.hasPrefix("ChatListSearchView_") }
         // Not finished: a row that fits no name, so that Friday waits.
+        if parts.isEmpty { return all.first.map { [Node(handle: $0.handle, role: "AXRow", title: "…")] } ?? [] }
         if let wait = parts.first(where: { $0.identifier.hasSuffix("LoadingRow") }) { return [Node(handle: wait.handle, role: "AXRow", title: "…")] }
         // "See all" right after the chats or contacts hides some, and one of those could have the same name.
         // Then nothing is shown, and Friday looks through the whole list instead.
