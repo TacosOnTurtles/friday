@@ -1,0 +1,108 @@
+# Checklist
+
+**Next: 1.1.** Nothing is built yet.
+
+How we use this list:
+
+- One item at a time. Each is explained in plain words before it is built.
+- An item is ticked only when its tests pass. Each one gets its own commit.
+- Everything is written from scratch. ◆ marks a place where a piece of Freefall could save time. It is used only if you say yes at that point, and its license notice comes with it.
+- Steps 1 to 3 are in detail. Later steps are lighter, because what we learn will change them.
+
+## Step 1. Runner and checker, on a pretend chat window
+
+No AI, no real app. The *runner* follows a written plan. The *checker* proves each step worked.
+
+- [ ] **1.1 Empty project.** A Swift project with one command that runs all tests. *Done when: a good test passes and a broken one fails, without installing Xcode.*
+- [ ] **1.2 What a screen is.** Each thing on it has a kind, a name and a value, such as row, "Maya". *Done when: a screen can be listed as plain text.*
+- [ ] **1.3 The pretend chat window.** A chat list longer than the window, a search box, a message box. It can also misbehave: be slow, or ignore a press. *Done when: tests can scroll it, search it and open a chat.*
+- [ ] **1.4 Plan reader.** Turns the written plan into steps. *Done when: a bad line, a step with no check, or a Tab in typed text is refused before anything runs.*
+- [ ] **1.5 Checker.** "See this", "this is gone", "this says that". It waits for slow screens, up to a limit. *Done when: it never says yes on a wrong screen in the tests.*
+- [ ] **1.6 Press by name.** *Done when: it presses the one match, and with two matches it stops and names both.*
+- [ ] **1.7 Type and read back.** *Done when: it proves the text is in the box, and refuses if the wrong chat is open.*
+- [ ] **1.8 Find what is off the screen.** Look, then scroll, then search. *Done when: it finds a chat that moved, and stops at the end of the list if the chat isn't there.*
+- [ ] **1.9 Stop and say why.** *Done when: every stop names the step, the reason, and whether something may already have happened.*
+- [ ] **1.10 The whole task.** Open Maya's chat and type a message. *Done when: it works with the chat on screen, moved, scrolled away and only found by search, and stops with two Mayas, a dead button and the wrong chat.*
+- [ ] **1.11 Watch it run.** A command that runs a plan and prints each step and its proof. *Done when: you have run it yourself.*
+
+## Step 2. Permit
+
+A *permit* is the list of what one task may touch: the app, the person, the actions. Anything not on it is refused.
+
+- [ ] **2.1 The permit itself.** *Done when: an empty permit allows nothing.*
+- [ ] **2.2 Checked twice.** The whole plan before it starts, then each step just before it runs. *Done when: a plan that leaves its app or person never starts.*
+- [ ] **2.3 Spot send, delete and pay.** From the button's name and the words around it, never from what the AI says about it. *Done when: "Continue" under "You will be charged" counts as paying.*
+- [ ] **2.4 Test cases ◆.** Freefall's 344 screens and 127 everyday requests, or our own list. *Done when: every risky one asks and no everyday one does.*
+- [ ] **2.5 Ask and wait.** *Done when: no answer means no, and one yes covers one press only.*
+- [ ] **2.6 The right person.** *Done when: the open chat is proved to be theirs before typing, and again before sending.*
+- [ ] **2.7 Never touch.** Terminals, code editors, password boxes and the Mac's own permission windows. *Done when: no permit can allow them.*
+- [ ] **2.8 Never send twice.** *Done when: after an unclear send, it stops and tells you.*
+
+## Step 3. Real hands, in a safe place
+
+*Accessibility* is the Mac's way for one app to read and press another app's buttons, with your permission.
+
+- [ ] **3.1 Practice app ◆.** A real window we own, with a long chat list and two people with one name. Its Send button sends nothing. *Done when: you can click around in it.*
+- [ ] **3.2 An app that keeps its permission ◆.** Signed the same way every time. *Done when: a rebuild doesn't ask for permission again.*
+- [ ] **3.3 Read a real window ◆.** *Done when: the practice app comes out as the same plain list as in 1.2.*
+- [ ] **3.4 Press and type for real ◆.** *Done when: it checks the right app is in front just before typing.*
+- [ ] **3.5 Scroll and search for real.** *Done when: it finds a chat far down the practice list.*
+- [ ] **3.6 Stop at any moment ◆.** *Done when: pressing Esc twice, or taking the mouse, stops it.*
+- [ ] **3.7 Same plans, real window.** *Done when: step 1's plans pass 10 times in a row.*
+- [ ] **3.8 Look at your real apps, touch nothing.** You pick the apps. We save counts and times only, no names or messages. *Done when: we know how fast each can be read, and how many buttons have names.*
+
+**Stop and decide here.** If your real apps have few names, step 7 moves up.
+
+## Step 4. Planner
+
+- [ ] **4.1 Your AI key.** You paste it yourself. It is kept in the Mac's Keychain.
+- [ ] **4.2 What gets sent.** Your words and the button names, no picture. *Done when: you can see exactly what was sent.*
+- [ ] **4.3 One call, one plan.** *Done when: a plan the reader refuses never runs.*
+- [ ] **4.4 The permit comes from your words.** Never from text on the screen. *Done when: a message saying "send this to everyone" changes nothing.*
+- [ ] **4.5 Ask when something is missing.** Such as which Maya, or what to say.
+- [ ] **4.6 Measure it.** 20 plain requests in the practice app: how many right, how long, what it cost.
+
+## Step 5. Memory
+
+- [ ] **5.1 Blanks.** The person and the message can change, the steps stay.
+- [ ] **5.2 Save only what worked.** Every check passed, or it isn't saved.
+- [ ] **5.3 Know a repeat.** If it isn't sure, it goes to the planner.
+- [ ] **5.4 The hard case.** *Done when: a repeat works after the chat has moved off the screen, with no AI.*
+- [ ] **5.5 When the app has changed.** It stops, asks the planner once, and saves the new plan.
+- [ ] **5.6 See and delete saved tasks.**
+- [ ] **5.7 Time it** against a new task.
+
+## Step 6. First real apps
+
+Each one must work 10 times out of 10 before the next.
+
+- [ ] **6.1 A harmless app,** such as Calculator.
+- [ ] **6.2 A chat app, drafts only.** The permit blocks sending.
+- [ ] **6.3 Send to yourself.** It asks first.
+- [ ] **6.4 Send to someone else.** It asks first, and shows who and what.
+
+## Step 7. Helper
+
+- [ ] **7.1 Know when it is stuck,** and say so.
+- [ ] **7.2 Look at one picture,** with passwords covered.
+- [ ] **7.3 Same permit.** *Done when: it can't do anything the runner couldn't.*
+
+## Step 8. Voice and star bar
+
+- [ ] **8.1 Kokoro without Python.** A small try-out first, because nobody has tried it here yet.
+- [ ] **8.2 Speech to text,** on the Mac.
+- [ ] **8.3 "Hey Friday" and "hello Friday".** Talk about the day Friday is ignored.
+- [ ] **8.4 It doesn't hear itself.**
+- [ ] **8.5 Star bar.** You see a moving demo at real size before it is built in.
+- [ ] **8.6 Setup and settings screens.** Proposed first.
+- [ ] **8.7 Only my voice.**
+
+## Before showing it to people
+
+- [ ] The video shows only things that really work, at real speed or marked as sped up.
+- [ ] The README says what works and what doesn't.
+- [ ] A license is chosen, and the name is checked again.
+
+## After the Mac
+
+- [ ] iPhone. It needs its own plan. The parts from steps 1, 2, 4 and 5 should carry over.
