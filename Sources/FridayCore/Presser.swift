@@ -20,53 +20,31 @@ public struct Presser: Sendable {
 
     /// Presses only if exactly one thing has this kind and name. Never presses twice.
     public func press(_ target: Target, in app: some TargetApp) async throws -> Outcome {
-        let start = app.now
-        while true {
-            try Task.checkCancellation()
-            let notYet: Outcome
-            switch try await find(target, in: app) {
-            case .one(let id): return try await press(id, target, in: app)
-            case .unclear(let why): return .stopped(why, mayHaveHappened: false)
-            case .none(let why): notYet = .notThere(why)
-            case .unreadable(let why): notYet = .stopped(why, mayHaveHappened: false)
+        let found: Found = try await Patience(limit: limit, pause: pause).keepTrying(in: app) {
+            let screen: Screen
+            switch try await app.carefulLook() {
+            case .screen(let seen): screen = seen
+            case .unreadable(let why): return .notYet(.no(.stopped(why, mayHaveHappened: false)))
             }
-            let left = limit - (app.now - start)
-            guard left > .zero else { return notYet }
-            try await app.wait(min(pause, left))
+            switch screen.find(target) {
+            case .one(let item):
+                guard let id = item.id else {
+                    return .settled(.no(.stopped("\(target) can't be pressed", mayHaveHappened: false)))
+                }
+                return .settled(.yes(id: id))
+            case .many(let why): return .settled(.no(.stopped(why, mayHaveHappened: false)))
+            case .none(let why): return .notYet(.no(.notThere(why)))
+            }
+        }
+        switch found {
+        case .yes(let id): return try await press(id, target, in: app)
+        case .no(let outcome): return outcome
         }
     }
 
     private enum Found {
-        case one(id: Int)
-        case unclear(String)
-        case none(String)
-        case unreadable(String)
-    }
-
-    private func find(_ target: Target, in app: some TargetApp) async throws -> Found {
-        let screen: Screen
-        do {
-            screen = try await app.look()
-        } catch let stop as CancellationError {
-            throw stop
-        } catch {
-            return .unreadable("I couldn't read the screen: \(error)")
-        }
-        guard !screen.items.isEmpty else { return .unreadable("the screen is empty, so I can't tell") }
-
-        let sameKind = screen.items.filter { $0.kind == target.kind }
-        let matches = sameKind.enumerated().filter { sameName($0.element.name, target.name) }
-        if matches.count > 1 {
-            let places = matches.map { "\(target.kind.rawValue) \($0.offset + 1)" }.joined(separator: " and ")
-            return .unclear("\(matches.count) things match \(target): \(places), counting from the top")
-        }
-        if let match = matches.first {
-            guard let id = match.element.id else { return .unclear("\(target) can't be pressed") }
-            return .one(id: id)
-        }
-        let close = sameKind.filter { mightBe($0.name, target.name) }.prefix(5)
-        guard !close.isEmpty else { return .none("I don't see \(target)") }
-        return .none("I don't see \(target), only \(close.map { quoted($0.name) }.joined(separator: ", "))")
+        case yes(id: Int)
+        case no(Outcome)
     }
 
     private func press(_ id: Int, _ target: Target, in app: some TargetApp) async throws -> Outcome {
