@@ -137,13 +137,13 @@ public struct Engine: Sendable {
 
     // MARK: Words that name no app
 
-    private enum Way {
+    enum Way: Equatable {
         case end(Outcome)
         /// The app, and your words with what you added.
         case app(InstalledApp, String)
     }
 
-    private func route(_ said: String, among installed: [InstalledApp], with you: You) async throws -> Way {
+    func route(_ said: String, among installed: [InstalledApp], with you: You) async throws -> Way {
         let router = Router(brain: try await brain())
         var exchanges: [Planner.Exchange] = []
         while true {
