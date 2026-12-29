@@ -28,4 +28,4 @@ It needs a Mac with Apple's Command Line Tools. The full Xcode app isn't needed.
 
 ## Credit
 
-Some of these ideas come from studying [Freefall](https://github.com/walidboulanouar/freefall) (MIT license). There is no Freefall code here. If any is added later, its license notice comes with it.
+Some of these ideas come from studying [Freefall](https://github.com/walidboulanouar/freefall) (MIT license). There is no Freefall app code here. Some of its test examples are used to test Friday's safety rules; they are in [Tests/FridayCoreTests/FreefallCases](Tests/FridayCoreTests/FreefallCases), with Freefall's license.

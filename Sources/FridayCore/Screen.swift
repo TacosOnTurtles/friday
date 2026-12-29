@@ -20,6 +20,9 @@ public struct Item: Equatable, Sendable {
         /// The heading of what is open, such as the name above a chat.
         /// It is not `text`, because a message can say anything.
         case title
+        case link, tab, checkbox, menuitem
+        /// A box for a password. Friday never types in one.
+        case password
     }
 
     public var kind: Kind
@@ -30,8 +33,11 @@ public struct Item: Equatable, Sendable {
     /// Which real thing this is. Two rows can both be called Maya, but they
     /// never share an id. `nil` means there is nothing here to press or type in.
     public var id: Int?
+    /// Whether a key press would go to it.
+    public var focused: Bool
 
-    public init(_ kind: Kind, _ name: String, value: String? = nil, id: Int? = nil) {
+    public init(_ kind: Kind, _ name: String, value: String? = nil, id: Int? = nil, focused: Bool = false) {
+        self.focused = focused
         self.kind = kind
         self.name = name
         self.value = value
