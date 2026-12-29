@@ -40,6 +40,16 @@ extension Plan {
     }
 }
 
+extension Plan {
+    /// Reads a line such as `need "Who is it for?"`. `nil` if it is anything else.
+    static func oneQuote(after word: String, in line: String) -> String? {
+        guard let pieces = try? split(Substring(line)), pieces.count == 2, pieces[0] == .word(word),
+            case .quote(let text) = pieces[1], text.contains(where: { !$0.isWhitespace })
+        else { return nil }
+        return text
+    }
+}
+
 private func brokenRules(_ lines: [(number: Int, step: Step?)]) -> [PlanRefused.Problem] {
     guard let last = lines.last else { return [.init(line: 1, reason: "the plan is empty")] }
     var problems: [PlanRefused.Problem] = []
