@@ -3,10 +3,11 @@
 set -eu
 cd "$(dirname "$0")"
 case "${1:-}" in
-  allow | look | message | send | ten | --build-only) ;;
+  allow | look | esc | message | send | ten | --build-only) ;;
   *)
     echo "  ./friday allow      ask the Mac to let Friday read and press (once)"
     echo "  ./friday look       show how Friday sees the practice window"
+    echo "  ./friday esc        test the stop: wait for you to press Esc twice"
     echo "  ./friday message    type a message to Maya, without sending"
     echo "  ./friday send       the same, then ask you, then send"
     echo "  ./friday ten        type it 10 times in a row"

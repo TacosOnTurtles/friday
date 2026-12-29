@@ -127,6 +127,12 @@ if command != "look", !watch.start() {
 }
 switch command {
 case "look": await look()
+case "esc":
+    // Does nothing but wait, so there is no rush.
+    watch.giveMouse()
+    print("Press Esc twice now. I'm only waiting, for up to 30 seconds.")
+    for _ in 0..<300 where signal.why == nil { usleep(100_000) }
+    print(signal.why.map { "\n✋ It works: \($0)." } ?? "\n✗ I didn't see Esc twice.")
 case "message": _ = await run("message-maya")
 case "send": _ = await run("send-maya")
 case "ten":
