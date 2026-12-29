@@ -163,6 +163,11 @@ Each one must work 10 times out of 10 before the next.
 
 - [ ] **8.11 Answers to plain questions.** "How are you?" or "why is the sky blue?" gets an answer, not "In which app?". *15 of 15 real questions handled well. Waits for you to try it by voice.*
 - [ ] **8.12 Pick your own models.** Download, use and remove what hears and speaks on the Mac. *Built. Parakeet Ultra, Phonon and Supertonic 3 were each downloaded and tried: 12 of 12 spoken sentences could be understood, German and Spanish too. Hindi speaks, but nobody has judged it yet. Removing one is not tried.*
+- [ ] **8.13 Pick your own talk key.** One key alone, which side it is on, double-tap to keep listening, and a warning when another app has it. The usual one is Right ⌘, because ⌥ Space is Raycast's. *Built. Waits for you to press it.*
+- [ ] **8.14 Talk on.** After an answer you can go on for 10 seconds without the name. While it works you can correct it, or say what comes next. *Built, tested without a microphone.*
+- [ ] **8.15 Small things without AI.** Websites and web searches, scroll and tab keys, and how the Mac's memory, processor, battery and disk are doing. *Built. The vitals were read on this Mac; the websites and keys wait for a real try.*
+- [ ] **8.16 Start a Claude Code session with a message.** Asks first, and always when the message is delicate. *Built, never tried for real.*
+- [ ] **8.17 The big star.** Half as big again, with a glow, bursts, sparks through the window and snow in winter. *Built. The app itself uses almost no processor for it. Waits for your judgement.*
 
 ## Step 9. Your own keys, for more choices
 
