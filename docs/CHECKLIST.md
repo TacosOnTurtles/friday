@@ -180,6 +180,34 @@ Friday works without any of these. Each key adds a choice for one job: the brain
 - [x] **9.5 Say what leaves the Mac.** For each choice: what is sent, and to which company, before it is switched on. *Shown under each choice.*
 - [ ] **9.6 What it costs.** Every key's use shows up in 8.9. *Built for the brains. Needs your keys to test.*
 
+## Step 10. Three ways to do a task
+
+The order: 1. memory, 2. Claude asked once, 3. live, for an app nobody prepared. The first that fits is used. Whatever suggests a step, the permit decides, the checker proves, and Friday asks before it sends.
+
+- [x] **10.1 Memory, no AI.** Saved steps are repeated. *Built in steps 5 and 6.5.*
+- [x] **10.2 Claude, asked once.** In Calculator, Notes and WhatsApp, Claude writes the whole plan once. *Built in steps 4 and 6.*
+- [ ] **10.3 Time it first.** The same tasks in one unknown app: Claude as now (a few steps, a new look, up to 9 times), Claude in one open connection, and a live model. *Done when: we know the seconds, the cost and the mistakes of each. If live isn't clearly faster, it isn't built. Needs a live key.*
+- [ ] **10.4 Live suggests the next step.** Through one open connection. It gets the same as Claude does: your words and button names, private names hidden. No video of the screen. One covered picture only when names are missing. *Done when: it passes the unknown-app tests from 6.5, and can't do anything the permit refuses.*
+- [ ] **10.5 Without a live key, or when it fails,** Claude goes on as today. *Done when: pulling the network plug mid-task ends safely.*
+- [ ] **10.6 The app says which way it used,** and Privacy says what goes to the live service.
+
+## Step 11. Releases
+
+As Freefall does it: a version tag makes GitHub build the app, test it, sign it and put it in a draft release. A person publishes it. The setup is written fresh, for `main` only: the Claude subscription stays out.
+
+- [ ] **11.1 One command makes a disk image** (`Friday.dmg`) with a version number. *Done when: it opens and runs on this Mac.*
+- [ ] **11.2 Apple's approval.** Without it, other people's Macs block the app. *Needs the paid Apple Developer Program. This Mac has only a development certificate. Yours to decide.*
+- [ ] **11.3 GitHub does it by itself** for each tag: tests, disk image, checksum, notes from the commits, as a draft.
+- [ ] **11.4 The app says when there is a newer version.**
+- [ ] **11.5 Homebrew,** once the download is public.
+
+## Step 12. Website, docs and llms.txt
+
+- [ ] **12.1 One page that shows Friday,** with the star, a real video and a download button. *Only claims that were measured. Proposed as a picture first.*
+- [ ] **12.2 Docs:** start, talk, settings, safety, what leaves your Mac, your own keys, when it doesn't work.
+- [ ] **12.3 `llms.txt`:** the same facts in plain text for AI tools, made from the docs so that they never disagree.
+- [ ] **12.4 Put online.** *Needs your yes, a name for the site, and the licence.*
+
 ## Before showing it to people
 
 - [ ] The video shows only things that really work, at real speed or marked as sped up.
@@ -188,7 +216,15 @@ Friday works without any of these. Each key adds a choice for one job: the brain
 
 ## After the Mac: iPhone
 
-It gets its own plan first. The parts from steps 1, 2, 4 and 5 should carry over. What we know already:
+In this order:
+
+1. **Try on a real iPhone:** the core builds, Kokoro speaks, and a shortcut can ask Claude. If one fails, the plan changes here.
+2. **Talk and answer:** a button, Siri, speech to text on the phone, a spoken answer.
+3. **Things iPhone allows:** reminders, calendar, opening apps and links, a message you send yourself. An app can't press buttons in other apps there.
+4. **Through your Mac:** say it on the phone, and Friday does it on the Mac.
+5. **The look:** the same star and themes, a widget, and the Claude usage section.
+
+What we know already:
 
 - [ ] **Its own voice models.** The phone keeps its own copies and doesn't borrow them from the Mac. Your voice becomes text on the phone, and only the text is sent on.
 - [ ] **Try Kokoro on a real iPhone early.** The makers of FluidAudio say they have not checked that themselves. Apple's voice is the fallback.
