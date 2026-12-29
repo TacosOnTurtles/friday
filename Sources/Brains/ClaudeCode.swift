@@ -1,0 +1,92 @@
+#if os(macOS)
+import Foundation
+import FridayCore
+
+/// Claude through the Claude Code you are signed in to on this Mac.
+///
+/// It gets no tools, none of your settings, notes or plugins, and an empty folder,
+/// so it can only answer. The conversation isn't saved.
+public struct ClaudeCode: Brain {
+    public let name: String
+    private let program: URL
+
+    /// Asks Claude Code how it is signed in. That uses nothing from your plan.
+    public init(at path: String) async throws {
+        program = URL(filePath: path)
+        guard FileManager.default.isExecutableFile(atPath: path) else { throw BrainTrouble("I can't find Claude Code on this Mac") }
+        struct Status: Decodable { let loggedIn: Bool, authMethod: String?, subscriptionType: String? }
+        let out = try await Self.run(program, ["auth", "status"], input: "")
+        guard let status = try? JSONDecoder().decode(Status.self, from: out), status.loggedIn else {
+            throw BrainTrouble("Claude Code isn't signed in")
+        }
+        // Never call it your subscription unless it is.
+        name = status.authMethod == "claude.ai"
+            ? "your Claude subscription (\(status.subscriptionType ?? "unknown plan"))"
+            : "Claude Code, signed in another way (\(status.authMethod ?? "unknown"))"
+    }
+
+    public func answer(system: String, prompt: String) async throws -> BrainAnswer {
+        // The request goes in by the back door, because other programs can see a command's words.
+        try Self.read(try await Self.run(program, Self.arguments(system: system), input: prompt))
+    }
+
+    static func arguments(system: String) -> [String] {
+        ["-p", "--safe-mode", "--tools", "", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence",
+         "--model", plannerModel, "--effort", "low", "--output-format", "json", "--system-prompt", system]
+    }
+
+    static func read(_ data: Data) throws -> BrainAnswer {
+        struct Reply: Decodable {
+            struct Usage: Decodable { let input_tokens: Int, output_tokens: Int, cache_creation_input_tokens: Int?, cache_read_input_tokens: Int? }
+            let is_error: Bool, result: String?, stop_reason: String?, total_cost_usd: Double?, usage: Usage?
+        }
+        guard let reply = try? JSONDecoder().decode(Reply.self, from: data) else { throw BrainTrouble("I couldn't read Claude Code's answer") }
+        guard !reply.is_error, let text = reply.result else { throw BrainTrouble("Claude Code said: \(reply.result ?? "nothing")") }
+        guard reply.stop_reason == "end_turn" else {
+            throw BrainTrouble(reply.stop_reason == "refusal" ? "Claude declined this request" : "Claude's answer was cut off")
+        }
+        let read = (reply.usage?.input_tokens ?? 0) + (reply.usage?.cache_creation_input_tokens ?? 0) + (reply.usage?.cache_read_input_tokens ?? 0)
+        return BrainAnswer(text: text, tokensIn: read, tokensOut: reply.usage?.output_tokens ?? 0, dollars: reply.total_cost_usd)
+    }
+
+    private static func run(_ program: URL, _ arguments: [String], input: String) async throws -> Data {
+        let process = Process()
+        process.executableURL = program
+        process.arguments = arguments
+        // A clean start. An API key lying around in the environment would be billed instead of your plan.
+        let mine = ProcessInfo.processInfo.environment
+        process.environment = [
+            "HOME": NSHomeDirectory(), "USER": mine["USER"] ?? NSUserName(),
+            "PATH": program.deletingLastPathComponent().path + ":/usr/bin:/bin",
+        ]
+        let folder = FileManager.default.temporaryDirectory.appending(path: "friday-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        process.currentDirectoryURL = folder
+        let (into, out) = (Pipe(), Pipe())
+        process.standardInput = into
+        process.standardOutput = out
+        process.standardError = FileHandle.nullDevice
+
+        return try await withTaskCancellationHandler {
+            try process.run()
+            let timer = Task {
+                try await Task.sleep(for: .seconds(60))
+                process.terminate()
+            }
+            defer { timer.cancel() }
+            into.fileHandleForWriting.write(Data(input.utf8))
+            try into.fileHandleForWriting.close()
+            let data = await withCheckedContinuation { done in
+                DispatchQueue.global().async { done.resume(returning: out.fileHandleForReading.readDataToEndOfFile()) }
+            }
+            process.waitUntilExit()
+            try Task.checkCancellation()
+            if process.terminationReason == .uncaughtSignal { throw BrainTrouble("Claude took too long to answer") }
+            return data
+        } onCancel: {
+            if process.isRunning { process.terminate() }
+        }
+    }
+}
+#endif

@@ -1,7 +1,6 @@
 // Gives 20 plain requests to the real AI and runs its plans in the pretend chat app.
-//   measure     every request
-//   measure 3 7 only these
-// It reads your key from ANTHROPIC_API_KEY.
+//   measure CLAUDE     every request
+//   measure CLAUDE 3 7 only these
 
 import Brains
 import Foundation
@@ -68,12 +67,8 @@ struct Outcome: Sendable {
 }
 
 let words = Array(CommandLine.arguments.dropFirst())
-guard let key = ProcessInfo.processInfo.environment["ANTHROPIC_API_KEY"] else {
-    print("Set ANTHROPIC_API_KEY first.")
-    exit(2)
-}
-let brain = ClaudeAPI(key: key)
-var numbers = words.compactMap(Int.init).filter(cases.indices.map { $0 + 1 }.contains)
+let brain = try await ClaudeCode(at: words.first ?? "")
+var numbers = words.dropFirst().compactMap(Int.init).filter(cases.indices.map { $0 + 1 }.contains)
 if numbers.isEmpty { numbers = cases.indices.map { $0 + 1 } }
 print("Using \(brain.name), \(plannerModel)\n")
 
