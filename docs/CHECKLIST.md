@@ -115,7 +115,7 @@ Each one must work 10 times out of 10 before the next.
 
 - [ ] **6.1b Notes, new notes only.** Friday makes a new note and types in it. It never opens, changes or deletes a note you already have. *Done when: 10 of 10 new notes hold exactly the right words.*
 - [ ] **6.1c See the star bar early.** A moving demo at real size, right after Notes (this is 8.5, moved up). A demo only: it isn't connected to Friday until you like it. *Done when: you say it looks better than Freefall's.*
-- [ ] **6.2 A chat app, drafts only.** The permit blocks sending.
+- [ ] **6.2 A chat app, drafts only.** The permit blocks sending. *First: a box that gives no answer must not be read as empty, in any app. Notes does this already.*
 - [ ] **6.3 Send to yourself.** It asks first.
 - [ ] **6.4 Send to someone else.** It asks first, and shows who and what.
 

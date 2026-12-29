@@ -302,7 +302,11 @@ func tenNotes() async {
         let quote = Step.type(field: "Note", text: text).description.dropFirst("type field \"Note\" ".count)
         let lines = "open \"Notes\"\nsee button \"New Note\"\npress button \"New Note\"\nsee field \"Note\" = \"\"\ntype field \"Note\" \(quote)\nsee field \"Note\" = \(quote)\ndone \"ok\""
         let start = ContinuousClock.now
-        guard let plan = try? Plan(reading: lines), case .done = await run(plan, permit: Permit(app: "Notes", actions: [.press, .type]), in: .notes, quiet: true) else { break }
+        guard let plan = try? Plan(reading: lines), case .done = await run(plan, permit: Permit(app: "Notes", actions: [.press, .type]), in: .notes, quiet: true) else {
+            // Only lengths, never words.
+            print("\n" + ((try? await AppHands.describe(.notes, at: Place.notes.url)) ?? ""))
+            break
+        }
         print("  ✓ \(text)  (\(seconds(since: start)))")
         right += 1
     }
