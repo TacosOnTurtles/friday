@@ -5,12 +5,14 @@ import FridayCore
 /// Nothing typed here reaches a real person.
 ///
 /// It has a search box and a chat list that shows only a few rows at a time.
-/// Opening a chat shows its title and its messages.
+/// Opening a chat shows its title, its messages, a message box and a Send button.
 public final class PretendChat {
     public struct Chat: ExpressibleByStringLiteral, Sendable {
         let name: String
         var messages: [String]
         fileprivate(set) var id = 0
+        /// What is typed but not sent. Each chat keeps its own.
+        fileprivate(set) var draft = ""
 
         public init(_ name: String, messages: [String] = []) {
             self.name = name
@@ -22,6 +24,16 @@ public final class PretendChat {
         }
     }
 
+    public struct Sent: Equatable, Sendable {
+        public let to: String
+        public let text: String
+
+        public init(to: String, text: String) {
+            self.to = to
+            self.text = text
+        }
+    }
+
     public enum Direction { case up, down }
 
     public enum Refusal: Error, Equatable {
@@ -30,6 +42,8 @@ public final class PretendChat {
     }
 
     private static let searchBox = 1
+    private static let messageBox = 2
+    private static let sendButton = 3
     private static let firstChat = 100
 
     private let rows: Int
@@ -37,6 +51,9 @@ public final class PretendChat {
     private var firstRow = 0
     private var searchText = ""
     private var openChat: Int?
+
+    /// Every message that was sent, so a test can prove that none was.
+    public private(set) var sent: [Sent] = []
 
     /// `chats` is the list from top to bottom. `rows` is how many fit at once.
     public init(_ chats: [Chat], rows: Int = 5) {
@@ -56,6 +73,8 @@ public final class PretendChat {
         if let chat = chats.first(where: { $0.id == openChat }) {
             items.append(Item(.title, chat.name))
             items += chat.messages.map { Item(.text, $0) }
+            items.append(Item(.field, "Message", value: chat.draft, id: Self.messageBox))
+            items.append(Item(.button, "Send", id: Self.sendButton))
         }
         return Screen(items)
     }
@@ -74,22 +93,42 @@ public final class PretendChat {
 
     public func press(_ id: Int) throws {
         try mustBeOnScreen(id)
-        if chats.contains(where: { $0.id == id }) { openChat = id }
+        if id == Self.sendButton {
+            send()
+        } else if chats.contains(where: { $0.id == id }) {
+            openChat = id
+        }
     }
 
     /// Adds to what is already in the box, as a keyboard does.
     public func type(_ text: String, into id: Int) throws {
-        try mustBeOnScreen(id)
-        guard id == Self.searchBox else { throw Refusal.notAField }
-        searchText += text
-        firstRow = 0
+        try edit(id) { $0 += text }
     }
 
     public func clear(_ id: Int) throws {
+        try edit(id) { $0 = "" }
+    }
+
+    private func edit(_ id: Int, _ change: (inout String) -> Void) throws {
         try mustBeOnScreen(id)
-        guard id == Self.searchBox else { throw Refusal.notAField }
-        searchText = ""
-        firstRow = 0
+        if id == Self.searchBox {
+            change(&searchText)
+            firstRow = 0
+        } else if id == Self.messageBox, let place = chats.firstIndex(where: { $0.id == openChat }) {
+            change(&chats[place].draft)
+        } else {
+            throw Refusal.notAField
+        }
+    }
+
+    /// Sends what is typed. As in real chat apps, that chat moves to the top.
+    private func send() {
+        guard let place = chats.firstIndex(where: { $0.id == openChat }), !chats[place].draft.isEmpty else { return }
+        var chat = chats.remove(at: place)
+        sent.append(Sent(to: chat.name, text: chat.draft))
+        chat.messages.append(chat.draft)
+        chat.draft = ""
+        chats.insert(chat, at: 0)
     }
 
     private func mustBeOnScreen(_ id: Int) throws {

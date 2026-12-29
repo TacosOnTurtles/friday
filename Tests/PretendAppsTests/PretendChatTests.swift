@@ -70,6 +70,8 @@ extension PretendChat {
         row "Tom"
         title "Tom"
         text "Maya"
+        field "Message" = ""
+        button "Send"
         """)
 }
 
@@ -88,4 +90,44 @@ extension PretendChat {
     app.scroll(.down)
     #expect(throws: PretendChat.Refusal.notOnScreen) { try app.press(ana) }
     #expect(!app.screen.items.contains { $0.kind == .title })
+}
+
+@Test func typingStaysInTheOpenChatAndSendsNothing() throws {
+    let app = PretendChat(["Ana", "Tom"])
+    try app.press(app.only(.row, "Tom"))
+    let box = try app.only(.field, "Message")
+    try app.type("See you ", into: box)
+    try app.type("at 6", into: box)
+    #expect(app.screen.items.first { $0.name == "Message" }?.value == "See you at 6")
+
+    try app.press(app.only(.row, "Ana"))
+    #expect(app.screen.items.first { $0.name == "Message" }?.value == "")
+    try app.press(app.only(.row, "Tom"))
+    #expect(app.screen.items.first { $0.name == "Message" }?.value == "See you at 6")
+    #expect(app.sent == [])
+}
+
+@Test func sendingIsRecordedAndMovesTheChatToTheTop() throws {
+    let app = PretendChat(["Ana", "Ben", "Tom"])
+    try app.press(app.only(.row, "Tom"))
+    try app.type("Hi", into: app.only(.field, "Message"))
+    try app.press(app.only(.button, "Send"))
+    #expect(app.sent == [PretendChat.Sent(to: "Tom", text: "Hi")])
+    #expect(app.rowNames == ["Tom", "Ana", "Ben"])
+    #expect(app.screen.items.first { $0.name == "Message" }?.value == "")
+    #expect(app.screen.items.contains(Item(.text, "Hi")))
+}
+
+@Test func anEmptyMessageIsNotSent() throws {
+    let app = PretendChat(["Tom"])
+    try app.press(app.only(.row, "Tom"))
+    try app.press(app.only(.button, "Send"))
+    #expect(app.sent == [])
+}
+
+@Test func aButtonIsNotAFieldToTypeIn() throws {
+    let app = PretendChat(["Tom"])
+    try app.press(app.only(.row, "Tom"))
+    let send = try app.only(.button, "Send")
+    #expect(throws: PretendChat.Refusal.notAField) { try app.type("Hi", into: send) }
 }
