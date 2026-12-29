@@ -1,6 +1,6 @@
 # Checklist
 
-**Next: step 5, memory.** Steps 1 to 3 are done, and step 4 is done except for trying a real API key (4.1). In the practice window you can say what you want in your own words, with `./friday do`, and an AI writes the plan. Friday can't press or type in any real app yet. All the code is written fresh, with no Freefall parts.
+**Next: step 6, the first real apps.** Steps 1 to 3 and 5 are done, and step 4 is done except for trying a real API key (4.1). In the practice window you can say what you want in your own words, with `./friday do`, and an AI writes the plan. Once that has worked, Friday repeats it for anyone without AI. Friday can't press or type in any real app yet. All the code is written fresh, with no Freefall parts.
 
 How we use this list:
 
@@ -85,13 +85,23 @@ A *permit* is the list of what one task may touch: the app, the person, the acti
 
 ## Step 5. Memory
 
-- [ ] **5.1 Blanks.** The person and the message can change, the steps stay.
-- [ ] **5.2 Save only what worked.** Every check passed, or it isn't saved.
-- [ ] **5.3 Know a repeat.** If it isn't sure, it goes to the planner.
-- [ ] **5.4 The hard case.** *Done when: a repeat works after the chat has moved off the screen, with no AI.*
-- [ ] **5.5 When the app has changed.** It stops, asks the planner once, and saves the new plan.
-- [ ] **5.6 See and delete saved tasks.**
-- [ ] **5.7 Time it** against a new task.
+- [x] **5.1 Blanks.** The person and the message can change, the steps stay.
+- [x] **5.2 Save only what worked.** Every check passed, or it isn't saved.
+- [x] **5.3 Know a repeat.** If it isn't sure, it goes to the planner.
+- [x] **5.4 The hard case.** *Done when: a repeat works after the chat has moved off the screen, with no AI.*
+- [x] **5.5 When the app has changed.** It stops, asks the planner once, and saves the new plan.
+- [x] **5.6 See and delete saved tasks.**
+- [x] **5.7 Time it** against a new task.
+
+**How it went.** In the practice window, 25 repeats in a row were sent to the right person with no AI. Friday was ready to start in 1.2 to 1.5 seconds. A new task took the AI 3.3 to 4.2 seconds first, in three tries.
+
+**The hard case (5.4)** passes in the pretend app: Maya is messaged, others push her chat off the screen, and the repeat finds her with no AI. In the practice window, a repeat found her while she was off the screen, but in a freshly opened window. The run where others push her down there was stopped before its end.
+
+**When the app has changed (5.5).** `./friday update` renames the message box and the button. Both ways round, Friday stopped, asked the AI once, sent one message and saved the new plan. Once Send may have been pressed, it never tries again.
+
+**What is kept.** Only steps with blanks, in a file on this Mac. A name or a message is never saved. If a request has any word outside a fixed list of everyday ones, it isn't saved at all.
+
+**What goes to the AI anyway.** Anything that needs other words than yours ("ask Zoe if she got the parcel"), orders about the message ("in French"), and things that aren't words ("my location"). The lists behind this are fixed and can't catch everything, so read the question before you say yes: it shows the exact words.
 
 ## Step 6. First real apps
 
