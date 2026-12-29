@@ -1,6 +1,6 @@
 # Checklist
 
-**Next: turn on Accessibility for Friday** with `./friday allow`, then try 3.2 to 3.7. The code for them is written. The practice window has used Friday's hands on itself (`practice-window --check-hands plans`) and passed, but Friday hasn't yet worked in it from outside. All of step 3 is written fresh, with no Freefall parts.
+**Next: press Esc twice while Friday works (3.6)**, with `./friday ten`. Then 3.8, a look at your real apps. Friday works in the practice window from outside: it typed Maya's message 10 times out of 10, sent once after a yes, and stopped when the mouse moved. It can't reach any other app. All of step 3 is written fresh, with no Freefall parts.
 
 How we use this list:
 
@@ -47,12 +47,12 @@ A *permit* is the list of what one task may touch: the app, the person, the acti
 *Accessibility* is the Mac's way for one app to read and press another app's buttons, with your permission.
 
 - [x] **3.1 Practice app ◆.** A real window we own, with a long chat list and two people with one name. Its Send button sends nothing. *Done when: you can click around in it.*
-- [ ] **3.2 An app that keeps its permission ◆.** Signed the same way every time. *Done when: a rebuild doesn't ask for permission again.*
-- [ ] **3.3 Read a real window ◆.** *Done when: the practice app comes out as the same plain list as in 1.2.*
-- [ ] **3.4 Press and type for real ◆.** *Done when: it checks the right app is in front just before typing.*
-- [ ] **3.5 Scroll and search for real.** *Done when: it finds a chat far down the practice list.*
+- [x] **3.2 An app that keeps its permission ◆.** Signed the same way every time. *Done when: a rebuild doesn't ask for permission again.*
+- [x] **3.3 Read a real window ◆.** *Done when: the practice app comes out as the same plain list as in 1.2.*
+- [x] **3.4 Press and type for real ◆.** *Done when: it checks the right app is in front just before typing.*
+- [x] **3.5 Scroll and search for real.** *Done when: it finds a chat far down the practice list.*
 - [ ] **3.6 Stop at any moment ◆.** *Done when: pressing Esc twice, or taking the mouse, stops it.*
-- [ ] **3.7 Same plans, real window.** *Done when: step 1's plans pass 10 times in a row.*
+- [x] **3.7 Same plans, real window.** *Done when: step 1's plans pass 10 times in a row.*
 - [ ] **3.8 Look at your real apps, touch nothing.** You pick the apps. We save counts and times only, no names or messages. *Done when: we know how fast each can be read, and how many buttons have names.*
 
 **Stop and decide here.** If your real apps have few names, step 7 moves up.
