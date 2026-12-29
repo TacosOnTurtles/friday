@@ -8,21 +8,27 @@ public struct AllowedApp: Sendable {
     /// What a plan calls it.
     let name: String
     let bundleID: String
+    /// These hands can't send here: they press no buttons and no Return, whatever a plan or permit says.
+    let draftsOnly: Bool
 
     public static let practice = AllowedApp(name: "Chat", bundleID: "dev.friday.practice")
     public static let calculator = AllowedApp(name: "Calculator", bundleID: "com.apple.calculator")
     public static let notes = AllowedApp(name: "Notes", bundleID: "com.apple.Notes")
+
+    public static let whatsapp = AllowedApp(name: "WhatsApp", bundleID: "net.whatsapp.WhatsApp", draftsOnly: true)
 
     /// Some apps don't name what Friday needs, or show more than it should see.
     func tidied(_ window: Node<Element>) -> Node<Element> {
         switch bundleID {
         case Self.calculator.bundleID: CalculatorWindow.named(window)
         case Self.notes.bundleID: NotesWindow.onlyWhatIsNeeded(window)
+        case Self.whatsapp.bundleID: WhatsAppWindow.onlyWhatIsNeeded(window)
         default: window
         }
     }
 
-    private init(name: String, bundleID: String) {
+    private init(name: String, bundleID: String, draftsOnly: Bool = false) {
+        self.draftsOnly = draftsOnly
         self.name = name
         self.bundleID = bundleID
     }
@@ -101,7 +107,11 @@ public final class AppHands {
                 try await Task.sleep(for: .milliseconds(500))
                 var left = 3000
                 let node = try window.node(&left)
-                return app.bundleID == AllowedApp.notes.bundleID ? NotesWindow.outline(node) { $0.aboutItsWords() } : node.outline()
+                switch app.bundleID {
+                case AllowedApp.notes.bundleID: return NotesWindow.outline(node) { $0.aboutItsWords() }
+                case AllowedApp.whatsapp.bundleID: return Discreet.outline(node) { $0.aboutItsPlace() + ($1 ? " " + $0.aboutItsWords() : "") }
+                default: return node.outline()
+                }
             }
             try await Task.sleep(for: .milliseconds(300))
         }
@@ -142,6 +152,7 @@ public final class AppHands {
 
     public func pressNow(_ id: Int) throws {
         let (element, item) = try stillThere(id)
+        if draftsOnly, item.kind != .row { throw NothingDone("in this app I only open chats and type drafts") }
         try stop.check()
         if item.kind == .row {
             try element.set("AXSelected", kCFBooleanTrue)
@@ -193,6 +204,7 @@ public final class AppHands {
 
     public func keyNow(_ key: Step.Key) throws {
         try stop.check()
+        if draftsOnly { throw NothingDone("in this app I press no keys, because Return could send") }
         guard isInFront() else { throw NothingDone("the app isn't in front any more") }
         try send(key: CGKeyCode(key == .enter ? kVK_Return : kVK_Escape))
     }
@@ -212,6 +224,11 @@ public final class AppHands {
         guard isInFront() else { throw NothingDone("the app isn't in front any more") }
         guard try field.value("AXFocused") as? Bool == true else { throw NothingDone("the cursor isn't in the box") }
         guard !IsSecureEventInputEnabled() else { throw NothingDone("a password box is in use somewhere on the Mac") }
+    }
+
+    private var draftsOnly: Bool {
+        if case .app(let app, _) = home { return app.draftsOnly }
+        return false
     }
 
     private func isInFront() -> Bool {

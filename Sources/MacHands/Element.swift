@@ -86,7 +86,7 @@ struct Element: Hashable {
 
 extension Element {
     private static let basics = [
-        "AXRole", "AXSubrole", "AXTitle", "AXDescription", "AXPlaceholderValue", "AXHelp", "AXFocused", "AXChildren", "AXVisibleRows",
+        "AXRole", "AXSubrole", "AXTitle", "AXDescription", "AXPlaceholderValue", "AXHelp", "AXIdentifier", "AXFocused", "AXChildren", "AXVisibleRows",
     ]
 
     /// The words it holds. `nil` if it gives no answer, which isn't the same as empty.
@@ -118,6 +118,16 @@ extension Element {
         return "AXValue: \(sort("AXValue")), letters: \(count), focused: \(sort("AXFocused")), read: \((try? words())?.count.description ?? "nothing")"
     }
 
+    /// Where it is and what can be done with it, for finding out how an app is built.
+    func aboutItsPlace() -> String {
+        var frame = CGRect.zero
+        if let value = try? value("AXFrame"), CFGetTypeID(value) == AXValueGetTypeID() { AXValueGetValue(value as! AXValue, .cgRect, &frame) }
+        var names: CFArray?
+        AXUIElementCopyActionNames(ref, &names)
+        let actions = (names as? [String] ?? []).filter { $0.hasPrefix("AX") && $0.allSatisfy(\.isLetter) }
+        return "at \(Int(frame.minX)),\(Int(frame.minY)) size \(Int(frame.width))x\(Int(frame.height)) \(actions.joined(separator: ","))"
+    }
+
     /// This thing and everything in it. `left` is how many more things may be read.
     func node(_ left: inout Int) throws -> Node<Element> {
         left -= 1
@@ -130,6 +140,7 @@ extension Element {
         node.label = words("AXDescription")
         node.placeholder = words("AXPlaceholderValue")
         node.help = words("AXHelp")
+        node.identifier = words("AXIdentifier")
         node.focused = values["AXFocused"] as? Bool ?? false
         // What is in a password box isn't even asked for.
         if WindowReader.rolesWithWords.contains(node.role), node.subrole != "AXSecureTextField" {
