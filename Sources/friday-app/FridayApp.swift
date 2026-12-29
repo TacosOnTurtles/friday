@@ -164,7 +164,8 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         if old?.mouth != new.mouth { refreshVoices(keep: old == nil) }
         bar.isAtTop = new.barPlace == .top
         bar.isShared = new.showsWhenSharing
-        bar.model.usual = new.star.light
+        bar.model.usual = new.palette.light
+        setGlass()
         if !isUnseen, old == nil || old?.talkKey != new.talkKey || old?.openKey != new.openKey { setKeys() }
         if let old, old.startsAtLogin != new.startsAtLogin {
             do { new.startsAtLogin ? try SMAppService.mainApp.register() : try SMAppService.mainApp.unregister() } catch { model.settings.startsAtLogin = old.startsAtLogin }
@@ -190,6 +191,13 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         if let old, !new.keepsHistory, old.keepsHistory { model.act.clearHistory() }
         window?.appearance = new.look == .auto ? nil : NSAppearance(named: new.look == .night ? .darkAqua : .aqua)
         popover.appearance = window?.appearance
+    }
+
+    /// The desktop can only shine through a window that isn't solid.
+    private func setGlass() {
+        let glass = model.settings.glass
+        window?.isOpaque = !glass
+        window?.backgroundColor = glass ? .clear : .windowBackgroundColor
     }
 
     /// Until Kokoro is here, the Mac's voice speaks.
@@ -463,11 +471,14 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         popover.performClose(nil)
         model.page = page
         if window == nil {
-            let new = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 980, height: 700), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+            let new = (isUnseen ? FarWindow.self : NSWindow.self).init(contentRect: NSRect(x: 0, y: 0, width: 980, height: 700), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
             new.title = "Friday"
             new.titleVisibility = .hidden
             new.titlebarAppearsTransparent = true
             new.isReleasedWhenClosed = false
+            // Gives the window the wide corners of today's Mac apps.
+            new.toolbar = NSToolbar()
+            new.toolbarStyle = .unified
             new.isMovableByWindowBackground = true
             new.contentView = NSHostingView(rootView: MainWindow(model))
             new.contentMinSize = NSSize(width: 860, height: 600)
@@ -476,10 +487,14 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
             new.delegate = self
             new.appearance = popover.appearance
             window = new
+            setGlass()
         }
         if isUnseen {
             window?.setFrameOrigin(NSPoint(x: -20000, y: -20000))
+            window?.alphaValue = 0
             window?.orderBack(nil)
+            guard let window, !NSScreen.screens.contains(where: { $0.frame.intersects(window.frame) }) else { print("it would show on the screen, so I stopped"); exit(1) }
+            window.alphaValue = 1
             return checkPermissions()
         }
         // In the Dock only while its window is open.
@@ -702,4 +717,9 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
     app.delegate = friday
     withExtendedLifetime(friday) { app.run() }
     exit(0)
+}
+
+/// For trying Friday out unseen. The Mac pulls a window with a title back onto the screen; this one stays where it is put.
+private final class FarWindow: NSWindow {
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 }

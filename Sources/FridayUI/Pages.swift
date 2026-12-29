@@ -208,18 +208,26 @@ struct GeneralPage: View {
 
     var body: some View {
         Scroller(name: "Look and feel") {
-            VStack(alignment: .leading, spacing: 9) {
-                Text("Appearance").font(.system(size: 13, weight: .semibold)).foregroundStyle(theme.quiet).padding(.leading, 4)
-                HStack(spacing: 12) {
-                    ForEach(Settings.Look.allCases, id: \.self) { look in LookCard(look: look, light: model.settings.star.light, isOn: model.settings.look == look) { model.settings.look = look } }
+            Pictures(name: "Theme", note: "The star has the same colour. Amber always means Friday asks you something, green that it is done, and red that it stopped.") {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 4), spacing: 14) {
+                    ForEach(Palette.allCases) { one in
+                        LookCard(name: one.name, looks: [Theme(one, isNight: theme.isNight, isGlass: theme.isGlass)], isOn: theme.palette == one) { model.settings.palette = one }
+                    }
                 }
             }
-            VStack(alignment: .leading, spacing: 9) {
-                Text("Your star").font(.system(size: 13, weight: .semibold)).foregroundStyle(theme.quiet).padding(.leading, 4)
-                Card(padding: 14) {
-                    HStack(spacing: 0) { ForEach(StarColor.allCases) { color in StarSwatch(color: color, isOn: model.settings.star == color) { model.settings.star = color }.frame(maxWidth: .infinity) } }
+            Pictures(name: "Material", note: "Glass lets your desktop shine through the window. With Reduce transparency on in System Settings, it stays solid.") {
+                HStack(spacing: 12) {
+                    LookCard(name: "Solid", looks: [Theme(theme.palette, isNight: theme.isNight)], height: 92, isOn: !model.settings.glass) { model.settings.glass = false }
+                    LookCard(name: "Glass", looks: [Theme(theme.palette, isNight: theme.isNight, isGlass: true)], height: 92, isOn: model.settings.glass) { model.settings.glass = true }
                 }
-                Text("Amber always means Friday asks you something, green that it is done, and red that it stopped.").font(.note).foregroundStyle(theme.faint).padding(.leading, 4)
+            }
+            Pictures(name: "Appearance") {
+                HStack(spacing: 12) {
+                    ForEach(Settings.Look.allCases, id: \.self) { look in
+                        LookCard(name: look == .auto ? "Like the Mac" : look == .night ? "Night" : "Day",
+                            looks: (look == .auto ? [false, true] : [look == .night]).map { Theme(theme.palette, isNight: $0, isGlass: theme.isGlass) }, height: 92, isOn: model.settings.look == look) { model.settings.look = look }
+                    }
+                }
             }
             Part("Star bar") {
                 HStack(spacing: 14) {
@@ -236,26 +244,42 @@ struct GeneralPage: View {
     }
 }
 
-/// A tiny picture of the window in that look.
+/// Things to pick by their picture.
+private struct Pictures<Content: View>: View {
+    @Environment(\.theme) private var theme
+    let name: String
+    var note: String?
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 11) {
+            Text(name).font(.system(size: 13, weight: .semibold)).foregroundStyle(theme.quiet).padding(.leading, 4).accessibilityAddTraits(.isHeader)
+            content
+            if let note { Text(note).font(.note).foregroundStyle(theme.faint).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4) }
+        }
+    }
+}
+
+/// A tiny picture of the window in that look. Two looks share it, cut from corner to corner.
 private struct LookCard: View {
     @Environment(\.theme) private var theme
-    let look: Settings.Look, light: Light, isOn: Bool
+    let name: String, looks: [Theme]
+    var height = 78.0
+    let isOn: Bool
     let pick: () -> Void
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
         Button(action: pick) {
-            VStack(spacing: 9) {
+            VStack(spacing: 8) {
                 ZStack {
-                    if look == .auto {
-                        small(Theme(light: light, isNight: false))
-                        small(Theme(light: light, isNight: true)).mask { GeometryReader { space in Path { path in
-                            path.move(to: CGPoint(x: space.size.width, y: 0)); path.addLine(to: CGPoint(x: space.size.width, y: space.size.height)); path.addLine(to: CGPoint(x: 0, y: space.size.height)); path.closeSubpath()
-                        } } }
-                    } else { small(Theme(light: light, isNight: look == .night)) }
+                    small(looks[0])
+                    if looks.count > 1 { small(looks[1]).mask { Corner() } }
                 }
-                .frame(height: 96).clipShape(.rect(cornerRadius: 14, style: .continuous))
-                .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(isOn ? theme.glow : theme.line, lineWidth: isOn ? 2 : 1) }
-                Text(look == .auto ? "Like the Mac" : look == .night ? "Night" : "Day").font(.system(size: 12.5, weight: isOn ? .semibold : .medium)).foregroundStyle(isOn ? theme.words : theme.quiet)
+                .frame(height: height).clipShape(shape)
+                .overlay { shape.strokeBorder(theme.line, lineWidth: 0.5) }
+                .overlay { shape.inset(by: -3.5).stroke(isOn ? theme.glow : .clear, lineWidth: 2) }
+                Text(name).font(.system(size: 12, weight: isOn ? .semibold : .medium)).foregroundStyle(isOn ? theme.words : theme.quiet)
             }
             .contentShape(.rect)
         }
@@ -263,33 +287,36 @@ private struct LookCard: View {
     }
 
     private func small(_ look: Theme) -> some View {
-        look.ground
-            .overlay { RadialGradient(colors: [look.light.color(look.isNight ? 0.5 : 0.55), .clear], center: .init(x: 0.62, y: 0.12), startRadius: 0, endRadius: 80) }
-            .overlay(alignment: .leading) { look.side.frame(width: 34).overlay(alignment: .topLeading) { VStack(alignment: .leading, spacing: 5) { ForEach(0..<4, id: \.self) { _ in Capsule().fill(look.faint.opacity(0.5)).frame(width: 18, height: 3) } }.padding(8).padding(.top, 8) } }
-            .overlay { VStack(spacing: 10) { Star().fill(look.isNight ? .white : look.glow).frame(width: 15, height: 15); Capsule().fill(look.card).overlay { Capsule().strokeBorder(look.line) }.frame(width: 72, height: 12) }.offset(x: 17) }
+        ZStack {
+            if look.isGlass {
+                // A made-up desktop, out of focus.
+                LinearGradient(colors: [Color(.sRGB, red: 0.20, green: 0.42, blue: 0.86), Color(.sRGB, red: 0.86, green: 0.45, blue: 0.62), Color(.sRGB, red: 0.97, green: 0.72, blue: 0.45)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            }
+            look.ground.opacity(look.isGlass ? 0.55 : 1)
+            RadialGradient(colors: [look.light.color(look.isNight ? 0.42 : 0.6), .clear], center: .init(x: 0.62, y: 0.3), startRadius: 0, endRadius: 70)
+            HStack(spacing: 0) {
+                VStack(alignment: .leading, spacing: 4.5) { ForEach(0..<4, id: \.self) { place in Capsule().fill(place == 0 ? look.glow : look.faint.opacity(0.45)).frame(width: place == 2 ? 13 : 18, height: 2.5) } }
+                    .padding(7).frame(width: 33).frame(maxHeight: .infinity, alignment: .top)
+                    .background(look.isNight ? .white.opacity(look.isGlass ? 0.16 : 0.07) : .white.opacity(look.isGlass ? 0.5 : 0.85), in: .rect(cornerRadius: 7, style: .continuous))
+                    .padding(5)
+                VStack(spacing: 9) {
+                    Star().fill(look.isNight ? .white : look.glow).frame(width: 15, height: 15)
+                    Capsule().fill(look.isNight ? .white.opacity(0.13) : .white).frame(height: 9).padding(.horizontal, 12)
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
     }
 }
 
-private struct StarSwatch: View {
-    @Environment(\.theme) private var theme
-    let color: StarColor, isOn: Bool
-    let pick: () -> Void
-
-    var body: some View {
-        Button(action: pick) {
-            VStack(spacing: 8) {
-                ZStack {
-                    Circle().fill(Color(.sRGB, red: 0.035, green: 0.05, blue: 0.085))
-                    Circle().fill(RadialGradient(colors: [color.light.color(0.75), color.light.color(0.12), .clear], center: .center, startRadius: 0, endRadius: 25))
-                    Star().fill(.white).frame(width: 20, height: 20)
-                }
-                .frame(width: 50, height: 50)
-                .overlay { Circle().strokeBorder(isOn ? theme.glow : .clear, lineWidth: 2).padding(-4) }
-                Text(color.name).font(.system(size: 12, weight: isOn ? .semibold : .medium)).foregroundStyle(isOn ? theme.words : theme.quiet)
-            }
-            .contentShape(.rect)
+private struct Corner: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { path in
+            path.move(to: CGPoint(x: rect.maxX, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+            path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+            path.closeSubpath()
         }
-        .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 

@@ -1,26 +1,35 @@
 import StarUI
 import SwiftUI
 
-/// Friday's look. The star is the only light in the room: everything else is dark glass or paper that catches it.
+/// Friday's look: a colour, by night or by day, solid or of glass. The star is the light in the room.
 public struct Theme: Equatable, Sendable {
-    public var light: Light
+    public var palette: Palette
     public var isNight: Bool
+    /// What is behind the window shows through.
+    public var isGlass: Bool
 
-    public init(light: Light = .ice, isNight: Bool = true) { (self.light, self.isNight) = (light, isNight) }
+    public init(_ palette: Palette = .midnight, isNight: Bool = true, isGlass: Bool = false) { (self.palette, self.isNight, self.isGlass) = (palette, isNight, isGlass) }
+
+    public var light: Light { palette.light }
 
     // MARK: Colours
 
-    var ground: Color { isNight ? Color(.sRGB, red: 0.031, green: 0.043, blue: 0.074) : Color(.sRGB, red: 0.945, green: 0.957, blue: 0.976) }
-    var side: Color { isNight ? Color(.sRGB, red: 0.043, green: 0.058, blue: 0.096).opacity(0.72) : .white.opacity(0.5) }
-    var card: Color { isNight ? .white.opacity(0.045) : .white.opacity(0.86) }
-    var well: Color { isNight ? .black.opacity(0.24) : Color(.sRGB, red: 0.90, green: 0.92, blue: 0.95) }
-    var box: Color { isNight ? Color(.sRGB, red: 0.082, green: 0.104, blue: 0.150) : .white }
-    var hover: Color { isNight ? .white.opacity(0.06) : .black.opacity(0.045) }
-    var line: Color { isNight ? .white.opacity(0.07) : .black.opacity(0.07) }
-    var words: Color { isNight ? .white.opacity(0.95) : Color(.sRGB, red: 0.06, green: 0.08, blue: 0.13) }
-    var quiet: Color { isNight ? .white.opacity(0.62) : Color(.sRGB, red: 0.06, green: 0.08, blue: 0.13).opacity(0.64) }
+    var ground: Color { (isNight ? palette.night : palette.day).color(1) }
+    /// The colour of the ground, a little nearer to you.
+    func raised(_ by: Double) -> Color {
+        let base = isNight ? palette.night : palette.day
+        func up(_ value: Double) -> Double { value + (1 - value) * by }
+        return Light(r: up(base.r), g: up(base.g), b: up(base.b)).color(1)
+    }
+    var card: Color { isNight ? .white.opacity(isGlass ? 0.075 : 0.05) : .white.opacity(isGlass ? 0.55 : 0.9) }
+    var well: Color { isNight ? .black.opacity(0.22) : .black.opacity(0.055) }
+    var hover: Color { isNight ? .white.opacity(0.06) : .black.opacity(0.04) }
+    var line: Color { isNight ? .white.opacity(isGlass ? 0.11 : 0.075) : .black.opacity(0.075) }
+    private var ink: Color { Color(.sRGB, red: palette.night.r * 0.9, green: palette.night.g * 0.9, blue: palette.night.b * 0.9) }
+    var words: Color { isNight ? .white.opacity(0.95) : ink }
+    var quiet: Color { isNight ? .white.opacity(isGlass ? 0.74 : 0.62) : ink.opacity(isGlass ? 0.76 : 0.66) }
     /// For small labels only.
-    var faint: Color { isNight ? .white.opacity(0.46) : Color(.sRGB, red: 0.06, green: 0.08, blue: 0.13).opacity(0.52) }
+    var faint: Color { isNight ? .white.opacity(isGlass ? 0.6 : 0.48) : ink.opacity(isGlass ? 0.64 : 0.55) }
 
     /// The star's colour, strong enough to read on this ground.
     var glow: Color { tone(light) }
@@ -28,34 +37,81 @@ public struct Theme: Equatable, Sendable {
     var warn: Color { tone(.amber) }
     var bad: Color { tone(.coral) }
 
-    func tone(_ light: Light) -> Color {
-        guard !isNight else { return light.color(1) }
+    /// The orb the star lives in by day: bright in the middle, deep at its edge.
+    var orb: [Color] { [deep(light, 0.36), deep(light, 0.2), deep(light, 0.075)] }
+
+    /// Midnight by night is the original look: its edges catch the star's light.
+    var hasLitEdges: Bool { palette == .midnight && isNight && !isGlass }
+
+    /// Behind a white knob: the same hue, deep enough for white.
+    var fill: Color { deep(light, 0.27) }
+
+    func tone(_ light: Light) -> Color { isNight ? light.color(1) : deep(light, 0.17) }
+
+    private func deep(_ light: Light, _ limit: Double) -> Color {
         // By day the same hue, full and dark enough to read on white.
         let most = max(light.r, light.g, light.b), least = min(light.r, light.g, light.b)
         let fade = most == least ? 0 : max(0, least / most - (1 - least / most) * 0.8)
         func part(_ value: Double) -> Double { most == least ? 0.9 : fade + (value - least) / (most - least) * (1 - fade) }
         var (r, g, b) = (part(light.r), part(light.g), part(light.b))
-        while 0.2126 * pow(r, 2.2) + 0.7152 * pow(g, 2.2) + 0.0722 * pow(b, 2.2) > 0.17 { r *= 0.97; g *= 0.97; b *= 0.97 }
+        while 0.2126 * pow(r, 2.2) + 0.7152 * pow(g, 2.2) + 0.0722 * pow(b, 2.2) > limit { r *= 0.97; g *= 0.97; b *= 0.97 }
         return Color(.sRGB, red: r, green: g, blue: b)
+    }
+
+    var edge: LinearGradient {
+        LinearGradient(stops: [.init(color: hasLitEdges ? light.color(0.34) : line, location: 0), .init(color: line, location: 0.28), .init(color: line, location: 1)], startPoint: .top, endPoint: .bottom)
     }
 
     /// Words on a button filled with the star's colour.
     var onGlow: Color { isNight ? Color(.sRGB, red: 0.02, green: 0.04, blue: 0.08) : .white }
 }
 
-/// The colours the star can have.
-public enum StarColor: String, Codable, CaseIterable, Identifiable, Sendable {
-    case ice, violet, rose, silver
+/// The colour themes. Amber, green and red are left out, because there they mean something.
+public enum Palette: String, Codable, CaseIterable, Identifiable, Sendable {
+    case midnight, carbon, lavender, purple, indigo, ocean, rose, sand
     public var id: Self { self }
+    var name: String { rawValue.capitalized }
+
     public var light: Light {
         switch self {
-        case .ice: .ice
-        case .violet: .violet
+        case .midnight: .ice
+        case .carbon: .silver
+        case .lavender: Light(r: 0.80, g: 0.74, b: 1.00)
+        case .purple: Light(r: 0.78, g: 0.52, b: 1.00)
+        case .indigo: Light(r: 0.54, g: 0.60, b: 1.00)
+        case .ocean: Light(r: 0.42, g: 0.87, b: 0.93)
         case .rose: .rose
-        case .silver: .silver
+        case .sand: Light(r: 0.95, g: 0.86, b: 0.73)
         }
     }
-    var name: String { rawValue.capitalized }
+
+    /// The ground by night.
+    var night: Light {
+        switch self {
+        case .midnight: Light(r: 0.031, g: 0.043, b: 0.074)
+        case .carbon: Light(r: 0.066, g: 0.066, b: 0.070)
+        case .lavender: Light(r: 0.105, g: 0.095, b: 0.155)
+        case .purple: Light(r: 0.080, g: 0.036, b: 0.135)
+        case .indigo: Light(r: 0.038, g: 0.042, b: 0.135)
+        case .ocean: Light(r: 0.018, g: 0.066, b: 0.086)
+        case .rose: Light(r: 0.102, g: 0.046, b: 0.072)
+        case .sand: Light(r: 0.088, g: 0.076, b: 0.062)
+        }
+    }
+
+    /// And by day.
+    var day: Light {
+        switch self {
+        case .midnight: Light(r: 0.945, g: 0.957, b: 0.976)
+        case .carbon: Light(r: 0.945, g: 0.945, b: 0.950)
+        case .lavender: Light(r: 0.938, g: 0.922, b: 0.985)
+        case .purple: Light(r: 0.948, g: 0.912, b: 0.988)
+        case .indigo: Light(r: 0.918, g: 0.926, b: 0.990)
+        case .ocean: Light(r: 0.905, g: 0.957, b: 0.968)
+        case .rose: Light(r: 0.985, g: 0.930, b: 0.950)
+        case .sand: Light(r: 0.966, g: 0.948, b: 0.920)
+        }
+    }
 }
 
 // Written out, because the short form needs Xcode.
@@ -88,7 +144,7 @@ struct Room: View {
     var strength = 1.0
 
     var body: some View {
-        theme.ground
+        theme.ground.opacity(theme.isGlass ? (theme.isNight ? 0.45 : 0.5) : 1)
             .overlay {
                 GeometryReader { space in
                     let reach = max(space.size.width, space.size.height)
@@ -104,28 +160,52 @@ struct Room: View {
     }
 }
 
-/// A card. Its upper edge catches the star's light.
+/// The desktop behind the window, blurred by the Mac itself.
+struct Behind: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = .underWindowBackground
+        view.blendingMode = .behindWindow
+        view.state = .active
+        return view
+    }
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
+}
+
+/// Something that floats above the page: the sidebar, the box you type in.
+private struct Floating: ViewModifier {
+    @Environment(\.theme) private var theme
+    let radius: Double
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        if theme.isGlass, #available(macOS 26, *) {
+            content.glassEffect(.regular.tint(theme.ground.opacity(theme.isNight ? 0.5 : 0.2)), in: shape)
+        } else {
+            content
+                .background { if theme.isGlass { shape.fill(.ultraThinMaterial) } else { shape.fill(theme.isNight ? theme.raised(0.045) : theme.raised(0.75)) } }
+                .overlay { shape.strokeBorder(theme.edge, lineWidth: theme.isNight ? 1 : 0.5) }
+                .shadow(color: .black.opacity(theme.isNight ? 0.28 : 0.08), radius: 14, y: 5)
+        }
+    }
+}
+
+extension View {
+    func floating(_ radius: Double) -> some View { modifier(Floating(radius: radius)) }
+
+    /// A quiet sheet that carries rows.
+    func sheet(_ theme: Theme, _ radius: Double = 16) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        return background(theme.card, in: shape).overlay { shape.strokeBorder(theme.edge, lineWidth: theme.hasLitEdges ? 1 : 0.5) }
+    }
+}
+
 struct Card<Content: View>: View {
     @Environment(\.theme) private var theme
     var padding = 0.0
     @ViewBuilder var content: Content
 
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
-        content
-            .padding(padding)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(theme.card, in: shape)
-            .overlay {
-                shape.strokeBorder(
-                    LinearGradient(
-                        stops: [
-                            .init(color: theme.isNight ? theme.light.color(0.34) : .white, location: 0),
-                            .init(color: theme.line, location: 0.28), .init(color: theme.line, location: 1),
-                        ], startPoint: .top, endPoint: .bottom), lineWidth: 1)
-            }
-            .shadow(color: .black.opacity(theme.isNight ? 0.22 : 0.06), radius: theme.isNight ? 14 : 10, y: 5)
-    }
+    var body: some View { content.padding(padding).frame(maxWidth: .infinity, alignment: .leading).sheet(theme) }
 }
 
 /// A named group of rows in one card.
@@ -159,7 +239,7 @@ struct Part<Content: View>: View {
 
 struct Hairline: View {
     @Environment(\.theme) private var theme
-    var body: some View { theme.line.frame(height: 1).padding(.leading, 16) }
+    var body: some View { theme.line.frame(height: 0.5).padding(.horizontal, 16) }
 }
 
 /// What it is on the left, how it is set on the right.
@@ -203,31 +283,11 @@ struct SwitchRow: View {
     }
 }
 
-/// A switch whose knob lights up.
+/// The Mac's own switch, in the theme's colour.
 struct StarSwitch: ToggleStyle {
     @Environment(\.theme) private var theme
-    @Environment(\.isEnabled) private var isEnabled
-    @Environment(\.accessibilityReduceMotion) private var calm
-
     func makeBody(configuration: Configuration) -> some View {
-        let on = configuration.isOn
-        Button { configuration.isOn.toggle() } label: {
-            Capsule()
-                .fill(on ? AnyShapeStyle(theme.glow.opacity(theme.isNight ? 0.9 : 1)) : AnyShapeStyle(theme.isNight ? .white.opacity(0.14) : .black.opacity(0.14)))
-                .frame(width: 38, height: 22)
-                .overlay(alignment: on ? .trailing : .leading) {
-                    Circle().fill(on && theme.isNight ? theme.onGlow : .white)
-                        .shadow(color: .black.opacity(0.25), radius: 1.5, y: 1)
-                        .overlay { if on { Star().fill(theme.isNight ? theme.glow : theme.glow).padding(4) } }
-                        .padding(2.5)
-                }
-                .shadow(color: on && theme.isNight ? theme.light.color(0.4) : .clear, radius: 6)
-                .contentShape(Capsule().inset(by: -5))
-        }
-        .buttonStyle(.plain)
-        .animation(calm ? nil : .spring(duration: 0.26, bounce: 0), value: on)
-        .opacity(isEnabled ? 1 : 0.4)
-        .accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label } }
+        Toggle(isOn: configuration.$isOn) { configuration.label }.toggleStyle(.switch).tint(theme.fill)
     }
 }
 
@@ -247,8 +307,6 @@ struct GlowButton: ButtonStyle {
             .padding(.horizontal, small ? 14 : 20)
             .frame(height: small ? 28 : 36)
             .background((tone ?? theme.glow).opacity(configuration.isPressed ? 0.82 : 1), in: .capsule)
-            .overlay { RoundedRectangle(cornerRadius: small ? 14 : 18).strokeBorder(.white.opacity(theme.isNight ? 0.35 : 0.2), lineWidth: 0.5) }
-            .shadow(color: (tone ?? theme.glow).opacity(theme.isNight ? 0.35 : 0.22), radius: 10, y: 3)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
             .opacity(isEnabled ? 1 : 0.4)

@@ -10,8 +10,9 @@ try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories
 let app = NSApplication.shared
 app.setActivationPolicy(.prohibited)
 
-@MainActor func made(_ night: Bool) -> AppModel {
+@MainActor func made(_ night: Bool, _ palette: Palette = .midnight, glass: Bool = false) -> AppModel {
     var settings = Settings()
+    (settings.palette, settings.glass) = (palette, glass)
     settings.look = night ? .night : .day
     settings.brain = "claude"
     let model = AppModel(settings)
@@ -59,32 +60,70 @@ app.setActivationPolicy(.prohibited)
     try? map.representation(using: .png, properties: [:])?.write(to: folder.appending(path: "\(name)-\(night ? "night" : "day").png"))
 }
 
-if CommandLine.arguments.contains("change") {
-    // Going from one page to another, as you do, must show the new one.
-    let model = made(true)
-    let host = NSHostingView(rootView: MainWindow(model))
-    host.frame = CGRect(x: 0, y: 0, width: 960, height: 680)
-    let window = NSWindow(contentRect: host.frame, styleMask: CommandLine.arguments.contains("titled") ? [.titled, .closable, .resizable, .fullSizeContentView] : [.borderless], backing: .buffered, defer: false)
+/// The Mac pulls a window with a title back onto the screen. This one stays where it is put.
+final class FarWindow: NSWindow {
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+}
+
+/// Real windows, as the Mac draws them, but outside the screen. All of them first, and one wait for all.
+var waiting: [(name: String, window: NSWindow)] = []
+
+@MainActor func place(_ view: some View, _ name: String, _ size: CGSize = CGSize(width: 980, height: 700), night: Bool) {
+    let spot = NSRect(x: -30000 - Double(waiting.count) * 1300, y: 0, width: size.width, height: size.height)
+    // A made-up desktop behind it, for the glass to show.
+    let desk = FarWindow(contentRect: spot.insetBy(dx: -40, dy: -40), styleMask: [.borderless], backing: .buffered, defer: false)
+    desk.contentView = NSHostingView(rootView: MeshGradient(width: 3, height: 3, points: [[0, 0], [0.5, 0], [1, 0], [0, 0.5], [0.4, 0.6], [1, 0.4], [0, 1], [0.6, 1], [1, 1]], colors: [
+        Color(red: 0.10, green: 0.22, blue: 0.55), Color(red: 0.22, green: 0.45, blue: 0.88), Color(red: 0.55, green: 0.75, blue: 0.96), Color(red: 0.35, green: 0.20, blue: 0.62), Color(red: 0.82, green: 0.40, blue: 0.62), Color(red: 0.96, green: 0.66, blue: 0.48), Color(red: 0.12, green: 0.10, blue: 0.32), Color(red: 0.62, green: 0.24, blue: 0.50), Color(red: 0.98, green: 0.80, blue: 0.55),
+    ]).ignoresSafeArea())
+    let window = FarWindow(contentRect: spot, styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+    window.titleVisibility = .hidden
     window.titlebarAppearsTransparent = true
-    window.contentView = host
-    if CommandLine.arguments.contains("front") { window.alphaValue = 0.01; window.ignoresMouseEvents = true; window.orderBack(nil) }
-    RunLoop.main.run(until: .now + 0.5)
-    model.page = .voice
-    RunLoop.main.run(until: .now + 1)
-    if CommandLine.arguments.contains("own") {
-        // What the Mac really puts on the screen. A program may look at its own windows.
-        typealias Take = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
-        let take = unsafeBitCast(dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage"), to: Take.self)
-        if let image = take(.null, 8, UInt32(window.windowNumber), 1)?.takeRetainedValue() {
-            try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: folder.appending(path: "change.png"))
-            print(image.width, image.height)
-        } else { print("no picture") }
-        exit(0)
+    window.toolbar = NSToolbar()
+    window.toolbarStyle = .unified
+    window.isOpaque = false
+    window.backgroundColor = .clear
+    window.appearance = NSAppearance(named: night ? .darkAqua : .aqua)
+    window.contentView = NSHostingView(rootView: view)
+    window.isReleasedWhenClosed = false
+    for one in [desk, window] { one.setFrameOrigin(one == desk ? NSPoint(x: spot.minX - 40, y: -40) : spot.origin); one.alphaValue = 0; one.orderBack(nil) }
+    // Seen by nobody until it is certain that it is outside every screen.
+    for one in [desk, window] {
+        guard !NSScreen.screens.contains(where: { $0.frame.intersects(one.frame) }) else { print("it would show on the screen, so I stopped"); exit(1) }
+        one.alphaValue = 1
     }
-    let map = host.bitmapImageRepForCachingDisplay(in: host.bounds)!
-    host.cacheDisplay(in: host.bounds, to: map)
-    try? map.representation(using: .png, properties: [:])?.write(to: folder.appending(path: "change.png"))
+    waiting.append((name, window))
+    desks.append(desk)
+}
+var desks: [NSWindow] = []
+
+@MainActor func takeAll() {
+    RunLoop.main.run(until: .now + 2)
+    typealias Take = @convention(c) (CGRect, CFArray, UInt32) -> Unmanaged<CGImage>?
+    let take = unsafeBitCast(dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImageFromArray"), to: Take.self)
+    let top = NSScreen.screens[0].frame.maxY
+    for (place, (name, window)) in waiting.enumerated() {
+        let spot = CGRect(x: window.frame.minX - 24, y: top - window.frame.maxY - 24, width: window.frame.width + 48, height: window.frame.height + 48)
+        guard !NSScreen.screens.contains(where: { $0.frame.intersects(window.frame) }) else { print("it came onto the screen, so I stopped"); exit(1) }
+        // Only my own two windows, never what else is open.
+        var mine = [window, desks[place]].map { UnsafeRawPointer(bitPattern: $0.windowNumber) }
+        guard let image = take(.null, CFArrayCreate(nil, &mine, 2, nil), 0)?.takeRetainedValue() else { print("no picture of \(name)"); continue }
+        try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: folder.appending(path: "\(name).png"))
+    }
     exit(0)
+}
+
+if CommandLine.arguments.contains("themes") {
+    app.setActivationPolicy(.accessory)
+    @MainActor func one(_ palette: Palette, _ night: Bool, _ glass: Bool, _ page: Page) {
+        let model = made(night, palette, glass: glass)
+        model.page = page
+        place(MainWindow(model), "theme-\(palette.rawValue)-\(glass ? "glass" : "solid")-\(night ? "night" : "day")-\(page.rawValue)", night: night)
+    }
+    one(.midnight, true, false, .home); one(.midnight, true, true, .home); one(.midnight, false, true, .home); one(.midnight, true, false, .general)
+    one(.carbon, true, false, .home); one(.carbon, true, true, .voice); one(.lavender, true, false, .home); one(.lavender, false, false, .general)
+    one(.lavender, true, true, .general); one(.purple, true, false, .home); one(.purple, true, true, .home); one(.indigo, true, false, .usage)
+    one(.ocean, true, true, .home); one(.rose, false, true, .home); one(.sand, false, false, .home); one(.sand, true, false, .brain)
+    takeAll()
 }
 let only = CommandLine.arguments.dropFirst()
 if only.first == "icon" {

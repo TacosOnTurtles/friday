@@ -87,6 +87,7 @@ struct Welcome: View {
 /// The small window under the menu bar's star.
 public struct MenuPanel: View {
     @Environment(\.colorScheme) private var system
+    @Environment(\.accessibilityReduceTransparency) private var solid
     @Bindable var model: AppModel
     let open: (Page) -> Void
     let quit: () -> Void
@@ -96,7 +97,7 @@ public struct MenuPanel: View {
     public init(_ model: AppModel, open: @escaping (Page) -> Void, quit: @escaping () -> Void) { (self.model, self.open, self.quit) = (model, open, quit) }
 
     public var body: some View {
-        let theme = model.theme(system)
+        let theme = model.theme(system, solid: solid)
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 10) {
                 LivingStar(model.bar == .hidden ? .listening("") : model.bar, light: theme.light, voice: model.voice, size: 44).background { if !theme.isNight { NightPatch(size: 38) } }
@@ -115,7 +116,7 @@ public struct MenuPanel: View {
                 }
                 Button(action: model.act.listen) { Image(systemName: "mic.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(theme.glow).frame(width: 28, height: 28).background(theme.glow.opacity(0.15), in: .circle) }.buttonStyle(.plain).accessibilityLabel("Talk")
             }
-            .padding(.leading, 14).padding(.trailing, 7).frame(height: 42).background(theme.well, in: .capsule).overlay { RoundedRectangle(cornerRadius: 21).strokeBorder(typing ? theme.glow.opacity(0.6) : theme.line) }
+            .padding(.leading, 14).padding(.trailing, 7).frame(height: 42).background(theme.isNight ? theme.hover : theme.well, in: .capsule)
             if let last = model.history.last {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Last").font(.label).foregroundStyle(theme.faint)

@@ -6,20 +6,19 @@ public struct MainWindow: View {
     @Bindable var model: AppModel
     @Environment(\.colorScheme) private var system
     @Environment(\.accessibilityReduceMotion) private var calm
+    @Environment(\.accessibilityReduceTransparency) private var solid
 
     public init(_ model: AppModel) { self.model = model }
 
     public var body: some View {
-        let theme = model.theme(system)
+        let theme = model.theme(system, solid: solid)
         ZStack {
             if model.isSetUp {
+                Room(from: model.page == .home ? UnitPoint(x: 0.61, y: 0.2) : UnitPoint(x: 0.61, y: -0.1), strength: model.page == .home ? 1.15 : 0.7)
                 HStack(spacing: 0) {
                     Sidebar(model: model)
-                    ZStack {
-                        Room(from: model.page == .home ? UnitPoint(x: 0.5, y: 0.2) : UnitPoint(x: 0.5, y: -0.1), strength: model.page == .home ? 1.15 : 0.7)
-                        page.id(model.page).transition(.opacity)
-                    }
-                    .animation(calm ? nil : .easeOut(duration: 0.18), value: model.page)
+                    ZStack { page.id(model.page).transition(.opacity) }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .animation(calm ? nil : .easeOut(duration: 0.18), value: model.page)
                 }
             } else {
                 Welcome(model: model).transition(.opacity)
@@ -27,7 +26,7 @@ public struct MainWindow: View {
         }
         .animation(calm ? nil : .easeOut(duration: 0.3), value: model.isSetUp)
         .frame(minWidth: 860, minHeight: 600)
-        .background(theme.ground)
+        .background { if theme.isGlass { Behind() } else { theme.ground } }
         .environment(\.theme, theme)
         .environment(\.colorScheme, theme.isNight ? .dark : .light)
         .foregroundStyle(theme.words)
@@ -69,8 +68,8 @@ private struct Sidebar: View {
         .padding(.top, 52)
         .padding(.bottom, 12)
         .frame(width: 208)
-        .background { theme.side.background(.ultraThinMaterial) }
-        .overlay(alignment: .trailing) { theme.line.frame(width: 1) }
+        .floating(18)
+        .padding(8)
     }
 
     private func place(_ page: Page) -> some View {
@@ -111,8 +110,7 @@ private struct SidebarItem: View {
             }
             .padding(.horizontal, 10)
             .frame(height: 32)
-            .background(isHere ? AnyShapeStyle(theme.isNight ? .white.opacity(0.09) : .white.opacity(0.95)) : AnyShapeStyle(over ? theme.hover : .clear), in: .rect(cornerRadius: 9, style: .continuous))
-            .shadow(color: isHere && !theme.isNight ? .black.opacity(0.07) : .clear, radius: 3, y: 1)
+            .background(isHere ? AnyShapeStyle(theme.isNight ? .white.opacity(0.11) : .black.opacity(0.07)) : AnyShapeStyle(over ? theme.hover : .clear), in: .rect(cornerRadius: 10, style: .continuous))
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -170,16 +168,20 @@ struct Nothing: View {
     }
 }
 
-/// A star can't shine by day, so there it gets a small round window into the night.
+/// A star can't shine by day, so there it lives in a small glass orb.
 struct NightPatch: View {
     @Environment(\.theme) private var theme
     let size: Double
 
     var body: some View {
         Circle()
-            .fill(RadialGradient(
-                colors: [Color(.sRGB, red: 0.13, green: 0.20, blue: 0.36), Color(.sRGB, red: 0.045, green: 0.07, blue: 0.14)], center: .center, startRadius: 0, endRadius: size / 2))
-            .overlay { Circle().strokeBorder(.white.opacity(0.7), lineWidth: 1) }
-            .shadow(color: theme.glow.opacity(0.28), radius: size * 0.16, y: size * 0.07)
+            .fill(RadialGradient(colors: theme.orb, center: UnitPoint(x: 0.5, y: 0.46), startRadius: 0, endRadius: size * 0.54))
+            // The daylight on top of the glass.
+            .overlay(alignment: .top) {
+                Ellipse().fill(LinearGradient(colors: [.white.opacity(0.42), .white.opacity(0)], startPoint: .top, endPoint: .bottom)).frame(width: size * 0.72, height: size * 0.4).padding(.top, size * 0.025).blur(radius: size * 0.018)
+            }
+            .overlay { Circle().strokeBorder(LinearGradient(colors: [.white.opacity(0.75), .white.opacity(0.08), .white.opacity(0.4)], startPoint: .top, endPoint: .bottom), lineWidth: 1) }
+            .frame(width: size, height: size)
+            .shadow(color: theme.glow.opacity(0.35), radius: size * 0.15, y: size * 0.09)
     }
 }
