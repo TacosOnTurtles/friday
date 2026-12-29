@@ -58,6 +58,13 @@ func startAgain() async {
     }
 }
 
+// One watch for the whole command, so that Esc counts between two runs as well.
+let signal = StopSignal()
+let running = Mutex<Task<RunResult, Never>?>(nil)
+let watch = UserWatch(signal, onFirstEsc: { print("  · Esc once. Press it again to stop.") }) {
+    running.withLock { $0?.cancel() }
+}
+
 /// Runs one plan in a fresh practice window. True if every step was proven.
 func run(_ name: String, quiet: Bool = false) async -> Bool {
     let plan: Plan
@@ -66,25 +73,22 @@ func run(_ name: String, quiet: Bool = false) async -> Bool {
         return false
     }
     await startAgain()
-    let signal = StopSignal()
-    let running = Mutex<Task<RunResult, Never>?>(nil)
-    let watch = UserWatch(signal) { running.withLock { $0?.cancel() } }
     var permit = Permit(app: "Chat", people: ["Maya"], actions: [.press, .type])
     if name.hasPrefix("send") { permit.actions.insert(.risky(.send)) }
     let task = Task.detached { [permit] in
         let hands = AppHands(.practice, at: practiceApp, stop: signal)
         return await Runner().run(plan, permit: permit, in: hands) { question in
-            watch.pause()
-            defer { watch.goOn() }
+            watch.giveMouse()
+            defer { watch.takeMouse() }
             return ask(question)
         } report: { line, proof in
             if !quiet { print("  ✓ \(line.number). \(line.step)\n       \(proof)") }
         }
     }
     running.withLock { $0 = task }
-    watch.start()
+    // It may have been stopped just before there was anything to cancel.
+    if signal.why != nil { task.cancel() }
     let result = await task.value
-    watch.end()
     switch result {
     case .done(let summary):
         if !quiet { print("\nDone: \(summary)") }
@@ -115,6 +119,10 @@ if command == "allow" {
 }
 guard isAllowed() else {
     print("Friday can't read or press anything yet. First run: ./friday allow")
+    exit(1)
+}
+if command != "look", !watch.start() {
+    print("I can't see the Esc key, so you couldn't stop me. I won't start.")
     exit(1)
 }
 switch command {

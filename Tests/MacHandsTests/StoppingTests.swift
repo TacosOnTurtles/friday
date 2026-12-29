@@ -3,30 +3,24 @@ import Testing
 
 @testable import MacHands
 
-private func feed(_ takeover: inout Takeover, _ time: Double, esc: Bool = false, x: Double = 0, click: Bool = false) -> String? {
-    takeover.why(at: time, escIsDown: esc, mouse: CGPoint(x: x, y: 0), buttonIsDown: click)
-}
-
 @Test func escTwiceStopsButOnceDoesNot() {
     var takeover = Takeover(mouse: .zero)
-    #expect(feed(&takeover, 0, esc: true) == nil)
-    #expect(feed(&takeover, 0.1, esc: true) == nil, "holding it is one press")
-    #expect(feed(&takeover, 0.2) == nil)
-    #expect(feed(&takeover, 0.3, esc: true) == "you pressed Esc twice")
+    #expect(takeover.pressedEsc(at: 10) == nil)
+    #expect(takeover.pressedEsc(at: 10.9) == "you pressed Esc twice")
 }
 
 @Test func twoSlowPressesOfEscAreNotAStop() {
     var takeover = Takeover(mouse: .zero)
-    #expect(feed(&takeover, 0, esc: true) == nil)
-    #expect(feed(&takeover, 0.1) == nil)
-    #expect(feed(&takeover, 2, esc: true) == nil)
+    #expect(takeover.pressedEsc(at: 10) == nil)
+    #expect(takeover.pressedEsc(at: 12) == nil)
+    #expect(takeover.pressedEsc(at: 12.5) == "you pressed Esc twice", "the second slow press counts as a new first one")
 }
 
 @Test func takingTheMouseStopsButABumpDoesNot() {
-    var takeover = Takeover(mouse: .zero)
-    #expect(feed(&takeover, 0, x: 5) == nil)
-    #expect(feed(&takeover, 1, x: 40) == "you moved the mouse")
-    #expect(feed(&takeover, 2, click: true) == "you clicked the mouse")
+    let takeover = Takeover(mouse: .zero)
+    #expect(takeover.why(mouse: CGPoint(x: 5, y: 0), buttonIsDown: false) == nil)
+    #expect(takeover.why(mouse: CGPoint(x: 40, y: 0), buttonIsDown: false) == "you moved the mouse")
+    #expect(takeover.why(mouse: .zero, buttonIsDown: true) == "you clicked the mouse")
 }
 
 @Test func nothingIsTouchedAfterAStop() {

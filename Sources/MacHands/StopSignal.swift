@@ -16,76 +16,128 @@ public final class StopSignal: Sendable {
 /// Decides, from the keyboard and mouse, whether you want Friday to stop.
 struct Takeover {
     /// Two presses of Esc within this time.
-    static let escGap = 0.6
+    static let escGap = 1.0
     /// A bumped desk moves the mouse a little. Taking it moves it more.
     static let mouseSlack = 15.0
 
     private var lastEsc: Double?
-    private var escWasDown: Bool
-    private var start: CGPoint
+    var start: CGPoint
 
-    init(mouse: CGPoint, escIsDown: Bool = false) {
-        start = mouse
-        escWasDown = escIsDown
+    init(mouse: CGPoint) { start = mouse }
+
+    mutating func pressedEsc(at time: Double) -> String? {
+        if let lastEsc, time - lastEsc <= Self.escGap { return "you pressed Esc twice" }
+        lastEsc = time
+        return nil
     }
 
-    mutating func why(at time: Double, escIsDown: Bool, mouse: CGPoint, buttonIsDown: Bool) -> String? {
-        defer { escWasDown = escIsDown }
-        if escIsDown, !escWasDown {
-            if let lastEsc, time - lastEsc <= Self.escGap { return "you pressed Esc twice" }
-            lastEsc = time
-        }
+    func why(mouse: CGPoint, buttonIsDown: Bool) -> String? {
         if buttonIsDown { return "you clicked the mouse" }
         if hypot(mouse.x - start.x, mouse.y - start.y) > Self.mouseSlack { return "you moved the mouse" }
         return nil
     }
 }
 
-/// Watches your keyboard and mouse while Friday works. It looks only at Esc,
-/// the mouse buttons and where the mouse is, never at what you type.
+/// Watches your keyboard and mouse from the start of a command to its end.
+///
+/// The Mac tells it about every key press, but it looks only at whether the key is
+/// Esc, and keeps nothing. It can't block or change a key.
 public final class UserWatch: Sendable {
+    private struct State {
+        var mouseIsYours = false
+        var over = false
+        var takeover = Takeover(mouse: UserWatch.mouse)
+    }
+
     private let signal: StopSignal
     private let onStop: @Sendable () -> Void
-    private let state = Mutex<(paused: Bool, over: Bool, takeover: Takeover)>((false, false, Takeover(mouse: UserWatch.mouse, escIsDown: UserWatch.escIsDown)))
+    private let onFirstEsc: @Sendable () -> Void
+    private let state = Mutex(State())
 
-    public init(_ signal: StopSignal, onStop: @escaping @Sendable () -> Void) {
+    public init(_ signal: StopSignal, onFirstEsc: @escaping @Sendable () -> Void = {}, onStop: @escaping @Sendable () -> Void) {
         self.signal = signal
+        self.onFirstEsc = onFirstEsc
         self.onStop = onStop
     }
 
-    public func start() {
+    /// False if the Mac won't let it see Esc. Then nothing may start.
+    public func start() -> Bool {
+        let ready = DispatchSemaphore(value: 0)
+        let works = Mutex(false)
         Thread.detachNewThread { [self] in
-            while look() { usleep(5000) }
+            guard let tap = makeTap() else {
+                ready.signal()
+                return
+            }
+            works.withLock { $0 = true }
+            ready.signal()
+            while !state.withLock({ $0.over }) {
+                // Hears key presses for a moment, then looks at the mouse.
+                CFRunLoopRunInMode(.defaultMode, 0.01, false)
+                if !CGEvent.tapIsEnabled(tap: tap) {
+                    // The Mac turns it off if Friday was slow. No watching means no working.
+                    CGEvent.tapEnable(tap: tap, enable: true)
+                    if !CGEvent.tapIsEnabled(tap: tap) { stop("I could no longer see the Esc key") }
+                }
+                lookAtMouse()
+            }
+            CFMachPortInvalidate(tap)
         }
+        ready.wait()
+        return works.withLock { $0 }
     }
 
     public func end() { state.withLock { $0.over = true } }
 
-    /// While Friday asks you something, you need your mouse and keyboard.
-    public func pause() { state.withLock { $0.paused = true } }
-    public func goOn() {
+    /// While Friday asks you something, you need your mouse. Esc twice still stops it.
+    public func giveMouse() { state.withLock { $0.mouseIsYours = true } }
+    public func takeMouse() {
         state.withLock {
-            $0.takeover = Takeover(mouse: Self.mouse, escIsDown: Self.escIsDown)
-            $0.paused = false
+            $0.takeover.start = Self.mouse
+            $0.mouseIsYours = false
         }
     }
 
-    /// False when there is nothing left to watch for.
-    private func look() -> Bool {
-        let why: String? = state.withLock {
-            guard !$0.paused, !$0.over else { return nil }
-            return $0.takeover.why(
-                at: ProcessInfo.processInfo.systemUptime, escIsDown: Self.escIsDown, mouse: Self.mouse,
-                buttonIsDown: CGEventSource.buttonState(.hidSystemState, button: .left) || CGEventSource.buttonState(.hidSystemState, button: .right))
+    private func makeTap() -> CFMachPort? {
+        let tap = CGEvent.tapCreate(
+            tap: .cgSessionEventTap, place: .headInsertEventTap, options: .listenOnly,
+            eventsOfInterest: CGEventMask(1) << CGEventType.keyDown.rawValue,
+            callback: { _, type, event, watch in
+                if type == .keyDown, let watch, event.getIntegerValueField(.keyboardEventKeycode) == 53,
+                    // Holding it down is one press.
+                    event.getIntegerValueField(.keyboardEventAutorepeat) == 0
+                {
+                    Unmanaged<UserWatch>.fromOpaque(watch).takeUnretainedValue().pressedEsc()
+                }
+                return Unmanaged.passUnretained(event)
+            }, userInfo: Unmanaged.passUnretained(self).toOpaque())
+        guard let tap, let source = CFMachPortCreateRunLoopSource(nil, tap, 0) else { return nil }
+        CFRunLoopAddSource(CFRunLoopGetCurrent(), source, .defaultMode)
+        CGEvent.tapEnable(tap: tap, enable: true)
+        // Without permission the Mac can give one that hears nothing.
+        guard CGEvent.tapIsEnabled(tap: tap) else {
+            CFMachPortInvalidate(tap)
+            return nil
         }
-        if let why {
-            signal.stop(why)
-            onStop()
-            return false
-        }
-        return !state.withLock { $0.over }
+        return tap
     }
 
-    private static var escIsDown: Bool { CGEventSource.keyState(.hidSystemState, key: 53) }
+    private func pressedEsc() {
+        let why = state.withLock { $0.over ? nil : $0.takeover.pressedEsc(at: ProcessInfo.processInfo.systemUptime) }
+        if let why { stop(why) } else { onFirstEsc() }
+    }
+
+    private func lookAtMouse() {
+        let button = CGEventSource.buttonState(.hidSystemState, button: .left) || CGEventSource.buttonState(.hidSystemState, button: .right)
+        let why = state.withLock { $0.mouseIsYours || $0.over ? nil : $0.takeover.why(mouse: Self.mouse, buttonIsDown: button) }
+        if let why { stop(why) }
+    }
+
+    private func stop(_ why: String) {
+        guard signal.why == nil else { return }
+        signal.stop(why)
+        onStop()
+    }
+
     private static var mouse: CGPoint { CGEvent(source: nil)?.location ?? .zero }
 }
