@@ -34,7 +34,7 @@ Nothing real is pressed before step 2 is done. Step 3 only looks at real apps.
 
 **After the Mac: iPhone.** Friday should also work on iPhone. The plan reader, checker, permit and memory are kept free of Mac-only code so an iPhone version can reuse them.
 
-What comes from Freefall, and what doesn't, is in [FREEFALL.md](FREEFALL.md).
+The small steps are in [CHECKLIST.md](CHECKLIST.md). What was learned from Freefall is in [FREEFALL.md](FREEFALL.md).
 
 ## The plan language (second draft)
 
@@ -83,6 +83,8 @@ Small tests in December 2026, on made-up screens with pretend clicks. They show 
 
 ## Already decided
 
+- Friday is built from scratch, not from a stripped-down Freefall. About 3,000 of Freefall's 80,000 lines would have been worth keeping.
+- It is all Swift: one program, and an iPhone version can reuse it.
 - The Mac version comes first. iPhone comes after it.
 - The name is Friday. "Hey Friday" and "hello Friday" both wake it.
 - Nothing stays on the screen when it is idle.
@@ -92,8 +94,7 @@ Small tests in December 2026, on made-up screens with pretend clicks. They show 
 
 ## Still open
 
-- **Language:** all Swift is recommended. Freefall needs about 5,000 lines only to join Swift and Python, and an iPhone version could reuse Swift code. Needed before step 1.
-- **Freefall's parts:** the study recommends copying a few small ones with their license notice, and moving its safety test cases over as lists. Step 1 needs none of it. Settle it before step 2.
+- **Freefall's parts:** our own code is the default. The checklist marks where a small piece of Freefall could save time, and each one is asked about when we get there. The first is its safety test cases, in step 2.
 - **Kokoro without Python:** FluidAudio says it can, but nobody has tried it here. Try it before step 8.
 - **License:** none yet, so nobody else may reuse this code. Choose one before the repository goes public.
 - **Public name:** other companies use "Friday" for AI and software. Fine for now; check again before a company or paid product uses it.
