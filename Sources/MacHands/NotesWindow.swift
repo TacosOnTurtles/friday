@@ -6,9 +6,12 @@ enum NotesWindow {
     static func onlyWhatIsNeeded<Handle>(_ window: Node<Handle>) -> Node<Handle> {
         var boxes: [Node<Handle>] = []
         var buttons: [Node<Handle>] = []
+        var unreadable = false
         func look(_ node: Node<Handle>) {
             if node.role == "AXTextArea" {
-                var box = Node(handle: node.handle, role: node.role, title: "Note", value: plain(node.value ?? ""))
+                // No answer isn't the same as empty: with no note open, the real one gives none.
+                guard let value = node.value else { return unreadable = true }
+                var box = Node(handle: node.handle, role: node.role, title: "Note", value: plain(value))
                 box.focused = node.focused
                 return boxes.append(box)
             }
@@ -21,7 +24,7 @@ enum NotesWindow {
         look(window)
         // With two boxes there is no telling which is the note.
         if window.role == "AXTextArea" || window.role == "AXButton" { return (boxes + buttons).first ?? Node(handle: window.handle, role: "AXGroup") }
-        return Node(handle: window.handle, role: "AXWindow", children: buttons + (boxes.count == 1 ? boxes : []))
+        return Node(handle: window.handle, role: "AXWindow", children: buttons + (boxes.count == 1 && !unreadable ? boxes : []))
     }
 
     private static func isButton<Handle>(_ node: Node<Handle>) -> Bool { ["AXButton", "AXMenuButton", "AXPopUpButton"].contains(node.role) }
