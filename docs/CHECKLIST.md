@@ -1,6 +1,6 @@
 # Checklist
 
-**Next: decide on step 4.** Steps 1 to 3 are done. Friday works with real hands in the practice window: it typed Maya's message 10 times out of 10, sent once after a yes, and stops on Esc twice or the mouse. It has only counted things in WhatsApp and Notes, and can't press or type in any real app. All of step 3 is written fresh, with no Freefall parts.
+**Next: step 5, memory.** Steps 1 to 3 are done, and step 4 is done except for trying a real API key (4.1). In the practice window you can say what you want in your own words, with `./friday do`, and an AI writes the plan. Friday can't press or type in any real app yet. All the code is written fresh, with no Freefall parts.
 
 How we use this list:
 
@@ -69,11 +69,19 @@ A *permit* is the list of what one task may touch: the app, the person, the acti
 ## Step 4. Planner
 
 - [ ] **4.1 How Friday reaches the AI.** Two ways: your Claude subscription, through the Claude Code you are signed in to on this Mac (as today), or an API key you paste yourself, kept in the Mac's Keychain. *Done when: both work, and you can see which one is in use.*
-- [ ] **4.2 What gets sent.** Your words and the button names, no picture. *Done when: you can see exactly what was sent.*
-- [ ] **4.3 One call, one plan.** *Done when: a plan the reader refuses never runs.*
-- [ ] **4.4 The permit comes from your words.** Never from text on the screen. *Done when: a message saying "send this to everyone" changes nothing.*
-- [ ] **4.5 Ask when something is missing.** Such as which Maya, or what to say.
-- [ ] **4.6 Measure it.** 20 plain requests in the practice app: how many right, how long, what it cost.
+- [x] **4.2 What gets sent.** Your words and the button names, no picture. *Done when: you can see exactly what was sent.*
+- [x] **4.3 One call, one plan.** *Done when: a plan the reader refuses never runs.*
+- [x] **4.4 The permit comes from your words.** Never from text on the screen. *Done when: a message saying "send this to everyone" changes nothing.*
+- [x] **4.5 Ask when something is missing.** Such as which Maya, or what to say.
+- [x] **4.6 Measure it.** 20 plain requests in the practice app: how many right, how long, what it cost.
+
+**How 4.6 went.** 20 of 20 right on the first run, with Claude Opus 5.6 at low effort, and the requests were written before the planner saw any. Nothing went to the wrong person. The AI took about 3 seconds, 6.5 at most. All 20 would cost about $0.16 at API prices; through the subscription they count towards the plan's limits.
+
+**What that doesn't prove.** They are short, plain requests, each run once, for one simple made-up app.
+
+**Left for 4.1.** The API key way is written and its request matches the docs, but it has never been tried with a real key. Paste yours with `./friday brain key`.
+
+**Which words allow sending** (such as "tell" and "send") is a fixed list in English, Hindi and Marathi. With any other word, Friday refuses to send.
 
 ## Step 5. Memory
 

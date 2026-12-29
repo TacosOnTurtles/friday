@@ -26,7 +26,9 @@ This opens a real window with made-up chats, for you to click in. Its Send butto
 
     ./friday
 
-This lists what Friday can do in that window with real hands, once you allow it. It can't reach any other app. To stop it, press Esc twice or move the mouse.
+    ./friday do "tell Maya I'll be late"
+
+The first lists what Friday can do in that window with real hands, once you allow it. The second takes your own words: Claude writes the plan, and Friday runs it and asks before it sends. It can't reach any other app. To stop it, press Esc twice or move the mouse.
 
 ## Running the tests
 
