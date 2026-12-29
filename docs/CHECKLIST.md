@@ -132,7 +132,11 @@ Each one must work 10 times out of 10 before the next.
   - Friday finds a chat with WhatsApp's own search, and never takes a message with that name in it for the chat.
   - Opening someone's chat can mark their messages as read, and typing can show "typing…" to them.
   - Not tried yet: Claude and the real WhatsApp together, and other people's chats.
-- [ ] **6.3 Send to yourself.** It asks first.
+- [ ] **6.3 Send to yourself.** It asks first. *Done when: a message to yourself is sent once in the real WhatsApp, after your yes, and proven.*
+
+  **Built, waiting for the first real try.** On a pretend WhatsApp, with Claude: 8 of 8 requests right, each asked once before sending. Messages to anyone else stay drafts. Claude is never told your name: your chat is called "Myself (You)". The hands check again just before Send that it is your chat, in two places, because a group can have such a name too.
+
+- [ ] **6.5 Any app, without preparing it.** Nobody should have to teach Friday an app. It reads the names of the buttons and boxes, Claude plans the next few steps, and a new screen means a new look. What worked is remembered. Built before 6.4, because it is the biggest unproven part. *First: decide how private names on the screen are kept from Claude. Done when: it is measured on 5 apps we never prepared, and it stops instead of guessing.*
 - [ ] **6.4 Send to someone else.** It asks first, and shows who and what.
 
 ## Step 7. Helper

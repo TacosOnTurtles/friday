@@ -1,4 +1,4 @@
-// Friday with real hands, in the practice window, Calculator and Notes only.
+// Friday with real hands, in the apps it knows only.
 // Start it with ./friday, so that the Mac asks about Friday and not about the Terminal.
 
 import AppKit
@@ -127,6 +127,10 @@ func run(_ plan: Plan, permit: Permit, in place: Place = .practice, quiet: Bool 
     case .stopped(let stop):
         if let why = signal.why { print("\n✋ You stopped me: \(why).") }
         print("\n✗ \(stop)")
+        if place.name == Place.whatsapp.name, stop.unprovenRisk == .send, signal.why == nil, let about = try? await AppHands.describe(place.app, at: place.url) {
+            // Only how the window is built, never words.
+            try? about.write(to: lastSent.deletingLastPathComponent().appending(path: "whatsapp-window.txt"), atomically: true, encoding: .utf8)
+        }
     }
     return result
 }

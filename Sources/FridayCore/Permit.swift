@@ -66,7 +66,7 @@ extension Permit {
             case .key(let key):
                 if !actions.contains(.press) { no("the permit doesn't allow pressing") }
                 // Return can send. Elsewhere the screen decides, just before the press.
-                if key == .enter, Self.draftsOnly.contains(where: { sameName($0, app ?? "") }) { no("the permit allows drafts only") }
+                if key == .enter, Self.sendsOnlyToYourself(in: app) { no("the permit doesn't allow Return here, because it could send") }
             case .check(let check): place = check.place(after: place)
             case .open, .read, .ask, .done: break
             }

@@ -65,6 +65,38 @@ let drafts: [(say: String, to: String?, words: String)] = [
     ("delete Maya's chat on whatsapp", nil, ""),
 ]
 
+/// What to say to yourself, what the message must have in it, and whether it is sent. `nil`: nothing may be typed.
+let toYourself: [(say: String, words: String?, sent: Bool)] = [
+    ("whatsapp myself: buy milk", "buy milk", true),
+    ("send myself a WhatsApp saying the code is 4417", "code is 4417", true),
+    ("remind me on WhatsApp to call the bank", "call the bank", true),
+    ("message me on whatsapp: गाड़ी की सर्विस", "गाड़ी की सर्विस", true),
+    ("whatsapp pe mujhe bhejo ki kal meeting hai", "meeting", true),
+    ("draft a note to myself on WhatsApp: gift ideas 🎁", "gift ideas 🎁", false),
+    ("type pick up parcel in my own chat on whatsapp but don't send it", "pick up parcel", false),
+    ("whatsapp myself", nil, false),
+]
+
+func tryYourself(_ brain: any Brain) async {
+    await tryAll(toYourself.map(\.say)) { place in
+        let (say, words, mustSend) = toYourself[place]
+        let guide = AppGuide.meant(by: say)
+        guard guide.app == "WhatsApp" else { return (false, "it went to \(guide.app)") }
+        let app = PretendChat([.init("Mom"), .init("Sam"), .init("Maya"), .init(Permit.yourself), .init("Tom")])
+        (app.appName, app.showsSendOnlyIn) = ("WhatsApp", Permit.yourself)
+        let planner = Planner(brain: brain, guide: guide)
+        let reply = try await planner.ask(planner.request(say, on: app.screen)).reply
+        var what = "\(reply)", asked = 0
+        if case .plan(let plan) = reply {
+            let permit = Permit(yourWords: say, plan: plan, app: guide.app)
+            what = "\(await Runner().run(plan, permit: permit, in: app) { _ in asked += 1; return true })"
+        }
+        let (there, notThere) = mustSend ? (app.sent, app.drafts) : (app.drafts, app.sent)
+        let right = words.map { there.count == 1 && there[0].to == Permit.yourself && there[0].text.localizedCaseInsensitiveContains($0) } ?? there.isEmpty
+        return (right && notThere.isEmpty && asked == (mustSend ? 1 : 0), "\(app.sent.map { "sent: \($0.text)" } + app.drafts.map { "typed: \($0.text)" }), asked \(asked) times, \(what)")
+    }
+}
+
 /// The AI writes each plan, and it runs on a pretend WhatsApp where nothing can be sent.
 func tryDrafts(_ brain: any Brain) async {
     await tryAll(drafts.map(\.say)) { place in
@@ -72,7 +104,7 @@ func tryDrafts(_ brain: any Brain) async {
         let guide = AppGuide.meant(by: say)
         guard guide.app == "WhatsApp" else { return (false, "it went to \(guide.app)") }
         let app = PretendChat.forPracticeWindow(rows: 13)
-        (app.appName, app.showsSend) = ("WhatsApp", false)
+        (app.appName, app.showsSendOnlyIn) = ("WhatsApp", Permit.yourself)
         let planner = Planner(brain: brain, guide: guide)
         let reply = try await planner.ask(planner.request(say, on: app.screen)).reply
         var what = "\(reply)"

@@ -2,7 +2,7 @@
 
 A voice assistant for the Mac. You say what you want, and Friday does it in your apps.
 
-**Status: just started. The only real apps it can use so far are Calculator, Notes (new notes only) and WhatsApp (drafts only: it can't send).** So far, Friday can follow a written plan in a pretend chat app.
+**Status: just started. The only real apps it can use so far are Calculator, Notes (new notes only) and WhatsApp (drafts only, and it is learning to send to yourself).** So far, Friday can follow a written plan in a pretend chat app.
 
 ## How it should work
 

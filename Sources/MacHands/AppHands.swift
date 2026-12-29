@@ -8,14 +8,14 @@ public struct AllowedApp: Sendable {
     /// What a plan calls it.
     let name: String
     let bundleID: String
-    /// These hands can't send here: they press no buttons and no Return, whatever a plan or permit says.
-    let draftsOnly: Bool
+    /// These hands send only to yourself here, whatever a plan or permit says: they press Send in no other chat, and never Return.
+    let onlyToYou: Bool
 
     public static let practice = AllowedApp(name: "Chat", bundleID: "dev.friday.practice")
     public static let calculator = AllowedApp(name: "Calculator", bundleID: "com.apple.calculator")
     public static let notes = AllowedApp(name: "Notes", bundleID: "com.apple.Notes")
 
-    public static let whatsapp = AllowedApp(name: "WhatsApp", bundleID: "net.whatsapp.WhatsApp", draftsOnly: true)
+    public static let whatsapp = AllowedApp(name: "WhatsApp", bundleID: "net.whatsapp.WhatsApp", onlyToYou: true)
 
     /// Some apps don't name what Friday needs, or show more than it should see.
     func tidied(_ window: Node<Element>) -> Node<Element> {
@@ -27,8 +27,8 @@ public struct AllowedApp: Sendable {
         }
     }
 
-    private init(name: String, bundleID: String, draftsOnly: Bool = false) {
-        self.draftsOnly = draftsOnly
+    private init(name: String, bundleID: String, onlyToYou: Bool = false) {
+        self.onlyToYou = onlyToYou
         self.name = name
         self.bundleID = bundleID
     }
@@ -48,6 +48,10 @@ public final class AppHands {
     /// What the last look found, by `Item.id`.
     private var shown: [Int: (element: Element, item: Item)] = [:]
     private var ids: [Identity: Int] = [:]
+    /// Your name in WhatsApp, once it was on the screen.
+    private var yourName: String?
+    /// What Friday just sent, and how many messages like it were there before.
+    private var sent: (words: String, before: Int)?
 
     /// A list may use one row again for another chat, so the name and place count too.
     private struct Identity: Hashable {
@@ -109,7 +113,7 @@ public final class AppHands {
                 let node = try window.node(&left)
                 switch app.bundleID {
                 case AllowedApp.notes.bundleID: return NotesWindow.outline(node) { $0.aboutItsWords() }
-                case AllowedApp.whatsapp.bundleID: return Discreet.outline(node) { $0.aboutItsPlace() + ($1 ? " " + $0.aboutItsWords() : "") }
+                case AllowedApp.whatsapp.bundleID: return WhatsAppWindow.about(node) + "\n" + Discreet.outline(node) { $0.aboutItsPlace() + ($1 ? " " + $0.aboutItsWords() : "") }
                 default: return node.outline()
                 }
             }
@@ -122,6 +126,12 @@ public final class AppHands {
         try stop.check()
         var left = 3000
         var node = try window().node(&left)
+        var arrived: Item?
+        if onlyToYou {
+            yourName = WhatsAppWindow.yourName(in: node) ?? yourName
+            // Messages stay hidden, except for the one that Friday sent itself: it proves that it was sent.
+            if let sent, WhatsAppWindow.count(sent.words, in: node) > sent.before { arrived = Item(.text, sent.words) }
+        }
         if case .app(let app, _) = home { node = app.tidied(node) }
         let found = WindowReader.read(node)
         shown = [:]
@@ -136,7 +146,7 @@ public final class AppHands {
             item.id = id
             shown[id] = (found.handle, item)
             return item
-        })
+        } + (arrived.map { [$0] } ?? []))
     }
 
     func window() throws -> Element {
@@ -152,13 +162,26 @@ public final class AppHands {
 
     public func pressNow(_ id: Int) throws {
         let (element, item) = try stillThere(id)
-        if draftsOnly, item.kind != .row { throw NothingDone("in this app I only open chats and type drafts") }
+        if onlyToYou, item.kind != .row { try getReadyToSend(item) }
         try stop.check()
-        if item.kind == .row, !draftsOnly {
+        if item.kind == .row, !onlyToYou {
             try element.set("AXSelected", kCFBooleanTrue)
         } else {
             do { try element.press() } catch is Element.NothingPressed { throw NothingDone("it can't be pressed") }
         }
+    }
+
+    /// The last look before Send in WhatsApp. It must be the chat with yourself, with something in its box.
+    private func getReadyToSend(_ item: Item) throws {
+        guard item.kind == .button, item.name == "Send" else { throw NothingDone("in this app I only open chats, type, and send to yourself") }
+        var left = 3000
+        let raw = try window().node(&left)
+        let now = WindowReader.read(WhatsAppWindow.onlyWhatIsNeeded(raw)).map(\.item)
+        guard now.filter({ $0.kind == .title }).map(\.name) == [Permit.yourself], now.contains(where: { $0.kind == .button && $0.name == "Send" }) else {
+            throw NothingDone("this isn't the chat with yourself")
+        }
+        guard let words = now.first(where: { $0.kind == .field && $0.name == "Message" })?.value, !words.isEmpty else { throw NothingDone("the message box is empty") }
+        sent = (words, WhatsAppWindow.count(words, in: raw))
     }
 
     /// Reads that one thing again, just before touching it. It must still be what it was.
@@ -183,9 +206,9 @@ public final class AppHands {
             throw NothingDone("the words have a new line or tab in them")
         }
         let field = try focus(id)
-        // WhatsApp adds "(You)" itself, so its search doesn't find it.
-        let toSearch = draftsOnly && shown[id]?.item.name == "Search" && text.hasSuffix(" (You)")
-        let text = toSearch ? String(text.dropLast(" (You)".count)) : text
+        // WhatsApp's search doesn't know "Myself", only your real name.
+        let isYou = onlyToYou && shown[id]?.item.name == "Search" && text == Permit.yourself
+        let text = isYou ? yourName ?? "You" : text
         for (place, part) in Self.parts(of: text).enumerated() {
             do { try mayType(in: field) } catch let why as NothingDone where place > 0 {
                 throw Element.Failed(description: "I stopped partway: \(why)")
@@ -195,7 +218,7 @@ public final class AppHands {
     }
 
     public func clearNow(_ id: Int) throws {
-        if draftsOnly, shown[id]?.item.name == "Search" { return try closeSearch() }
+        if onlyToYou, shown[id]?.item.name == "Search" { return try closeSearch() }
         let field = try focus(id)
         let length = (try field.value("AXValue") as? String ?? "").utf16.count
         guard length > 0 else { return }
@@ -208,7 +231,7 @@ public final class AppHands {
 
     public func keyNow(_ key: Step.Key) throws {
         try stop.check()
-        if draftsOnly { throw NothingDone("in this app I press no keys, because Return could send") }
+        if onlyToYou { throw NothingDone("in this app I never press Return or Esc") }
         guard isInFront() else { throw NothingDone("the app isn't in front any more") }
         try send(key: CGKeyCode(key == .enter ? kVK_Return : kVK_Escape))
     }
@@ -216,14 +239,14 @@ public final class AppHands {
     private func focus(_ id: Int) throws -> Element {
         let (field, item) = try stillThere(id)
         guard item.kind == .field else { throw NothingDone("it isn't a box to type in") }
-        if draftsOnly, item.name == "Search" {
+        if onlyToYou, item.name == "Search" {
             // WhatsApp's search opens when it is pressed.
             do { try field.press() } catch { throw NothingDone("I couldn't open the search: \(error)") }
         } else {
             do { try field.set("AXFocused", kCFBooleanTrue) } catch { throw NothingDone("I couldn't click into it: \(error)") }
         }
-        for _ in 0..<(draftsOnly ? 30 : 100) where try !hasCursor(field) { usleep(10_000) }
-        if draftsOnly, item.name == "Message", try !hasCursor(field) {
+        for _ in 0..<(onlyToYou ? 30 : 100) where try !hasCursor(field) { usleep(10_000) }
+        if onlyToYou, item.name == "Message", try !hasCursor(field) {
             // After a search, WhatsApp moves the cursor only for a click. That types and sends nothing.
             try stop.check()
             try? field.press()
@@ -236,11 +259,11 @@ public final class AppHands {
     private func hasCursor(_ field: Element) throws -> Bool {
         if try field.value("AXFocused") as? Bool == true { return true }
         // WhatsApp's search box may not say so itself. Then the app is asked which box has it.
-        guard draftsOnly, let pid else { return false }
+        guard onlyToYou, let pid else { return false }
         return try Element.app(pid).element("AXFocusedUIElement") == field
     }
 
-    /// The only button Friday presses in WhatsApp. It empties the search and shows the whole list again.
+    /// Besides Send in the chat with yourself, the only button Friday presses in WhatsApp. It empties the search and shows the whole list again.
     private func closeSearch() throws {
         try stop.check()
         func look(_ element: Element, _ depth: Int) throws -> Element? {
@@ -266,8 +289,8 @@ public final class AppHands {
         guard !IsSecureEventInputEnabled() else { throw NothingDone("a password box is in use somewhere on the Mac") }
     }
 
-    private var draftsOnly: Bool {
-        if case .app(let app, _) = home { return app.draftsOnly }
+    private var onlyToYou: Bool {
+        if case .app(let app, _) = home { return app.onlyToYou }
         return false
     }
 
@@ -312,7 +335,7 @@ public final class AppHands {
     /// Moves a little less than one windowful, so that no row is skipped.
     public func scrollNow(_ direction: ScrollDirection) throws {
         try stop.check()
-        if draftsOnly {
+        if onlyToYou {
             guard let list = try find(WhatsAppWindow.list, in: window()) else { return }
             return list.perform(direction == .down ? "AXScrollDownByPage" : "AXScrollUpByPage")
         }

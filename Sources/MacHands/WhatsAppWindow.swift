@@ -1,10 +1,12 @@
 import Foundation
+import FridayCore
 
-/// Shows Friday only what a draft needs: the chats in the list, whose chat is open, and the box to
-/// write in. Messages, calls and Send are hidden. The names in here are WhatsApp's own, as they
+/// Shows Friday only what it needs: the chats in the list, whose chat is open, and the box to
+/// write in. Messages and calls are hidden, and Send shows only in the chat with yourself. The names in here are WhatsApp's own, as they
 /// were on 30 December 2026.
 enum WhatsAppWindow {
     static let list = "ChatListView_TableView", title = "NavigationBar_HeaderViewButton"
+    static let messages = "ChatMessagesTableView", send = "ChatBar_SendButton"
     static let box = "ChatBar_ComposerTextView", voice = "ChatBar_VoiceMessageButton"
     /// WhatsApp tells these apart from messages that have the words in them.
     static let results: Set = ["ChatListSearchView_ChatResult", "ChatListSearchView_ContactResult"]
@@ -15,7 +17,7 @@ enum WhatsAppWindow {
         let all = everything(in: window)
         // The microphone is there only while the box is empty; with words in it, Send takes its place.
         let microphone = all.contains { $0.identifier == voice }
-        let send = all.contains { $0.identifier.hasPrefix("ChatBar_") && $0.identifier.contains("Send") }
+        let canSend = all.contains { $0.identifier.hasPrefix("ChatBar_") && $0.identifier.contains("Send") }
         var shown: [Node<Handle>] = []
         // While something is searched for, only what was found counts. The whole list may still be behind it.
         if all.first(where: isSearch).map(searched) ?? "" != "" {
@@ -24,8 +26,48 @@ enum WhatsAppWindow {
             for node in all where node.identifier == list { shown += node.children.compactMap(row) }
         }
         shown += all.filter { $0.identifier == title || $0.identifier == box || isSearch($0) }
-            .compactMap { part($0, boxIsEmpty: microphone && !send) }
+            .compactMap { part($0, boxIsEmpty: microphone && !canSend) }
+        shown = shown.map { $0.role == "AXHeading" ? titled($0, isYours: isYours(all)) : $0 }
+        if isYours(all) { shown += all.filter { $0.identifier == send }.compactMap { part($0, boxIsEmpty: false) } }
         return Node(handle: window.handle, role: "AXWindow", children: shown)
+    }
+
+    /// Whether the open chat is the one with yourself. A group can be called "Sam (You)" and a friend can be
+    /// called "You", so both places must agree: "(You)" after the name on top, and "You" alone over the messages.
+    static func isYours<Handle>(_ all: [Node<Handle>]) -> Bool {
+        let titles = all.filter { $0.identifier == title }, lists = all.filter { $0.identifier == messages }
+        return titles.count == 1 && lists.count == 1 && plain(titles[0].label).hasSuffix(" (You)") && plain(lists[0].label) == "Messages in chat with You"
+    }
+
+    private static func titled<Handle>(_ node: Node<Handle>, isYours: Bool) -> Node<Handle> {
+        var node = node
+        // Any other chat that looks like yours must not pass for it.
+        if isYours { node.value = Permit.yourself } else if node.value?.hasSuffix("(You)") == true { node.value? += " (not proven)" }
+        return node
+    }
+
+    /// Your own name, as WhatsApp shows it, for its search. It stays in the hands and is never sent anywhere.
+    static func yourName<Handle>(in window: Node<Handle>) -> String? {
+        let all = everything(in: window)
+        return isYours(all) ? all.first { $0.identifier == title }.map { String(plain($0.label).dropLast(" (You)".count)) } : nil
+    }
+
+    /// Whether Friday knows this chat as yours, and how WhatsApp describes each message, without its words.
+    static func about<Handle>(_ window: Node<Handle>) -> String {
+        let all = everything(in: window)
+        let shapes = all.filter { $0.identifier == messages }.flatMap(\.children).flatMap { everything(in: $0) }.filter { !$0.label.isEmpty }.map {
+            "  \($0.role): " + plain($0.label).components(separatedBy: ", ").map(Discreet.words).joined(separator: " | ")
+        }
+        return "the open chat is yours: \(isYours(all))\nmessages:\n" + shapes.joined(separator: "\n")
+    }
+
+    /// How many messages on the screen have these words in them.
+    static func count<Handle>(_ words: String, in window: Node<Handle>) -> Int {
+        func oneLine(_ text: String) -> String { plain(text).split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+        let words = oneLine(words)
+        return everything(in: window).filter { $0.identifier == messages }.flatMap(\.children).filter { row in
+            everything(in: row).contains { oneLine($0.label).contains(words) }
+        }.count
     }
 
     private static func everything<Handle>(in node: Node<Handle>) -> [Node<Handle>] { [node] + node.children.flatMap(everything) }
@@ -57,6 +99,7 @@ enum WhatsAppWindow {
             var field = Node(handle: node.handle, role: "AXTextArea", title: "Message", value: node.value ?? (boxIsEmpty ? "" : nil))
             field.focused = node.focused
             return field
+        case send: return Node(handle: node.handle, role: "AXButton", title: "Send")
         default:
             if isSearch(node) { return Node(handle: node.handle, role: "AXTextField", title: "Search", value: searched(node), focused: node.focused) }
             return row(node)
@@ -67,7 +110,9 @@ enum WhatsAppWindow {
     private static func row<Handle>(_ node: Node<Handle>) -> Node<Handle>? {
         guard ["AXButton", "AXStaticText"].contains(node.role), !node.label.isEmpty,
             results.contains(node.identifier) || node.identifier.isEmpty && !node.help.isEmpty else { return nil }
-        return Node(handle: node.handle, role: "AXRow", title: name(node.label))
+        let name = name(node.label)
+        // Two of these make Friday stop, and the title decides which chat is really yours.
+        return Node(handle: node.handle, role: "AXRow", title: name.hasSuffix(" (You)") ? Permit.yourself : name)
     }
 
     private static let extras: Set = [

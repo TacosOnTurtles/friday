@@ -1,19 +1,27 @@
 /// The permit, made by code from what you said. The AI's plan can ask for less than
 /// this, never more, and text on the screen has no say in it at all.
 extension Permit {
-    /// Apps where Friday may type but not send, whatever you say.
-    static let draftsOnly = ["WhatsApp"]
+    /// What Friday calls the chat with yourself, so that nobody has to give the AI your name.
+    public static let yourself = "Myself (You)"
+
+    /// Apps where Friday may send only to yourself, whatever you say. To others it types a draft.
+    static let onlyToYourself = ["WhatsApp"]
+
+    static func sendsOnlyToYourself(in app: String?) -> Bool { onlyToYourself.contains { sameName($0, app ?? "") } }
 
     public init(yourWords words: String, plan: Plan, app: String) {
         // Only people you named yourself. A name the AI got anywhere else is left out.
         var people: [String] = []
         for line in plan.lines {
-            for name in line.step.people where mightBe(words, name) && !people.contains(where: { sameName($0, name) }) {
+            for name in line.step.people where (sameName(name, Self.yourself) ? SendingWords.meanYou(words) : mightBe(words, name)) && !people.contains(where: { sameName($0, name) }) {
                 people.append(name)
             }
         }
         var actions: Set<Action> = [.press, .type]
-        if SendingWords.ask(for: words), !Self.draftsOnly.contains(where: { sameName($0, app) }) { actions.insert(.risky(.send)) }
+        if Self.sendsOnlyToYourself(in: app) {
+            // "WhatsApp myself: buy milk" has no word for sending, but it means that. Friday asks first anyway.
+            if !people.isEmpty, people.allSatisfy({ sameName($0, Self.yourself) }), !SendingWords.forbid(words) { actions.insert(.risky(.send)) }
+        } else if SendingWords.ask(for: words) { actions.insert(.risky(.send)) }
         self.init(app: app, people: people, actions: actions)
     }
 }
@@ -43,11 +51,27 @@ enum SendingWords {
         "mat bhejo", "mat bhejna", "pathavu nako", "मत भेजो", "पाठवू नको",
     ]
 
+    private static let you = [
+        "myself", "my self", "me", "my own chat", "my chat", "my own whatsapp", "my own number",
+        "mujhe", "mujhko", "khud ko", "khudko", "mala", "swatala", "मुझे", "मुझको", "खुद को", "मला", "स्वतःला",
+    ]
+
+    /// Whether you spoke of yourself at all. Another chat is never yours, so this only has to be likely.
+    static func meanYou(_ words: String) -> Bool {
+        let words = Words(words)
+        return you.contains { words.hold(Words($0).list.joined(separator: " ")) }
+    }
+
+    static func forbid(_ words: String) -> Bool {
+        let words = Words(words)
+        return notSend.contains { words.hold(folded($0)) }
+    }
+
     static var all: [String] { Array(send) + notSend.flatMap { $0.split(separator: " ").map(String.init) } }
 
     static func ask(for words: String) -> Bool {
+        if forbid(words) { return false }
         let words = Words(words)
-        if notSend.contains(where: { words.hold(folded($0)) }) { return false }
         let send = Set(send.map(folded))
         return words.list.contains { send.contains($0) }
     }

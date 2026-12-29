@@ -3,7 +3,7 @@ import FridayCore
 extension AppHands {
     /// The name of the open chat, if it is the one with yourself.
     public func chatWithYourself() throws -> String? {
-        try read().items.first { $0.kind == .title && $0.name.hasSuffix("(You)") }?.name
+        try read().items.first { $0.kind == .title && $0.name == Permit.yourself }?.name
     }
 
     /// Types this name in WhatsApp's search and says how the results are built, without names or messages.
