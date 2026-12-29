@@ -270,6 +270,7 @@ struct Part<Content: View>: View {
             }
             if let note { Text(note).font(.note).foregroundStyle(theme.faint).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4) }
         }
+        .layoutValue(key: Columns.IsCard.self, value: true)
     }
 }
 

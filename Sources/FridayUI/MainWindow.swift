@@ -140,6 +140,7 @@ private struct SidebarItem: View {
 /// A page with a name and rows of cards. Its name fades away as you scroll.
 struct Scroller<Content: View>: View {
     @Environment(\.theme) private var theme
+    @Environment(\.isWide) private var isWide
     let name: String
     var about: String?
     @ViewBuilder var content: Content
@@ -148,13 +149,13 @@ struct Scroller<Content: View>: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(name).font(.pageTitle).tracking(-0.4).accessibilityAddTraits(.isHeader)
-                    if let about { Text(about).font(.system(size: 12.5)).foregroundStyle(theme.quiet).fixedSize(horizontal: false, vertical: true) }
+                    Text(name).font(isWide ? .system(size: 28, weight: .semibold) : .pageTitle).tracking(-0.4).accessibilityAddTraits(.isHeader)
+                    if let about { Text(about).font(.system(size: isWide ? 14 : 12.5)).foregroundStyle(theme.quiet).fixedSize(horizontal: false, vertical: true) }
                 }
                 .padding(.leading, 4)
-                content
+                Columns(count: isWide ? 2 : 1) { content }
             }
-            .frame(maxWidth: 560)
+            .frame(maxWidth: isWide ? 1060 : 560)
             .padding(.horizontal, 26)
             .padding(.top, 38)
             .padding(.bottom, 30)
