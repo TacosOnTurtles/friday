@@ -22,7 +22,6 @@ private let everyStep = #"""
     type field "Message" "She said \"hi\" \\o/ 👋"
     see field "Message" = "She said \"hi\" \\o/ 👋"
     ask "Send it now?"
-    confirm "Send this to Maya"
     key "Return"
     see field "Message" = ""
     done "Sent to Maya"
@@ -40,7 +39,6 @@ private let everyStep = #"""
         .type(field: "Message", text: #"She said "hi" \o/ 👋"#),
         .check(.see(Target(.field, "Message"), value: #"She said "hi" \o/ 👋"#)),
         .ask("Send it now?"),
-        .confirm("Send this to Maya"),
         .key(.enter),
         .check(.see(Target(.field, "Message"), value: "")),
         .done("Sent to Maya"),

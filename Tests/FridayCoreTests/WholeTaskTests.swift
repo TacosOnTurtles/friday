@@ -8,7 +8,7 @@ private func runMayaTask(in app: PretendChat) async throws -> RunResult {
     let file = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().appending(path: "plans/message-maya.txt")
     let plan = try Plan(reading: String(contentsOf: file, encoding: .utf8))
-    return await Runner().run(plan, in: app)
+    return await Runner().run(plan, permit: Permit(app: "Chat", people: ["Maya"], actions: [.press, .type]), in: app)
 }
 
 private let message = PretendChat.Sent(to: "Maya", text: "See you at 6")

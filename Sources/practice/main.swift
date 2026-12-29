@@ -20,12 +20,13 @@ do {
     let app = try scene.makeApp()
     print("PRETEND APP: \(scene.about).\n")
 
-    let result = await Runner().run(plan, in: app, report: { line, proof in
+    let result = await Runner().run(plan, permit: Permit(app: "Chat", people: ["Maya"], actions: [.press, .type]), in: app, report: { line, proof in
         print("  ✓ \(line.number). \(line.step)\n       \(proof)")
     })
 
     switch result {
     case .done(let summary): print("\nDone: \(summary)")
+    case .refused(let problems): print("\n✗ Refused: \(problems)")
     case .stopped(let stop): print("\n✗ \(stop)")
     }
     print("\nThe pretend screen now:\n")

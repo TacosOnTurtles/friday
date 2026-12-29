@@ -6,10 +6,14 @@ public struct Stop: Equatable, Sendable {
     public let proven: [Plan.Line]
     /// A step that may have changed something, but wasn't proven.
     public let unproven: Plan.Line?
+    /// What kind of risky thing the unproven step was, if you had said yes to one.
+    public let unprovenRisk: Risk?
 }
 
 public enum RunResult: Equatable, Sendable {
     case done(String)
+    /// The permit doesn't allow this plan, so it never started.
+    case refused(PlanRefused)
     case stopped(Stop)
 }
 
@@ -25,19 +29,33 @@ public struct Runner: Sendable {
         self.pause = pause
     }
 
-    /// `agree` asks you a question; no means stop. `report` hears about each step as it is finished.
+    /// Checks the whole plan against the permit, then each step again just before it runs.
+    ///
+    /// `agree` asks you a question; no answer must come back as no. `report` hears about each finished step.
     public func run(
-        _ plan: Plan, in app: some TargetApp,
-        agree: (String) async -> Bool = { _ in false },
+        _ plan: Plan, permit: Permit, in app: some TargetApp,
+        agree: (Question) async -> Bool = { _ in false },
+        report: (Plan.Line, String) -> Void = { _, _ in }
+    ) async -> RunResult {
+        let problems = permit.problems(with: plan)
+        guard problems.isEmpty else { return .refused(PlanRefused(problems: problems)) }
+        return await follow(plan, permit: permit, in: app, agree: agree, report: report)
+    }
+
+    /// Runs without checking the whole plan first. Each step is still checked.
+    func follow(
+        _ plan: Plan, permit: Permit, in app: some TargetApp,
+        agree: (Question) async -> Bool = { _ in false },
         report: (Plan.Line, String) -> Void = { _, _ in }
     ) async -> RunResult {
         var place: String?
         var proven: [Plan.Line] = []
         var unproven: Plan.Line?
+        var risk: Risk?
 
         for (index, line) in plan.lines.enumerated() {
             func stop(_ why: String) -> RunResult {
-                .stopped(Stop(line: line, why: why, proven: proven, unproven: unproven))
+                .stopped(Stop(line: line, why: why, proven: proven, unproven: unproven, unprovenRisk: unproven == nil ? nil : risk))
             }
             do {
                 try Task.checkCancellation()
@@ -45,8 +63,8 @@ public struct Runner: Sendable {
                 case .done(let summary):
                     report(line, "every check passed")
                     return .done(summary)
-                case .ask(let question), .confirm(let question):
-                    guard await agree(question) else { return stop("you didn't say yes to: \(question)") }
+                case .ask(let question):
+                    guard await agree(Question(risk: nil, description: question)) else { return stop("you didn't say yes to: \(question)") }
                     report(line, "you said yes")
                 case .check(let check):
                     switch try await Checker(limit: limit, pause: pause).check(check, in: app) {
@@ -62,7 +80,13 @@ public struct Runner: Sendable {
                 case .open, .press, .maybePress, .type, .key:
                     // Set first, so that being stopped halfway counts as "may have happened".
                     unproven = line
-                    switch try await act(line.step, place: place, in: app) {
+                    risk = nil
+                    let ask = { (question: Question) in
+                        guard await agree(question) else { return false }
+                        risk = question.risk
+                        return true
+                    }
+                    switch try await act(line.step, permit: permit, place: place, in: app, agree: ask) {
                     case .acted(let note): report(line, note)
                     case .skipped(let note):
                         unproven = nil
@@ -89,44 +113,68 @@ public struct Runner: Sendable {
         case stopped(String, mayHaveHappened: Bool)
     }
 
-    private func act(_ step: Step, place: String?, in app: some TargetApp) async throws -> Act {
+    private func act(
+        _ step: Step, permit: Permit, place: String?, in app: some TargetApp, agree: (Question) async -> Bool
+    ) async throws -> Act {
+        let gate = { (screen: Screen, item: Item) in permit.gate(pressing: item, on: screen, place: place) }
         switch step {
         case .open(let name):
+            if let why = permit.refusal(ofApp: name) { return .stopped(why, mayHaveHappened: false) }
             do { try await app.open(name) } catch let stop as CancellationError { throw stop } catch {
                 return .stopped("opening \(quoted(name)) went wrong: \(error)", mayHaveHappened: true)
             }
             return .acted("opened")
         case .press(let target) where target.kind == .row:
-            return try await pressRow(target, in: app)
+            return try await pressRow(target, permit: permit, in: app)
         case .press(let target):
-            return result(try await Presser(limit: limit, pause: pause).press(target, place: place, in: app))
+            return result(try await Presser(limit: limit, pause: pause).press(target, place: place, in: app, gate: gate, agree: agree))
         case .maybePress(let target):
             let outcome = try await Presser(limit: maybeLimit, pause: pause)
-                .press(target, place: target.kind == .row ? nil : place, in: app)
+                .press(target, place: target.kind == .row ? nil : place, in: app, gate: gate, agree: agree)
             if case .notThere = outcome { return .skipped("not there, so skipped") }
             return result(outcome)
         case .type(let field, let text):
+            if let why = permit.refusal(ofTypingIn: Item(.field, field), place: place) { return .stopped(why, mayHaveHappened: false) }
             let typer = Typer(limit: limit, pause: pause)
             switch try await typer.type(text, field: field, place: place, in: app) {
             case .typed: return .acted("typed")
             case .stopped(let why, let may): return .stopped(why, mayHaveHappened: may)
             }
         case .key(let key):
-            switch try await app.carefulLook() {
-            case .unreadable(let why): return .stopped(why, mayHaveHappened: false)
-            case .screen(let screen):
-                if let why = screen.isNotAt(place) { return .stopped(why, mayHaveHappened: false) }
+            func judge() async throws -> Gate {
+                switch try await app.carefulLook() {
+                case .unreadable(let why): return .refuse(why)
+                case .screen(let screen):
+                    if let why = screen.isNotAt(place) { return .refuse(why) }
+                    return permit.gate(pressing: key, on: screen, place: place)
+                }
+            }
+            let first = try await judge()
+            switch first {
+            case .go: break
+            case .refuse(let why): return .stopped(why, mayHaveHappened: false)
+            case .ask(let question):
+                guard await agree(question) else {
+                    return .stopped("you didn't say yes to: \(question)", mayHaveHappened: false)
+                }
+                try Task.checkCancellation()
+                guard try await judge() == first else {
+                    return .stopped("the screen changed while I was asking, so your yes no longer fits", mayHaveHappened: false)
+                }
             }
             do { try await app.key(key) } catch let stop as CancellationError { throw stop } catch {
                 return .stopped("pressing the key went wrong: \(error)", mayHaveHappened: true)
             }
             return .acted("pressed")
-        case .ask, .confirm, .done, .check:
+        case .ask, .done, .check:
             return .stopped("this step changes nothing", mayHaveHappened: false)
         }
     }
 
-    private func pressRow(_ target: Target, in app: some TargetApp) async throws -> Act {
+    private func pressRow(_ target: Target, permit: Permit, in app: some TargetApp) async throws -> Act {
+        if case .refuse(let why) = permit.gate(pressing: Item(target.kind, target.name), on: Screen([]), place: nil) {
+            return .stopped(why, mayHaveHappened: false)
+        }
         let locator = Locator(limit: limit, pause: pause)
         let outcome: Act
         switch try await locator.bringIntoView(target, in: app) {
@@ -148,7 +196,7 @@ public struct Runner: Sendable {
 
 extension Check {
     /// The title known to be open after this check passed.
-    fileprivate func place(after place: String?) -> String? {
+    func place(after place: String?) -> String? {
         switch self {
         case .see(let target, _): target.kind == .title ? target.name : place
         case .gone(let target): target.kind == .title ? nil : place
@@ -162,7 +210,7 @@ extension Step {
         switch self {
         case .open: true
         case .press(let target), .maybePress(let target): target.kind == .row
-        case .type, .key, .ask, .confirm, .done, .check: false
+        case .type, .key, .ask, .done, .check: false
         }
     }
 }
@@ -173,6 +221,9 @@ extension Stop: CustomStringConvertible {
         var text = "Stopped at \(show(line))\nWhy: \(why)\n"
         if let unproven {
             text += "May have happened, not proven: \(show(unproven))\n"
+            if let unprovenRisk {
+                text += "Look at the app before you try again: it may have happened already (\(unprovenRisk.rawValue)), and a second try could do it twice.\n"
+            }
         }
         if proven.isEmpty {
             text += unproven == nil ? "Nothing was changed." : "Nothing else was changed."

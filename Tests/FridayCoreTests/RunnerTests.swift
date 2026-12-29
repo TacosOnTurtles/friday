@@ -3,13 +3,16 @@ import Testing
 
 @testable import FridayCore
 
+/// These tests are about the runner, so the permit is wide and the whole-plan check is left out.
+private let anyone = Permit(
+    app: "Mail", people: ["Maya", "Tom", "Ana"], actions: [.press, .type, .risky(.send)])
 private let runner = Runner(limit: .seconds(2), pause: .milliseconds(500))
 
 private func run(
-    _ text: String, in app: some TargetApp, agree: (String) async -> Bool = { _ in false }
+    _ text: String, in app: some TargetApp, agree: (Question) async -> Bool = { _ in false }
 ) async throws -> (result: RunResult, heard: [Int]) {
     var heard: [Int] = []
-    let result = await runner.run(try Plan(reading: text), in: app, agree: agree) { line, _ in heard.append(line.number) }
+    let result = await runner.follow(try Plan(reading: text), permit: anyone, in: app, agree: agree) { line, _ in heard.append(line.number) }
     return (result, heard)
 }
 
@@ -26,7 +29,6 @@ private let sendToMaya = """
     see title "Maya"
     type field "Message" "Hi"
     see field "Message" = "Hi"
-    confirm "Send it?"
     press button "Send"
     see field "Message" = ""
     see text "Hi"
@@ -37,7 +39,7 @@ private let sendToMaya = """
     let app = PretendChat(["Ana", "Maya"])
     let (result, heard) = try await run(sendToMaya, in: app, agree: { _ in true })
     #expect(result == .done("Sent"))
-    #expect(heard == Array(1...9))
+    #expect(heard == Array(1...8))
     #expect(app.sent == [PretendChat.Sent(to: "Maya", text: "Hi")])
 }
 
@@ -45,8 +47,8 @@ private let sendToMaya = """
     let app = PretendChat(["Ana", "Maya"])
     let why = try stop(try await run(sendToMaya, in: app).result)
     #expect(why.description == """
-        Stopped at line 5, confirm "Send it?"
-        Why: you didn't say yes to: Send it?
+        Stopped at line 5, press button "Send"
+        Why: you didn't say yes to: May I send? I would press button "Send" in "Maya". It says: "Hi"
         Already done: line 1, press row "Maya"; line 3, type field "Message" "Hi"
         """)
     #expect(app.sent == [])
@@ -113,9 +115,9 @@ private let sendToMaya = """
 }
 
 @Test func beingToldToStopIsReported() async throws {
-    let app = TrickyApp([Item(.button, "Send", id: 1)])
+    let app = TrickyApp([Item(.button, "Pin", id: 1)])
     app.beforePress = { _ in throw CancellationError() }
-    let why = try stop(try await run("press button \"Send\"\ngone button \"Send\"\ndone \"ok\"", in: app).result)
+    let why = try stop(try await run("press button \"Pin\"\ngone button \"Pin\"\ndone \"ok\"", in: app).result)
     #expect(why.why == "it was told to stop")
     #expect(why.unproven?.number == 1)
 }

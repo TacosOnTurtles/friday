@@ -103,8 +103,6 @@ private func readStep(_ line: Substring) throws(BadLine) -> Step {
         return .key(key)
     case (.word("ask"), let rest):
         return .ask(try filled(try onlyQuote(rest, form: #"ask "question""#)))
-    case (.word("confirm"), let rest):
-        return .confirm(try filled(try onlyQuote(rest, form: #"confirm "what will happen""#)))
     case (.word("done"), let rest):
         return .done(try filled(try onlyQuote(rest, form: #"done "summary""#)))
     case (.word("see"), let rest):

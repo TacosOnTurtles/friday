@@ -40,7 +40,6 @@ public enum Step: Equatable, Sendable {
     case type(field: String, text: String)
     case key(Key)
     case ask(String)
-    case confirm(String)
     case done(String)
     case check(Check)
 }
@@ -54,7 +53,7 @@ extension Step {
     var changesSomething: Bool {
         switch self {
         case .open, .press, .maybePress, .type, .key: true
-        case .ask, .confirm, .done, .check: false
+        case .ask, .done, .check: false
         }
     }
 }
@@ -73,7 +72,6 @@ extension Step: CustomStringConvertible {
         case .type(let field, let text): "type field \(quoted(field)) \(quoted(text))"
         case .key(let key): "key \(quoted(key.rawValue))"
         case .ask(let question): "ask \(quoted(question))"
-        case .confirm(let what): "confirm \(quoted(what))"
         case .done(let summary): "done \(quoted(summary))"
         case .check(let check): check.description
         }
