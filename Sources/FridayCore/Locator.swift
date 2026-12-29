@@ -105,7 +105,8 @@ public struct Locator: Sendable {
 
     private func searchBox(_ screen: Screen) -> Item? {
         let boxes = screen.items.filter { $0.kind == .field && mightBe($0.name, "Search") }
-        return boxes.count == 1 ? boxes[0] : nil
+        // One that can't be read can't be searched with, or proven empty after.
+        return boxes.count == 1 && boxes[0].value != nil ? boxes[0] : nil
     }
 
     // MARK: Scrolling
