@@ -20,6 +20,10 @@ The design, the test results behind it and the build order are in [docs/PLAN.md]
 
 This lists some situations in the pretend chat app. Pick one to watch Friday handle it.
 
+    ./practice-window
+
+This opens a real window with made-up chats, for you to click in. Its Send button sends nothing. Friday can't use it yet.
+
 ## Running the tests
 
     ./test

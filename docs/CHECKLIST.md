@@ -1,6 +1,6 @@
 # Checklist
 
-**Next: step 3, real hands in a safe place.** Steps 1 and 2 are done. In the pretend app, Friday can message Maya, asks before it sends, and refuses what its permit doesn't list. It can't touch a real app yet.
+**Next: click around in the practice window (3.1)** with `./practice-window`, then 3.2. All of step 3 is written fresh, with no Freefall parts. Steps 1 and 2 are done. In the pretend app, Friday can message Maya, asks before it sends, and refuses what its permit doesn't list. It can't touch a real app yet.
 
 How we use this list:
 

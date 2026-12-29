@@ -1,0 +1,23 @@
+#!/bin/sh
+# Builds and opens the practice chat window.
+set -eu
+cd "$(dirname "$0")"
+swift build -q --scratch-path .build/practice --product practice-window
+app=".build/Friday Practice.app"
+mkdir -p "$app/Contents/MacOS"
+cp .build/practice/debug/practice-window "$app/Contents/MacOS/practice-window"
+cat > "$app/Contents/Info.plist" <<'P'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>dev.friday.practice</string>
+<key>CFBundleName</key><string>Friday Practice</string>
+<key>CFBundleExecutable</key><string>practice-window</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>0.1</string>
+<key>LSMinimumSystemVersion</key><string>15.0</string>
+<key>NSHighResolutionCapable</key><true/>
+</dict></plist>
+P
+codesign --force --sign - "$app" 2>/dev/null
+[ "${1:-}" = "--build-only" ] || open "$app"
