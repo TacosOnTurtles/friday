@@ -55,9 +55,14 @@ public struct Explorer: Sendable {
                         report(line, proof)
                     })
                     done += steps
-                    if case .done(let summary) = result { return .done(summary, recipe: nil, usedAI: false) }
+                    if case .done(let summary) = result {
+                        guard try await isKept(plan, in: target) else { return .stopped(Self.notKept) }
+                        return .done(summary, recipe: nil, usedAI: false)
+                    }
                     guard case .paused = result else {
                         try Task.checkCancellation()
+                        // If nothing was done yet, it is a fresh start.
+                        if case .stopped(let stop) = result, stop.unproven == nil, done.isEmpty { break }
                         // The app changed. The AI goes on from here, and is told what was done.
                         if case .stopped(let stop) = result { done.append(Self.setback(stop)) }
                         setbacks += 1
@@ -93,6 +98,7 @@ public struct Explorer: Sendable {
                 done += steps
                 switch result {
                 case .done(let summary):
+                    guard try await isKept(plan, in: target) else { return .stopped(Self.notKept) }
                     worked.append(plan)
                     // After a wrong turn, the steps aren't worth repeating.
                     return .done(summary, recipe: setbacks == 0 ? Recipe(said: said, app: app, plans: worked) : nil, usedAI: true)
@@ -110,6 +116,19 @@ public struct Explorer: Sendable {
             }
             return .stopped("it took too many steps")
         } catch is CancellationError { return .stopped("it was told to stop") } catch { return .stopped("\(error)") }
+    }
+
+    private static let notKept = "it looked done, but after I left the box it didn't show any more. Please check it"
+
+    /// Many apps keep what was typed only when you leave the box. So Friday leaves it, and looks at the proof again.
+    private func isKept(_ plan: Plan, in target: some TargetApp) async throws -> Bool {
+        guard try await target.leaveBox() else { return true }
+        guard case .screen(let screen) = try await steady(target) else { return false }
+        return plan.lines.allSatisfy { line in
+            guard case .check(.see(let field, let value?)) = line.step, field.kind == .field, !value.isEmpty else { return true }
+            // The box may be gone, with its words now in the list.
+            return screen.items.contains { $0.value.map(folded) == folded(value) || folded($0.name).contains(folded(value)) }
+        }
     }
 
     /// The reason may hold names from the screen, so the AI gets only its own step back.
@@ -204,6 +223,7 @@ private struct Plain<App: TargetApp>: TargetApp {
     func type(_ text: String, into id: Int) async throws { try await app.type(text, into: id) }
     func clear(_ id: Int) async throws { try await app.clear(id) }
     func key(_ key: Step.Key) async throws { try await app.key(key) }
+    func leaveBox() async throws -> Bool { try await app.leaveBox() }
     func scroll(_ direction: ScrollDirection) async throws { try await app.scroll(direction) }
     var now: Duration { app.now }
     func wait(_ time: Duration) async throws { try await app.wait(time) }

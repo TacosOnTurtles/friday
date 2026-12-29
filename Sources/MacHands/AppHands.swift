@@ -267,6 +267,16 @@ public final class AppHands {
         try send(key: CGKeyCode(key == .enter ? kVK_Return : kVK_Escape))
     }
 
+    /// With Tab, which never sends. In a big text box Tab would be typed, and those keep their words anyway.
+    public func leaveBox() async throws -> Bool {
+        try stop.check()
+        guard isUnknown, let pid, isInFront(), let box = try Element.app(pid).element("AXFocusedUIElement"),
+            let role = try box.value("AXRole") as? String, role == "AXTextField" || role == "AXComboBox"
+        else { return false }
+        try send(key: CGKeyCode(kVK_Tab))
+        return true
+    }
+
     private func focus(_ id: Int) throws -> Element {
         let (field, item) = try stillThere(id)
         guard item.kind == .field else { throw NothingDone("it isn't a box to type in") }
