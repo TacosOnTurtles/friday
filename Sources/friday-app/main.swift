@@ -219,6 +219,7 @@ func doWhatYouSaid() async {
         var tasks: SavedTasks?
         do { tasks = try savedTasks() } catch { print("  I couldn't read the saved tasks, so I'll ask the AI. To start again: ./friday forget all") }
 
+        if tasks?.list.isEmpty == false { print("  Looking... To stop me, move the mouse or press Esc twice.") }
         watch.takeMouse()
         let start = ContinuousClock.now
         guard let known = try await tasks?.find(said, app: "Chat", in: hands) else { return try await askTheAI(said, hands, tasks) }
