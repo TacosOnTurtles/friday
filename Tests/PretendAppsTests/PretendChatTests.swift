@@ -177,3 +177,11 @@ extension PretendChat {
     #expect(app.sent == [])
     #expect(app.screen.items.first { $0.name == "Message" }?.value == "Hi")
 }
+
+@Test func thePracticeWindowHasTheHardCases() {
+    let names = PretendChat.forPracticeWindow().rowNames
+    #expect(names.count > 50)
+    #expect(names.filter { $0 == "Alex" }.count == 2)
+    #expect(names.filter { $0 == "Maya" }.count == 1)
+    #expect((names.firstIndex(of: "Maya") ?? 0) > 30, "Maya should start off the screen")
+}
