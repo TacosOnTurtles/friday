@@ -42,7 +42,7 @@ The small steps are in [CHECKLIST.md](CHECKLIST.md). What was learned from Freef
     open "App"
     press KIND "name"
     maybe press KIND "name"
-    type FIELD "name" "text"
+    type field "name" "text"
     key "Return"
     ask "question"
     confirm "what will happen"
@@ -60,7 +60,8 @@ What the study of Freefall changed:
 - **Scrolling and searching are the runner's job.** The plan names the chat, and the runner looks on screen, then scrolls, then searches.
 - **Two matches always stop.** The runner asks which one, and never picks.
 - **The parts that change are blanks**, such as the person and the message, so a saved plan works for someone else.
-- **The whole plan is read and checked before the first step runs.**
+- **The whole plan is read and checked before the first step runs.** It must end with `done`, so a plan that was cut off never starts.
+- **The only keys are Return and Escape** for now. Any other key is refused.
 - **Typed text may not contain a Tab or a new line.** Either one can jump to another field or send early.
 
 ## What was measured
