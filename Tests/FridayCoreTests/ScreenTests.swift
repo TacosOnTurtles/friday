@@ -62,3 +62,10 @@ func aNameCannotAddALine(name: String) {
         #expect(Item(.row, name).description == "row \"\(name)\"")
     }
 }
+
+@Test func twoThingsWithOneNameAreStillTwoThings() {
+    let first = Item(.row, "Maya", id: 1)
+    let second = Item(.row, "Maya", id: 2)
+    #expect(first != second)
+    #expect(first.description == second.description)
+}

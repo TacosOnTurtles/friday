@@ -17,6 +17,9 @@ public struct Screen: Equatable, Sendable {
 public struct Item: Equatable, Sendable {
     public enum Kind: String, CaseIterable, Sendable {
         case text, button, row, field
+        /// The heading of what is open, such as the name above a chat.
+        /// It is not `text`, because a message can say anything.
+        case title
     }
 
     public var kind: Kind
@@ -24,11 +27,15 @@ public struct Item: Equatable, Sendable {
     /// What it holds, such as the words typed in a field.
     /// `nil` means it never holds anything. `""` means it is empty now.
     public var value: String?
+    /// Which real thing this is. Two rows can both be called Maya, but they
+    /// never share an id. `nil` means there is nothing here to press or type in.
+    public var id: Int?
 
-    public init(_ kind: Kind, _ name: String, value: String? = nil) {
+    public init(_ kind: Kind, _ name: String, value: String? = nil, id: Int? = nil) {
         self.kind = kind
         self.name = name
         self.value = value
+        self.id = id
     }
 }
 
