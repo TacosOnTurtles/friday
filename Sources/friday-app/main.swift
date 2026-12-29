@@ -1,4 +1,4 @@
-// Friday with real hands, in the practice window and Calculator only.
+// Friday with real hands, in the practice window, Calculator and Notes only.
 // Start it with ./friday, so that the Mac asks about Friday and not about the Terminal.
 
 import AppKit
@@ -34,8 +34,11 @@ struct Place: Sendable {
     static let practice = Place(app: .practice, url: practiceApp, guide: .chat)
     static let calculator = Place(app: .calculator, url: URL(filePath: "/System/Applications/Calculator.app"), guide: .calculator)
 
+    static let notes = Place(app: .notes, url: URL(filePath: "/System/Applications/Notes.app"), guide: .notes)
+
     static func meant(by words: String) -> Place {
-        AppGuide.meant(by: words).app == calculator.name ? .calculator : .practice
+        let app = AppGuide.meant(by: words).app
+        return [calculator, notes].first { $0.name == app } ?? .practice
     }
 
     func hands(_ stop: StopSignal) -> AppHands { AppHands(app, at: url, stop: stop) }
@@ -277,7 +280,8 @@ func askTheAI(_ said: String, _ place: Place, _ hands: AppHands, _ tasks: SavedT
             watch.takeMouse()
             guard case .done = await run(plan, permit: Permit(yourWords: yours, plan: plan, app: place.name), in: place), var tasks else { return }
             guard let task = tasks.learn(said, plan: plan, app: place.name, replacing: old) else {
-                if place.name == Place.calculator.name { return }
+                // Only messages have blanks to fill, so far.
+                if place.name != Place.practice.name { return }
                 return print("Not saved: this one needs the AI to choose the words each time.")
             }
             do {
@@ -287,6 +291,32 @@ func askTheAI(_ said: String, _ place: Place, _ hands: AppHands, _ tasks: SavedT
             return
         }
     }
+}
+
+/// Writes 10 new notes with the real app. No AI, so only the hands and eyes are tested.
+func tenNotes() async {
+    let ends = ["Buy milk and eggs", "Call the bank at 3", "It's \"done\"", "Café, naïve, Zoë", "नमस्ते", "50% off / 2 for 1", "Ideas: one, two, three", "🎂 on Friday", "teh quick brwon fox", "A longer note, to see that nothing is lost when there is more than one line of words in the window"]
+    var right = 0
+    for (place, end) in ends.enumerated() {
+        let text = "Friday test \(place + 1). \(end)"
+        let quote = Step.type(field: "Note", text: text).description.dropFirst("type field \"Note\" ".count)
+        let lines = "open \"Notes\"\nsee button \"New Note\"\npress button \"New Note\"\nsee field \"Note\" = \"\"\ntype field \"Note\" \(quote)\nsee field \"Note\" = \(quote)\ndone \"ok\""
+        let start = ContinuousClock.now
+        guard let plan = try? Plan(reading: lines), case .done = await run(plan, permit: Permit(app: "Notes", actions: [.press, .type]), in: .notes, quiet: true) else { break }
+        print("  ✓ \(text)  (\(seconds(since: start)))")
+        right += 1
+    }
+    print("\n\(right) of \(ends.count) notes hold exactly the right words.")
+}
+
+/// Writes down how the Notes window is built. Your notes are left out.
+func lookAtNotes() async {
+    print("Waiting for the Notes window. If you don't see it, click Notes in the Dock.")
+    do {
+        let about = try await AppHands.describe(.notes, at: Place.notes.url)
+        try about.write(to: lastSent.deletingLastPathComponent().appending(path: "notes-window.txt"), atomically: true, encoding: .utf8)
+        print(about)
+    } catch { print("I couldn't read it: \(error)") }
 }
 
 let calculatorWindow = lastSent.deletingLastPathComponent().appending(path: "calculator-window.txt")
@@ -373,7 +403,7 @@ guard isAllowed() else {
     print("Friday can't read or press anything yet. First run: ./friday allow")
     exit(1)
 }
-if command != "look", command != "calculator", AppCount.App(rawValue: command) == nil, !watch.start() {
+if command != "look", command != "calculator", command != "notes-look", AppCount.App(rawValue: command) == nil, !watch.start() {
     print("I can't see the Esc key, so you couldn't stop me. I won't start.")
     exit(1)
 }
@@ -381,6 +411,8 @@ switch command {
 case "look": await look()
 case "calculator": await lookAtCalculator()
 case "sums": await tenSums()
+case "notes-look": await lookAtNotes()
+case "notes-ten": await tenNotes()
 case "do": await doWhatYouSaid()
 case "whatsapp", "notes":
     do {
