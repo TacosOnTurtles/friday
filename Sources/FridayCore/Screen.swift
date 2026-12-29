@@ -63,13 +63,20 @@ func quoted(_ text: String) -> String {
         case "\n": out += "\\n"
         case "\t": out += "\\t"
         default:
-            switch scalar.properties.generalCategory {
-            case .control, .lineSeparator, .paragraphSeparator:
+            if isControl(scalar) {
                 out += "\\u{\(String(scalar.value, radix: 16))}"
-            default:
+            } else {
                 out.unicodeScalars.append(scalar)
             }
         }
     }
     return out + "\""
+}
+
+/// Tabs, new lines of every sort, and other characters that act instead of showing.
+func isControl(_ scalar: Unicode.Scalar) -> Bool {
+    switch scalar.properties.generalCategory {
+    case .control, .lineSeparator, .paragraphSeparator: true
+    default: false
+    }
 }

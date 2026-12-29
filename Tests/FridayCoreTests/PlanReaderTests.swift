@@ -99,3 +99,47 @@ func aBadLineIsRefused(line: String, reason: String) {
         line 3: unknown step "fly"
         """)
 }
+
+// MARK: Rules for the whole plan
+
+@Test(arguments: [
+    #"open "Chat""#, #"press row "Maya""#, #"maybe press button "Not now""#,
+    #"type field "Message" "Hi""#, #"key "Return""#,
+])
+func aStepThatChangesSomethingNeedsACheckRightAfterIt(step: String) {
+    let reason = "line 1: this step has no check after it; add a see or gone line"
+    #expect(problems("\(step)\ndone \"ok\"") == reason)
+    #expect(problems("\(step)\nask \"Go on?\"\nsee row \"Maya\"\ndone \"ok\"") == reason)
+    #expect(problems("\(step)\npress row \"Tom\"\nsee title \"Tom\"\ndone \"ok\"") == reason)
+    #expect(problems("\(step)\nsee row \"Maya\"\ndone \"ok\"") == "")
+    #expect(problems("\(step)\ngone row \"Maya\"\ndone \"ok\"") == "")
+}
+
+/// A Tab jumps to another field and a new line can send too early.
+@Test(arguments: ["\t", "\n", "\r", "\u{2028}", "\u{2029}", "\u{85}", "\u{b}", "\u{1b}"])
+func typedTextCannotHoldATabOrANewLine(bad: String) {
+    let plan = "\(Step.type(field: "Message", text: "Hi\(bad)there"))\nsee field \"Message\"\ndone \"ok\""
+    #expect(problems(plan) == "line 1: typed text can't hold a Tab, a new line or another control character")
+}
+
+@Test func aRawTabInTypedTextIsRefusedToo() {
+    #expect(problems("type field \"Message\" \"Hi\tthere\"\nsee field \"Message\"\ndone \"ok\"").contains("a Tab"))
+}
+
+@Test func aPlanThatWasCutOffIsRefused() {
+    #expect(problems("press row \"Maya\"\nsee title \"Maya\"") == "line 2: the plan must end with done")
+    #expect(problems("done \"ok\"\nsee row \"Maya\"\ndone \"ok\"") == "line 1: done must be the last line")
+}
+
+@Test(arguments: ["", "\n  \n"])
+func anEmptyPlanIsRefused(text: String) {
+    #expect(problems(text) == "line 1: the plan is empty")
+}
+
+@Test func badLinesAndBrokenRulesAreNamedTogetherInOrder() {
+    #expect(problems("press row \"Maya\"\ndone \"ok\"\nfly") == """
+        line 1: this step has no check after it; add a see or gone line
+        line 2: done must be the last line
+        line 3: unknown step "fly"
+        """)
+}

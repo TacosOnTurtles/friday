@@ -41,6 +41,23 @@ public enum Step: Equatable, Sendable {
     case gone(Target)
 }
 
+extension Step {
+    var isCheck: Bool {
+        switch self {
+        case .see, .gone: true
+        case .open, .press, .maybePress, .type, .key, .ask, .confirm, .done: false
+        }
+    }
+
+    /// Whether it does something to the app, so its result must be checked.
+    var changesSomething: Bool {
+        switch self {
+        case .open, .press, .maybePress, .type, .key: true
+        case .ask, .confirm, .done, .see, .gone: false
+        }
+    }
+}
+
 extension Target: CustomStringConvertible {
     public var description: String { "\(kind.rawValue) \(quoted(name))" }
 }
