@@ -60,6 +60,11 @@ public final class PretendChat {
     /// Every message that was sent, so a test can prove that none was.
     public private(set) var sent: [Sent] = []
 
+    /// What is typed but not sent, in chats that have any.
+    public var drafts: [Sent] {
+        chats.filter { !$0.draft.isEmpty }.map { Sent(to: $0.name, text: $0.draft) }
+    }
+
     /// How long the app takes to react to a press or to show search results.
     /// Until then the old screen stays, as in a slow real app.
     public var delay: Duration = .zero

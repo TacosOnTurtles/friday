@@ -1,0 +1,7 @@
+open "Chat"
+see field "Search"
+press row "Maya"
+see title "Maya"
+type field "Message" "See you at 6"
+see field "Message" = "See you at 6"
+done "Your message to Maya is typed. It isn't sent."
