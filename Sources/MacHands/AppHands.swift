@@ -132,6 +132,19 @@ public final class AppHands {
         throw NothingDone("it showed no window")
     }
 
+    /// For finding out why an unknown app didn't work: how its window is built, without your words.
+    public static func describeOther(_ app: InstalledApp) async throws -> String {
+        guard let allowed = AllowedApp.other(app) else { throw NothingDone("I never touch that") }
+        let hands = AppHands(allowed, at: app.url, stop: StopSignal())
+        try await hands.open(app.name)
+        var left = 3000
+        let start = ContinuousClock.now
+        let node = try hands.window().node(&left)
+        let windowTime = ContinuousClock.now - start
+        let menus = try Element.app(hands.pid ?? 0).menuItems().count
+        return "window \(windowTime), all \(ContinuousClock.now - start), \(3000 - left) things, \(menus) commands\n" + Discreet.outline(node)
+    }
+
     public func read() throws -> Screen {
         try stop.check()
         var left = 3000

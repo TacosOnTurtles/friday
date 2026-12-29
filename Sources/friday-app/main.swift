@@ -517,6 +517,9 @@ case "look": await look()
 case "calculator": await lookAtCalculator()
 case "sums": await tenSums()
 case "notes-look": await lookAt(.notes)
+case "app-look":
+    guard let app = InstalledApp.all().first(where: { $0.name == rest.joined(separator: " ") }) else { print("There is no app with that name."); break }
+    do { print(try await AppHands.describeOther(app)) } catch { print("\(error)") }
 case "whatsapp-look": await lookAt(.whatsapp)
 case "whatsapp-ten": await tenDrafts()
 case "notes-ten": await tenNotes()

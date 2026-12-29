@@ -3,7 +3,7 @@
 set -eu
 cd "$(dirname "$0")"
 case "${1:-}" in
-  allow | do | tasks | forget | update | sent | brain | look | calculator | sums | notes-look | notes-ten | whatsapp-look | whatsapp-ten | whatsapp | notes | esc | message | send | ten | --build-only) ;;
+  allow | do | tasks | forget | update | sent | brain | look | calculator | sums | notes-look | notes-ten | whatsapp-look | whatsapp-ten | app-look | whatsapp | notes | esc | message | send | ten | --build-only) ;;
   *)
     echo "  ./friday allow      ask the Mac to let Friday read and press (once)"
     echo "  ./friday do \"tell Maya I'll be late\"    say it in your own words"
