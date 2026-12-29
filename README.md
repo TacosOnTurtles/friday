@@ -22,7 +22,11 @@ This lists some situations in the pretend chat app. Pick one to watch Friday han
 
     ./practice-window
 
-This opens a real window with made-up chats, for you to click in. Its Send button sends nothing. Friday can't use it yet.
+This opens a real window with made-up chats, for you to click in. Its Send button sends nothing.
+
+    ./friday
+
+This lists what Friday can do in that window with real hands, once you allow it. It can't reach any other app. To stop it, press Esc twice or move the mouse.
 
 ## Running the tests
 

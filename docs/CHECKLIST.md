@@ -1,6 +1,6 @@
 # Checklist
 
-**Next: click around in the practice window (3.1)** with `./practice-window`, then 3.2. All of step 3 is written fresh, with no Freefall parts. Steps 1 and 2 are done. In the pretend app, Friday can message Maya, asks before it sends, and refuses what its permit doesn't list. It can't touch a real app yet.
+**Next: turn on Accessibility for Friday** with `./friday allow`, then try 3.2 to 3.7. The code for them is written. The practice window has used Friday's hands on itself (`practice-window --check-hands plans`) and passed, but Friday hasn't yet worked in it from outside. All of step 3 is written fresh, with no Freefall parts.
 
 How we use this list:
 
@@ -46,7 +46,7 @@ A *permit* is the list of what one task may touch: the app, the person, the acti
 
 *Accessibility* is the Mac's way for one app to read and press another app's buttons, with your permission.
 
-- [ ] **3.1 Practice app ◆.** A real window we own, with a long chat list and two people with one name. Its Send button sends nothing. *Done when: you can click around in it.*
+- [x] **3.1 Practice app ◆.** A real window we own, with a long chat list and two people with one name. Its Send button sends nothing. *Done when: you can click around in it.*
 - [ ] **3.2 An app that keeps its permission ◆.** Signed the same way every time. *Done when: a rebuild doesn't ask for permission again.*
 - [ ] **3.3 Read a real window ◆.** *Done when: the practice app comes out as the same plain list as in 1.2.*
 - [ ] **3.4 Press and type for real ◆.** *Done when: it checks the right app is in front just before typing.*

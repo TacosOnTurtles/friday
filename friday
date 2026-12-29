@@ -1,0 +1,46 @@
+#!/bin/sh
+# Builds, signs and starts Friday. It can reach the practice window only.
+set -eu
+cd "$(dirname "$0")"
+case "${1:-}" in
+  allow | look | message | send | ten | --build-only) ;;
+  *)
+    echo "  ./friday allow      ask the Mac to let Friday read and press (once)"
+    echo "  ./friday look       show how Friday sees the practice window"
+    echo "  ./friday message    type a message to Maya, without sending"
+    echo "  ./friday send       the same, then ask you, then send"
+    echo "  ./friday ten        type it 10 times in a row"
+    echo
+    echo "To stop Friday: press Esc twice, or move the mouse."
+    exit 2 ;;
+esac
+./practice-window --build-only
+swift build -q --scratch-path .build/practice --product friday-app
+app="$PWD/.build/Friday.app"
+new=.build/practice/debug/friday-app
+# The Mac remembers a permission by the signature, so always sign with the same Apple certificate.
+if ! cmp -s "$new" .build/friday-app.signed || ! codesign --verify "$app" 2>/dev/null; then
+  who=$(security find-identity -v -p codesigning | awk '/"Apple Development/ {print $2; exit}')
+  [ -n "$who" ] || { echo "No Apple Development certificate on this Mac, so Friday can't keep its permission." >&2; exit 1; }
+  mkdir -p "$app/Contents/MacOS"
+  cp "$new" "$app/Contents/MacOS/friday-app"
+  cat > "$app/Contents/Info.plist" <<'P'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>dev.friday.app</string>
+<key>CFBundleName</key><string>Friday</string>
+<key>CFBundleExecutable</key><string>friday-app</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>0.1</string>
+<key>LSMinimumSystemVersion</key><string>15.0</string>
+<key>LSUIElement</key><true/>
+</dict></plist>
+P
+  codesign --force --sign "$who" --options runtime "$app" 2>/dev/null || { echo "Signing didn't work." >&2; exit 1; }
+  cp "$new" .build/friday-app.signed
+fi
+[ "$1" = "--build-only" ] && exit 0
+# Started this way, Friday has its own permission instead of borrowing the Terminal's.
+tty=$(tty) || { echo "Run this in a Terminal." >&2; exit 1; }
+open -n -W --stdin "$tty" --stdout "$tty" --stderr "$tty" "$app" --args $$ "$PWD/.build/Friday Practice.app" "$PWD/plans" "$1"

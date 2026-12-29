@@ -15,6 +15,8 @@ let package = Package(
         // Reads and presses real windows. Mac only.
         .target(name: "MacHands", dependencies: ["FridayCore"]),
         .executableTarget(name: "practice-window", dependencies: ["FridayCore", "MacHands", "PretendApps"]),
+        // Friday itself. For now it works in the practice window only.
+        .executableTarget(name: "friday-app", dependencies: ["FridayCore", "MacHands"]),
         .testTarget(name: "FridayCoreTests", dependencies: ["FridayCore", "PretendApps"], exclude: ["FreefallCases"]),
         .testTarget(name: "MacHandsTests", dependencies: ["FridayCore", "MacHands"]),
         .testTarget(name: "PretendAppsTests", dependencies: ["FridayCore", "PretendApps"]),
