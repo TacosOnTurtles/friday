@@ -1,0 +1,83 @@
+import AVFoundation
+import FluidAudio
+import Foundation
+import FridayCore
+
+/// Turns speech into text. Samples are 16,000 per second, one channel.
+public protocol Ears: Sendable {
+    var name: String { get }
+    /// Gets everything ready. The first time that can be a download; `progress` is 0 to 1.
+    func load(_ progress: @escaping @Sendable (Double) -> Void) async throws
+    func words(in samples: [Float]) async throws -> String
+}
+
+/// Parakeet Redux: 25 European languages, on this device.
+public actor ParakeetEars: Ears {
+    public nonisolated let name = "Parakeet"
+    private var manager: AsrManager?
+
+    public init() {}
+
+    public static var isHere: Bool { AsrModels.modelsExist(at: AsrModels.defaultCacheDirectory(for: .redux), version: .redux) }
+
+    public func load(_ progress: @escaping @Sendable (Double) -> Void) async throws {
+        guard manager == nil else { return }
+        let models = try await AsrModels.downloadAndLoad(version: .redux, progressHandler: { progress($0.fractionCompleted) })
+        let new = AsrManager(config: .default)
+        try await new.loadModels(models)
+        manager = new
+    }
+
+    public func words(in samples: [Float]) async throws -> String {
+        try await load { _ in }
+        guard let manager, samples.count >= 4800 else { return "" }
+        var state = try TdtDecoderState(decoderLayers: await manager.decoderLayerCount)
+        // It wants at least a second; the rest is silence.
+        let padded = samples + Array(repeating: 0, count: max(8000, 20800 - samples.count))
+        return try await manager.transcribe(padded, decoderState: &state).text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
+
+/// Turns text into speech: samples and how many there are per second.
+public protocol Mouth: Sendable {
+    func load(_ progress: @escaping @Sendable (Double) -> Void) async throws
+    func say(_ text: String, voice: String, speed: Double) async throws -> (samples: [Float], rate: Double)
+}
+
+/// Kokoro, on this device.
+public actor KokoroMouth: Mouth {
+    private var manager: KokoroAneManager?
+
+    public init() {}
+
+    /// The voices to pick from, best first.
+    public static let voices: [(id: String, name: String, about: String)] = [
+        ("af_heart", "Heart", "Warm, American"), ("af_bella", "Bella", "Bright, American"), ("af_nicole", "Nicole", "Soft, American"), ("am_michael", "Michael", "Calm, American"),
+        ("am_fenrir", "Fenrir", "Deep, American"), ("bf_emma", "Emma", "Clear, British"), ("bm_george", "George", "Steady, British"),
+    ]
+
+    public func load(_ progress: @escaping @Sendable (Double) -> Void) async throws {
+        guard manager == nil else { return }
+        let new = KokoroAneManager(version: .v3)
+        try await new.initialize(prewarm: .stages)
+        progress(1)
+        manager = new
+    }
+
+    public func say(_ text: String, voice: String, speed: Double) async throws -> (samples: [Float], rate: Double) {
+        try await load { _ in }
+        guard let manager else { return ([], 24000) }
+        let result = try await manager.synthesizeDetailed(text: text, voice: voice, speed: Float(speed))
+        return (result.samples, Double(result.sampleRate))
+    }
+}
+
+/// Samples at another speed, such as 24,000 to 16,000 per second.
+public func resampled(_ samples: [Float], from: Double, to: Double) -> [Float] {
+    guard from != to, !samples.isEmpty else { return samples }
+    let count = Int(Double(samples.count) * to / from)
+    return (0..<count).map { place in
+        let at = Double(place) * from / to, low = Int(at)
+        return low + 1 < samples.count ? samples[low] + (samples[low + 1] - samples[low]) * Float(at - Double(low)) : samples[samples.count - 1]
+    }
+}
