@@ -12,9 +12,11 @@ public struct Entry: Codable, Equatable, Identifiable, Sendable {
     public var date = Date()
     public var seconds: Double
     public var usedAI: Bool
+    /// How it was done. Older entries don't say.
+    public var way: Approach?
 
-    public init(said: String, app: String, ending: Ending, words: String, seconds: Double, usedAI: Bool) {
-        (self.said, self.app, self.ending, self.words, self.seconds, self.usedAI) = (said, app, ending, words, seconds, usedAI)
+    public init(said: String, app: String, ending: Ending, words: String, seconds: Double, usedAI: Bool, way: Approach? = nil) {
+        (self.said, self.app, self.ending, self.words, self.seconds, self.usedAI, self.way) = (said, app, ending, words, seconds, usedAI, way)
     }
 }
 
