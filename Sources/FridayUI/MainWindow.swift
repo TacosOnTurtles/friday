@@ -77,7 +77,7 @@ private struct Sidebar: View {
         }
         .padding(.horizontal, 8)
         // Room for the window's three buttons.
-        .padding(.top, 44)
+        .padding(.top, model.isFullScreen ? 14 : 44)
         .padding(.bottom, 11)
         .frame(width: 180)
         .floating(16, isSide: true)
