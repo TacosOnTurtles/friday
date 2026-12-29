@@ -18,7 +18,9 @@ struct Home: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Spacer(minLength: 20).frame(maxHeight: isWide ? 140 : isAtRest ? 48 : 26)
+            // At rest the star itself is in the middle of the free space. As much room above it as the greeting takes below.
+            if isAtRest { Spacer(minLength: isWide ? 70 : 44) } else { Spacer(minLength: 20).frame(maxHeight: isWide ? 140 : 26) }
+            if isAtRest { Color.clear.frame(height: isWide ? 66 : 40).layoutPriority(-1) }
             Button { model.burst += 1 } label: {
                 LivingStar(model.bar == .hidden ? .listening("") : model.bar, light: theme.light, voice: model.voice, size: starSize, burst: model.burst)
                     .background { if !theme.isNight { NightPatch(size: starSize * (isAtRest ? 0.61 : 0.67)) } }
