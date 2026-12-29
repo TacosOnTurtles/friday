@@ -1,0 +1,638 @@
+import Charts
+import FridayCore
+import StarUI
+import SwiftUI
+
+// MARK: Learned
+
+struct LearnedPage: View {
+    @Environment(\.theme) private var theme
+    let model: AppModel
+    @State private var sure = false
+
+    var body: some View {
+        Scroller(name: "Learned", about: "What worked once, Friday can do again without AI: faster, and at no cost.") {
+            if model.learned.isEmpty {
+                Nothing(title: "Nothing learned yet", about: "Ask Friday for something. When every step is proven, it is kept here by itself.")
+            } else {
+                ForEach(Dictionary(grouping: model.learned, by: \.app).sorted { $0.key < $1.key }, id: \.key) { app, tasks in
+                    Part(app) {
+                        ForEach(tasks) { task in
+                            Row(task.words) { Button("Forget") { model.act.forget(task) }.buttonStyle(SoftButton()) }
+                        }
+                    }
+                }
+                Text("A gap like ___ or ‹who› is filled with your new words. Names and messages are never kept here.").font(.note).foregroundStyle(theme.faint).padding(.leading, 4)
+                Button("Forget everything") { sure = true }.buttonStyle(SoftButton(tone: theme.bad))
+                    .confirmationDialog("Forget everything Friday has learned?", isPresented: $sure) {
+                        Button("Forget everything", role: .destructive, action: model.act.forgetAll)
+                    } message: { Text("It will ask the AI again the next time.") }
+            }
+        }
+    }
+}
+
+// MARK: Activity
+
+struct ActivityPage: View {
+    @Environment(\.theme) private var theme
+    let model: AppModel
+
+    var body: some View {
+        Scroller(name: "Activity", about: "What you asked for, and how it went. Only on this Mac.") {
+            if model.history.isEmpty {
+                Nothing(title: model.settings.keepsHistory ? "All quiet" : "History is off", about: model.settings.keepsHistory ? "Everything Friday does for you shows up here." : "You can turn it on in Privacy.")
+            } else {
+                summary
+                ForEach(days, id: \.0) { day, entries in
+                    Part(day.formatted(.dateTime.weekday(.wide).day().month(.wide))) { ForEach(entries) { line($0) } }
+                }
+                Button("Clear history", action: model.act.clearHistory).buttonStyle(SoftButton(tone: theme.bad))
+            }
+        }
+    }
+
+    private var days: [(Date, [Entry])] {
+        Dictionary(grouping: model.history) { Calendar.current.startOfDay(for: $0.date) }.map { ($0.key, Array($0.value.reversed())) }.sorted { $0.0 > $1.0 }
+    }
+
+    private var summary: some View {
+        let done = model.history.filter { $0.ending == .done }
+        return HStack(spacing: 12) {
+            Figure(number: "\(done.count)", of: "of \(model.history.count) done")
+            Figure(number: "\(done.filter { !$0.usedAI }.count)", of: "without AI")
+            Figure(number: (done.map(\.seconds).reduce(0, +) / Double(max(1, done.count))).formatted(.number.precision(.fractionLength(1))) + " s", of: "each, on average")
+        }
+    }
+
+    private func line(_ entry: Entry) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: entry.ending == .done ? "checkmark" : entry.ending == .unanswered ? "questionmark" : "stop.fill")
+                .font(.system(size: 9, weight: .heavy)).foregroundStyle(tone(entry)).frame(width: 22, height: 22).background(tone(entry).opacity(0.15), in: .circle)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(entry.said).font(.rowTitle).fixedSize(horizontal: false, vertical: true)
+                Text(entry.words).font(.note).foregroundStyle(theme.quiet).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 8)
+            VStack(alignment: .trailing, spacing: 3) {
+                Text(entry.date.formatted(date: .omitted, time: .shortened)).font(.note).foregroundStyle(theme.quiet)
+                Text("\(entry.seconds.formatted(.number.precision(.fractionLength(1)))) s\(entry.usedAI ? "" : ", no AI")").font(.system(size: 11.5).monospacedDigit()).foregroundStyle(theme.faint)
+            }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 12)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func tone(_ entry: Entry) -> Color {
+        switch entry.ending {
+        case .done: theme.good
+        case .stopped, .cannot: theme.bad
+        case .unanswered: theme.warn
+        }
+    }
+}
+
+struct Figure: View {
+    @Environment(\.theme) private var theme
+    let number: String, of: String
+
+    var body: some View {
+        Card(padding: 16) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(number).font(.system(size: 26, weight: .semibold).monospacedDigit()).tracking(-0.6).lineLimit(1).minimumScaleFactor(0.7)
+                Text(of).font(.note).foregroundStyle(theme.quiet)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: Usage
+
+struct UsagePage: View {
+    @Environment(\.theme) private var theme
+    let model: AppModel
+
+    var body: some View {
+        Scroller(name: "Usage", about: "What is left of your Claude plan, and what Friday itself uses.") {
+            if let use = model.planUse {
+                HStack(spacing: 12) {
+                    if let window = use.fiveHours { Ring(name: "5 hours", window: window) }
+                    if let window = use.week { Ring(name: "This week", window: window) }
+                }
+                Text("From Claude, \(use.asOf.formatted(.relative(presentation: .named))). It covers everything you use Claude for, and is updated each time Friday asks Claude.")
+                    .font(.note).foregroundStyle(theme.faint).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4)
+            } else if model.settings.brain == "claude-plan" {
+                Card(padding: 16) { Text("Claude says how much is used with each answer. Ask Friday something new, and it shows here.").font(.system(size: 13)).foregroundStyle(theme.quiet) }
+            }
+            if model.spending.isEmpty {
+                Nothing(title: "Friday hasn't used any AI yet", about: "What it has learned runs without AI and costs nothing.")
+            } else {
+                chart
+                Part("By brain, last 30 days", note: model.settings.brain == "claude-plan" ? "With your Claude plan you pay nothing extra. The amount is what the same work would cost with an API key." : "The amounts are worked out from each company's price list. Your bill is what counts.") {
+                    ForEach(brains, id: \.0) { name, spent in
+                        Row(name, "\(spent.calls) requests, \(short(spent.tokensIn)) tokens in, \(short(spent.tokensOut)) out") {
+                            Text(spent.isPriced ? spent.dollars.formatted(.currency(code: "USD")) : "Price unknown").font(.system(size: 13.5, weight: .medium).monospacedDigit()).foregroundStyle(theme.quiet)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func short(_ count: Int) -> String { count.formatted(.number.notation(.compactName).locale(Locale(identifier: "en_US"))) }
+
+    private var recent: [Spent] { model.spending.filter { $0.day > Date.now.addingTimeInterval(-30 * 86400) } }
+
+    private var brains: [(String, Spent)] {
+        Dictionary(grouping: recent, by: \.brain).map { name, all in
+            var sum = Spent(day: .now, brain: name)
+            for one in all { sum.calls += one.calls; sum.tokensIn += one.tokensIn; sum.tokensOut += one.tokensOut; sum.dollars += one.dollars; sum.isPriced = sum.isPriced && one.isPriced }
+            return (name, sum)
+        }.sorted { $0.1.calls > $1.1.calls }
+    }
+
+    private var chart: some View {
+        let today = Calendar.current.startOfDay(for: .now)
+        let days = (0..<14).compactMap { Calendar.current.date(byAdding: .day, value: $0 - 13, to: today) }
+        let calls = days.map { day in (day, model.spending.filter { $0.day == day }.map(\.calls).reduce(0, +)) }
+        return Card(padding: 16) {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Requests to the AI").font(.rowTitle)
+                Chart(calls, id: \.0) { day, count in
+                    BarMark(x: .value("Day", day, unit: .day), y: .value("Requests", count), width: .ratio(0.55))
+                        .foregroundStyle(day == today ? theme.glow : theme.glow.opacity(0.4)).cornerRadius(4)
+                }
+                .chartXAxis { AxisMarks(values: .stride(by: .day, count: 3)) { AxisValueLabel(format: .dateTime.day().month(.abbreviated)).foregroundStyle(theme.faint) } }
+                .chartYAxis { AxisMarks(values: .automatic(desiredCount: 3)) { AxisGridLine().foregroundStyle(theme.line); AxisValueLabel().foregroundStyle(theme.faint) } }
+                .frame(height: 130)
+            }
+        }
+    }
+}
+
+/// How much of a limit is used, drawn as light around the star.
+private struct Ring: View {
+    @Environment(\.theme) private var theme
+    let name: String
+    let window: PlanUse.Window
+
+    var body: some View {
+        let used = min(1, max(0, window.used)), tone = used > 0.9 ? theme.bad : used > 0.7 ? theme.warn : theme.glow
+        let isOver = window.resets < .now
+        Card(padding: 18) {
+            HStack(spacing: 16) {
+                ZStack {
+                    Circle().stroke(theme.well, lineWidth: 7)
+                    Circle().trim(from: 0, to: isOver ? 0 : used).stroke(tone, style: StrokeStyle(lineWidth: 7, lineCap: .round)).rotationEffect(.degrees(-90))
+                        .shadow(color: theme.isNight ? tone.opacity(0.5) : .clear, radius: 5)
+                    Star().fill(tone).frame(width: 16, height: 16)
+                }
+                .frame(width: 62, height: 62)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(name).font(.note).foregroundStyle(theme.quiet)
+                    Text(isOver ? "Reset" : "\(Int((used * 100).rounded()))% used").font(.system(size: 20, weight: .semibold).monospacedDigit()).tracking(-0.4)
+                    Text(isOver ? "The next answer brings new numbers" : "Resets \(window.resets.formatted(.relative(presentation: .named)))").font(.note).foregroundStyle(theme.faint).lineLimit(2)
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: Look and feel
+
+struct GeneralPage: View {
+    @Environment(\.theme) private var theme
+    @Bindable var model: AppModel
+
+    var body: some View {
+        Scroller(name: "Look and feel") {
+            VStack(alignment: .leading, spacing: 9) {
+                Text("Appearance").font(.system(size: 13, weight: .semibold)).foregroundStyle(theme.quiet).padding(.leading, 4)
+                HStack(spacing: 12) {
+                    ForEach(Settings.Look.allCases, id: \.self) { look in LookCard(look: look, light: model.settings.star.light, isOn: model.settings.look == look) { model.settings.look = look } }
+                }
+            }
+            VStack(alignment: .leading, spacing: 9) {
+                Text("Your star").font(.system(size: 13, weight: .semibold)).foregroundStyle(theme.quiet).padding(.leading, 4)
+                Card(padding: 14) {
+                    HStack(spacing: 0) { ForEach(StarColor.allCases) { color in StarSwatch(color: color, isOn: model.settings.star == color) { model.settings.star = color }.frame(maxWidth: .infinity) } }
+                }
+                Text("Amber always means Friday asks you something, green that it is done, and red that it stopped.").font(.note).foregroundStyle(theme.faint).padding(.leading, 4)
+            }
+            Part("Star bar") {
+                HStack(spacing: 14) {
+                    ForEach(Settings.Place.allCases, id: \.self) { place in ScreenCard(place: place, isOn: model.settings.barPlace == place) { model.settings.barPlace = place } }
+                    Spacer()
+                }.padding(16)
+                SwitchRow("Show in screen sharing", "Off: the bar asks to be left out of calls and recordings. Not every app follows that.", isOn: $model.settings.showsWhenSharing)
+                SwitchRow("Sounds", "A soft tone when it starts to listen, when it is done and when it asks.", isOn: $model.settings.sounds)
+            }
+            Part("Mac") {
+                SwitchRow("Open at login", "Friday waits in the menu bar.", isOn: $model.settings.startsAtLogin)
+            }
+        }
+    }
+}
+
+/// A tiny picture of the window in that look.
+private struct LookCard: View {
+    @Environment(\.theme) private var theme
+    let look: Settings.Look, light: Light, isOn: Bool
+    let pick: () -> Void
+
+    var body: some View {
+        Button(action: pick) {
+            VStack(spacing: 9) {
+                ZStack {
+                    if look == .auto {
+                        small(Theme(light: light, isNight: false))
+                        small(Theme(light: light, isNight: true)).mask { GeometryReader { space in Path { path in
+                            path.move(to: CGPoint(x: space.size.width, y: 0)); path.addLine(to: CGPoint(x: space.size.width, y: space.size.height)); path.addLine(to: CGPoint(x: 0, y: space.size.height)); path.closeSubpath()
+                        } } }
+                    } else { small(Theme(light: light, isNight: look == .night)) }
+                }
+                .frame(height: 96).clipShape(.rect(cornerRadius: 14, style: .continuous))
+                .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(isOn ? theme.glow : theme.line, lineWidth: isOn ? 2 : 1) }
+                Text(look == .auto ? "Like the Mac" : look == .night ? "Night" : "Day").font(.system(size: 12.5, weight: isOn ? .semibold : .medium)).foregroundStyle(isOn ? theme.words : theme.quiet)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+
+    private func small(_ look: Theme) -> some View {
+        look.ground
+            .overlay { RadialGradient(colors: [look.light.color(look.isNight ? 0.5 : 0.55), .clear], center: .init(x: 0.62, y: 0.12), startRadius: 0, endRadius: 80) }
+            .overlay(alignment: .leading) { look.side.frame(width: 34).overlay(alignment: .topLeading) { VStack(alignment: .leading, spacing: 5) { ForEach(0..<4, id: \.self) { _ in Capsule().fill(look.faint.opacity(0.5)).frame(width: 18, height: 3) } }.padding(8).padding(.top, 8) } }
+            .overlay { VStack(spacing: 10) { Star().fill(look.isNight ? .white : look.glow).frame(width: 15, height: 15); Capsule().fill(look.card).overlay { Capsule().strokeBorder(look.line) }.frame(width: 72, height: 12) }.offset(x: 17) }
+    }
+}
+
+private struct StarSwatch: View {
+    @Environment(\.theme) private var theme
+    let color: StarColor, isOn: Bool
+    let pick: () -> Void
+
+    var body: some View {
+        Button(action: pick) {
+            VStack(spacing: 8) {
+                ZStack {
+                    Circle().fill(Color(.sRGB, red: 0.035, green: 0.05, blue: 0.085))
+                    Circle().fill(RadialGradient(colors: [color.light.color(0.75), color.light.color(0.12), .clear], center: .center, startRadius: 0, endRadius: 25))
+                    Star().fill(.white).frame(width: 20, height: 20)
+                }
+                .frame(width: 50, height: 50)
+                .overlay { Circle().strokeBorder(isOn ? theme.glow : .clear, lineWidth: 2).padding(-4) }
+                Text(color.name).font(.system(size: 12, weight: isOn ? .semibold : .medium)).foregroundStyle(isOn ? theme.words : theme.quiet)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+/// Where the bar goes, shown on a small screen.
+private struct ScreenCard: View {
+    @Environment(\.theme) private var theme
+    let place: Settings.Place, isOn: Bool
+    let pick: () -> Void
+
+    var body: some View {
+        Button(action: pick) {
+            HStack(spacing: 12) {
+                RoundedRectangle(cornerRadius: 8, style: .continuous).fill(LinearGradient(colors: [theme.light.color(0.55), theme.light.color(0.2)], startPoint: .topLeading, endPoint: .bottomTrailing)).frame(width: 76, height: 48)
+                    .overlay(alignment: place == .bottom ? .bottom : .top) {
+                        HStack(spacing: 3) { Star().fill(.white).frame(width: 6, height: 6); Capsule().fill(.white.opacity(0.7)).frame(width: 14, height: 2) }
+                            .padding(.horizontal, 5).frame(height: 10).background(Color(.sRGB, red: 0.035, green: 0.05, blue: 0.085), in: .capsule).padding(5)
+                    }
+                    .overlay { RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(isOn ? theme.glow : theme.line, lineWidth: isOn ? 2 : 1) }
+                Text(place == .bottom ? "Bottom" : "Top").font(.system(size: 13, weight: isOn ? .semibold : .medium)).foregroundStyle(isOn ? theme.words : theme.quiet)
+            }
+            .padding(.trailing, 14).contentShape(.rect)
+        }
+        .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+// MARK: Voice
+
+struct VoicePage: View {
+    @Environment(\.theme) private var theme
+    @Bindable var model: AppModel
+
+    var body: some View {
+        Scroller(name: "Voice", about: "Hearing and speaking happen on this Mac, unless you pick a voice service.") {
+            if let ready = model.speechReady, ready < 1 {
+                Card(padding: 16) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Getting its ears and voice ready").font(.rowTitle)
+                        ProgressView(value: ready).tint(theme.glow)
+                        Text("About 670 MB, once. After that it works without internet.").font(.note).foregroundStyle(theme.quiet)
+                    }
+                }
+            } else if model.speechReady == nil {
+                Part("Set up") { Row("Get ears and a voice", model.speechTrouble ?? "About 670 MB, once. After that it works without internet.") { Button("Download", action: model.act.getSpeech).buttonStyle(GlowButton(small: true)) } }
+            }
+            Part("Hearing you") {
+                SwitchRow("Listen for \u{201C}Hey Friday\u{201D}", "\u{201C}Hello Friday\u{201D} works too. The day Friday is ignored. Off: the microphone opens only while you hold \(model.settings.talkKey.text).", isOn: $model.settings.heyFriday)
+                Row("Microphone") { Pick(options: [(nil, "Like the Mac")] + model.microphones.map { (Optional($0.id), $0.name) }, value: $model.settings.microphone) }
+                Row("Speech to text", model.settings.ears == .parakeet ? "Parakeet, on this Mac: fast, for English and 24 more European languages." : "The Mac's own, on this Mac: for Hindi, Marathi and many more.") {
+                    Choice(options: [(Settings.Ears.parakeet, "Parakeet"), (.apple, "Apple")], value: $model.settings.ears)
+                }
+                if model.settings.ears == .apple {
+                    Row("Language") { Pick(options: [("en-IN", "English (India)"), ("en-US", "English (US)"), ("en-GB", "English (UK)"), ("hi-IN", "Hindi"), ("mr-IN", "Marathi"), ("es-ES", "Spanish"), ("fr-FR", "French"), ("de-DE", "German")], value: $model.settings.language) }
+                }
+            }
+            Part("Only my voice", note: "This helps against the TV and other people. It isn't a lock: a good recording of you could pass.") {
+                if model.knowsMyVoice { SwitchRow("Follow only my voice", isOn: $model.settings.onlyMyVoice) }
+                Row(model.knowsMyVoice ? "Your voice is saved" : "Teach it your voice", "Read a few sentences, about 20 seconds. It is kept as numbers on this Mac; the sound isn't.") {
+                    if let part = model.learningVoice { ProgressView(value: part).tint(theme.glow).frame(width: 110) } else {
+                        Button(model.knowsMyVoice ? "Do it again" : "Start", action: model.act.learnMyVoice).buttonStyle(SoftButton())
+                    }
+                }
+            }
+            Part("Friday's voice") {
+                Row("Speak answers") { Choice(options: [(Settings.Speaks.voiceOnly, "When I talk"), (.always, "Always"), (.never, "Never")], value: $model.settings.speaks) }
+                Row("From", source) {
+                    Pick(options: [(.kokoro, "Kokoro, on this Mac"), (.mac, "The Mac's voice")] + voiceServices, value: $model.settings.mouth)
+                }
+                if !model.voices.isEmpty {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 168), spacing: 10)], spacing: 10) {
+                        ForEach(model.voices, id: \.id) { voice in
+                            VoiceCard(name: voice.name, about: voice.about, isOn: model.settings.voice == voice.id, isPlaying: model.playing == voice.id) {
+                                model.settings.voice = voice.id
+                                model.act.testVoice(voice.id)
+                            }
+                        }
+                    }.padding(14)
+                }
+                Row("Speed") {
+                    HStack(spacing: 10) {
+                        Slider(value: $model.settings.speed, in: 0.7...1.5).frame(width: 150).tint(theme.glow).accessibilityLabel("Speed")
+                        Text(model.settings.speed.formatted(.number.precision(.fractionLength(1))) + "×").font(.system(size: 12.5).monospacedDigit()).foregroundStyle(theme.quiet).frame(width: 34, alignment: .trailing)
+                    }
+                }
+            }
+        }
+    }
+
+    private var voiceServices: [(Settings.Mouth, String)] {
+        model.services.filter { $0.job == .voice && $0.isReady }.compactMap { service in Settings.Mouth(rawValue: service.id).map { ($0, service.name) } }
+    }
+
+    private var source: String {
+        switch model.settings.mouth {
+        case .kokoro: "Nothing leaves this Mac."
+        case .mac: "Nothing leaves this Mac."
+        case .elevenLabs, .huggingFace: "What Friday says is sent to them. If that fails, Kokoro takes over."
+        }
+    }
+}
+
+private struct VoiceCard: View {
+    @Environment(\.theme) private var theme
+    let name: String, about: String, isOn: Bool, isPlaying: Bool
+    let pick: () -> Void
+    @State private var over = false
+
+    var body: some View {
+        Button(action: pick) {
+            HStack(spacing: 11) {
+                Image(systemName: isPlaying ? "waveform" : "play.fill").font(.system(size: isPlaying ? 13 : 10, weight: .bold)).symbolEffect(.variableColor.iterative, isActive: isPlaying)
+                    .foregroundStyle(isOn ? theme.onGlow : theme.glow).frame(width: 30, height: 30).background(isOn ? theme.glow : theme.glow.opacity(0.15), in: .circle)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(name).font(.rowTitle)
+                    Text(about).font(.system(size: 11.5)).foregroundStyle(theme.quiet)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(10)
+            .background(isOn ? theme.glow.opacity(0.10) : over ? theme.hover : .clear, in: .rect(cornerRadius: 12, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(isOn ? theme.glow.opacity(0.65) : theme.line, lineWidth: 1) }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain).onHover { over = $0 }.accessibilityAddTraits(isOn ? .isSelected : []).accessibilityHint("Plays a sample")
+    }
+}
+
+// MARK: Brain
+
+struct BrainPage: View {
+    @Environment(\.theme) private var theme
+    @Bindable var model: AppModel
+
+    var body: some View {
+        Scroller(name: "Brain and keys", about: "The brain writes the plan. It never presses anything itself: Friday does, and checks each step.") {
+            ServiceList(name: "Brain", services: model.services.filter { $0.job == .brain }, picked: model.settings.brain, model: model) { model.settings.brain = $0 }
+            ServiceList(name: "Voice services", services: model.services.filter { $0.job == .voice }, picked: model.settings.mouth.rawValue, model: model) { id in
+                if let mouth = Settings.Mouth(rawValue: id) { model.settings.mouth = mouth }
+            }
+            Text("Keys are kept in this Mac's Keychain, never in a file. You pay each company for your own use.").font(.note).foregroundStyle(theme.faint).padding(.leading, 4)
+        }
+    }
+}
+
+private struct ServiceList: View {
+    let name: String, services: [Service], picked: String
+    let model: AppModel
+    let pick: (String) -> Void
+
+    var body: some View {
+        if !services.isEmpty { Part(name) { ForEach(services) { service in ServiceRow(service: service, isOn: service.id == picked, model: model) { pick(service.id) } } } }
+    }
+}
+
+private struct ServiceRow: View {
+    @Environment(\.theme) private var theme
+    let service: Service, isOn: Bool
+    let model: AppModel
+    let pick: () -> Void
+    @State private var isOpen = false
+    @State private var key = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                Button(action: { if service.isReady { pick() } else { isOpen.toggle() } }) {
+                    ZStack {
+                        Circle().strokeBorder(isOn ? theme.glow : theme.faint.opacity(0.6), lineWidth: 1.5)
+                        if isOn { Star().fill(theme.glow).frame(width: 12, height: 12) }
+                    }.frame(width: 22, height: 22).contentShape(.circle.inset(by: -6))
+                }.buttonStyle(.plain).accessibilityLabel("Use \(service.name)").accessibilityAddTraits(isOn ? .isSelected : [])
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(service.name).font(.rowTitle)
+                    Text(service.about).font(.note).foregroundStyle(theme.quiet)
+                }
+                Spacer(minLength: 8)
+                state
+                Button(isOpen ? "Close" : service.needsKey && !service.hasKey ? "Add key" : "Details") { isOpen.toggle() }.buttonStyle(SoftButton())
+            }
+            if isOpen {
+                VStack(alignment: .leading, spacing: 10) {
+                    Label { Text(service.sends).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "arrow.up.right.circle").foregroundStyle(theme.warn) }
+                        .font(.note).foregroundStyle(theme.quiet)
+                    if service.needsKey {
+                        if service.hasKey {
+                            Button("Remove key") { model.act.removeKey(service.id) }.buttonStyle(SoftButton(tone: theme.bad))
+                        } else {
+                            HStack(spacing: 8) {
+                                SecureField("", text: $key, prompt: Text("Paste your key").foregroundStyle(theme.faint)).textFieldStyle(.plain).font(.system(size: 13))
+                                    .padding(.horizontal, 12).frame(height: 32).background(theme.well, in: .rect(cornerRadius: 9, style: .continuous))
+                                Button("Save and test") { model.act.saveKey(service.id, key.trimmingCharacters(in: .whitespacesAndNewlines)); key = "" }.buttonStyle(GlowButton(small: true)).disabled(key.isEmpty)
+                            }
+                        }
+                    }
+                    if case .failed(let why) = service.check { Text(why).font(.note).foregroundStyle(theme.bad).fixedSize(horizontal: false, vertical: true) }
+                }
+                .padding(.leading, 34)
+                .transition(.opacity)
+            }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 12)
+        .animation(.easeOut(duration: 0.16), value: isOpen)
+    }
+
+    @ViewBuilder private var state: some View {
+        switch service.check {
+        case .checking: ProgressView().controlSize(.small)
+        case .works: Label("Works", systemImage: "checkmark").font(.note).foregroundStyle(theme.good)
+        case .failed: Label("Didn't work", systemImage: "exclamationmark").font(.note).foregroundStyle(theme.bad)
+        case .none: EmptyView()
+        }
+    }
+}
+
+// MARK: Safety
+
+struct SafetyPage: View {
+    @Environment(\.theme) private var theme
+    @Bindable var model: AppModel
+
+    var body: some View {
+        Scroller(name: "Safety") {
+            Part("What the Mac allows") {
+                ForEach(Permission.allCases) { one in
+                    HStack(spacing: 14) {
+                        Image(systemName: one.icon).font(.system(size: 15, weight: .medium)).foregroundStyle(theme.glow).frame(width: 26)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(one.name).font(.rowTitle)
+                            Text(one.why).font(.note).foregroundStyle(theme.quiet).fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer(minLength: 12)
+                        if model.permissions[one] == true { Label("On", systemImage: "checkmark").font(.system(size: 12.5, weight: .medium)).foregroundStyle(theme.good) } else {
+                            Button("Turn on") { model.act.allow(one) }.buttonStyle(SoftButton())
+                        }
+                    }.padding(.horizontal, 16).padding(.vertical, 12)
+                }
+            }
+            Part("Before it acts", note: "These can't be turned off: Friday always asks before it sends, and it never deletes, pays or signs in for you.") {
+                Row("Wait for my answer", "No answer means no.") { Choice(options: [(15, "15 s"), (30, "30 s"), (60, "1 min")], value: $model.settings.answerSeconds) }
+            }
+            Part("Stopping") {
+                Row("Press Esc twice", "Always on, in every app.") { Image(systemName: "lock.fill").font(.system(size: 12)).foregroundStyle(theme.faint).accessibilityLabel("Can't be changed") }
+                SwitchRow("Stop when I move the mouse", "So you and Friday never work against each other.", isOn: $model.settings.mouseStops)
+            }
+            Part("Leave these apps alone", note: "On top of these, Friday never touches terminals, code editors, password managers or System Settings.") {
+                ForEach(model.settings.blockedApps.sorted { $0.value < $1.value }, id: \.key) { id, name in
+                    Row(name) { Button("Allow again") { model.settings.blockedApps[id] = nil }.buttonStyle(SoftButton()) }
+                }
+                Row(model.settings.blockedApps.isEmpty ? "None yet" : "Add another") {
+                    Menu("Add an app") {
+                        ForEach(model.apps.filter { model.settings.blockedApps[$0.id] == nil }, id: \.id) { app in Button(app.name) { model.settings.blockedApps[app.id] = app.name } }
+                    }.menuStyle(.button).buttonStyle(SoftButton()).menuIndicator(.hidden).fixedSize()
+                }
+            }
+        }
+    }
+}
+
+// MARK: Privacy
+
+struct PrivacyPage: View {
+    @Environment(\.theme) private var theme
+    @Bindable var model: AppModel
+    @State private var shows = false
+
+    var body: some View {
+        let brain = model.services.first { $0.id == model.settings.brain }
+        Scroller(name: "Privacy") {
+            Card(padding: 20) {
+                VStack(alignment: .leading, spacing: 16) {
+                    side("Goes to \(brain?.name ?? "the AI")", "arrow.up.right", theme.warn, ["Your words", "Names of an app's own buttons and boxes"] + (model.permissions[.screen] == true ? ["One picture of a window when it is stuck, with private things covered"] : []))
+                    Hairline().padding(.leading, -16)
+                    side("Stays on this Mac", "lock.fill", theme.good, ["Your voice", "Names of people, notes and lists that you didn't say", "What is typed in a box", "Passwords"])
+                }
+            }
+            Part("Last request", note: model.lastSent == nil ? nil : "Nothing else was sent with it.") {
+                Row("See exactly what was sent", model.lastSent == nil ? "Nothing has been sent yet." : nil) { Button(shows ? "Hide" : "Show") { shows.toggle() }.buttonStyle(SoftButton()).disabled(model.lastSent == nil) }
+                if shows, let sent = model.lastSent {
+                    ScrollView { Text(sent).font(.system(size: 11.5, design: .monospaced)).foregroundStyle(theme.quiet).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(16) }.frame(height: 260)
+                }
+            }
+            Part("What Friday remembers") {
+                SwitchRow("Learn what worked", "So it can be repeated without AI. Names and messages are left out.", isOn: $model.settings.learns)
+                SwitchRow("Keep a history", "What you asked for and how it went.", isOn: $model.settings.keepsHistory)
+            }
+        }
+    }
+
+    private func side(_ title: String, _ icon: String, _ tone: Color, _ items: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label(title, systemImage: icon).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(tone)
+            ForEach(items, id: \.self) { Text($0).font(.system(size: 13)).foregroundStyle(theme.words.opacity(0.85)) }
+        }.accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: Shortcuts
+
+struct ShortcutsPage: View {
+    @Environment(\.theme) private var theme
+    @Bindable var model: AppModel
+
+    var body: some View {
+        Scroller(name: "Shortcuts", about: "They work in every app.") {
+            Part("Keys") {
+                Row("Talk", "Hold it while you speak, and let go when you are done.") { KeyRecorder(shortcut: $model.settings.talkKey, recording: model.act.recordKeys) }
+                Row("Open Friday") { KeyRecorder(shortcut: $model.settings.openKey, recording: model.act.recordKeys) }
+                Row("Stop", "Can't be changed, so it always works.") { Keys(text: "Esc  Esc") }
+            }
+            Part("Say") {
+                Row("\u{201C}Hey Friday\u{201D}", "Then what you want, in one go.") { EmptyView() }
+                Row("\u{201C}Yes\u{201D} or \u{201C}No\u{201D}", "When it asks you something. Only a clear yes counts.") { EmptyView() }
+                Row("\u{201C}Stop\u{201D}", "While it works, if it listens for \u{201C}Hey Friday\u{201D}.") { EmptyView() }
+            }
+        }
+    }
+}
+
+struct Keys: View {
+    @Environment(\.theme) private var theme
+    let text: String
+    var body: some View {
+        Text(text).font(.system(size: 13, weight: .medium)).padding(.horizontal, 12).frame(height: 28).background(theme.well, in: .rect(cornerRadius: 8, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(theme.line) }
+    }
+}
+
+// MARK: About
+
+struct AboutPage: View {
+    @Environment(\.theme) private var theme
+    let model: AppModel
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Spacer()
+            LivingStar(light: theme.light, size: 190).background { if !theme.isNight { NightPatch(size: 170) } }
+            Text("Friday").font(.display).tracking(-0.7)
+            Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.1")").font(.system(size: 13)).foregroundStyle(theme.quiet)
+            Text("An AI writes the plan once. Friday does it, checks every step, and remembers what worked.").font(.system(size: 14)).foregroundStyle(theme.quiet).multilineTextAlignment(.center).frame(maxWidth: 380).padding(.top, 8)
+            Button("Go through setup again") { model.isSetUp = false }.buttonStyle(SoftButton()).padding(.top, 14)
+            Spacer()
+            Text("Hearing and voice: FluidAudio (Apache 2.0), Parakeet (CC BY 4.0), Kokoro (Apache 2.0)").font(.system(size: 11)).foregroundStyle(theme.faint).padding(.bottom, 24)
+        }.frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}

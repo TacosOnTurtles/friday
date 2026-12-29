@@ -18,12 +18,12 @@ public struct AllowedApp: Sendable {
     public static let whatsapp = AllowedApp(name: "WhatsApp", bundleID: "net.whatsapp.WhatsApp", isStrict: true)
 
     /// Some apps don't name what Friday needs, or show more than it should see.
-    func tidied(_ window: Node<Element>) -> Node<Element> {
+    func tidied(_ window: Node<Element>, known: [Element: String] = [:]) -> Node<Element> {
         switch bundleID {
         case Self.calculator.bundleID: CalculatorWindow.named(window)
         case Self.notes.bundleID: NotesWindow.onlyWhatIsNeeded(window)
         case Self.whatsapp.bundleID: WhatsAppWindow.onlyWhatIsNeeded(window)
-        default: isPrepared ? window : OtherWindow.named(window)
+        default: isPrepared ? window : OtherWindow.named(window) { known[$0] }
         }
     }
 
@@ -62,6 +62,9 @@ public final class AppHands {
     private var yourName: String?
     /// What Friday just sent, and how many messages like it were there before.
     private var sent: (words: String, before: Int)?
+    /// Names that a picture gave to buttons without one.
+    private var learned: [Element: String] = [:]
+    private var numbered: [Int: Element] = [:]
     /// Your last yes. It is used up by one press.
     private var approved: (who: String, what: String)?
 
@@ -190,6 +193,7 @@ public final class AppHands {
 
     public func pressNow(_ id: Int) throws {
         let (element, item) = try stillThere(id)
+        if item.name.hasPrefix(OtherWindow.unnamedButton) { throw NothingDone("I don't know what this button does") }
         if isStrict, item.kind != .row { try getReadyToSend(item) }
         try stop.check()
         if item.kind == .row, !isStrict {
@@ -228,7 +232,7 @@ public final class AppHands {
         var left = 200
         var node = try? element.node(&left)
         // The box in Notes has no name of its own, so it gets one here too.
-        if let plain = node, case .app(let app, _) = home { node = app.tidied(plain) }
+        if let plain = node, case .app(let app, _) = home { node = app.tidied(plain, known: learned) }
         let now = node.map { WindowReader.read($0) }?.first?.item
         // Alone, a box without a name can't know its number.
         if isUnknown, let now, now.kind == .field, item.name.hasPrefix(OtherWindow.unnamed), now.name.hasPrefix(OtherWindow.unnamed) { return (element, item) }
@@ -285,6 +289,28 @@ public final class AppHands {
         else { return false }
         try send(key: CGKeyCode(kVK_Tab))
         return true
+    }
+
+    public func picture(_ mayShow: @escaping @Sendable (String) -> Bool) async throws -> Data? {
+        guard isUnknown, let pid else { return nil }
+        numbered = [:]
+        var marks: [Int: CGRect] = [:], covers: [CGRect] = []
+        for (element, item) in shown.values {
+            guard item.kind != .menuitem, let frame = try? element.frame() else { continue }
+            if item.kind == .button, item.name.hasPrefix(OtherWindow.unnamedButton), let number = Int(item.name.split(separator: " ").last ?? "") {
+                numbered[number] = element
+                marks[number] = frame
+            } else if item.kind == .field || item.kind == .password || !mayShow(item.name) { covers.append(frame) }
+        }
+        guard !marks.isEmpty else { return nil }
+        let window = try window()
+        var left = 3000
+        covers += try window.node(&left).pictures()
+        return try await Picture.take(pid: pid, frame: window.frame() ?? .zero, covering: covers, numbering: marks, mayShow: mayShow)
+    }
+
+    public func call(_ names: [Int: String]) {
+        for (number, name) in names { if let element = numbered[number] { learned[element] = name } }
     }
 
     private func focus(_ id: Int) throws -> Element {

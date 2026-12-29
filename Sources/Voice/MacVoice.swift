@@ -1,0 +1,95 @@
+import AVFoundation
+import FridayCore
+import Speech
+import Synchronization
+
+/// The Mac's own voice. Always there, so Friday never falls silent.
+public final class MacMouth: Mouth {
+    public init() {}
+    public func load(_ progress: @escaping @Sendable (Double) -> Void) async throws { progress(1) }
+
+    public static func voices() -> [(id: String, name: String, about: String)] {
+        AVSpeechSynthesisVoice.speechVoices().filter { ["en", "hi", "mr"].contains($0.language.prefix(2)) && !$0.voiceTraits.contains(.isNoveltyVoice) }
+            .sorted { ($0.quality.rawValue, $1.name) > ($1.quality.rawValue, $0.name) }.prefix(12)
+            .map { ($0.identifier, $0.name, "\(Locale.current.localizedString(forIdentifier: $0.language) ?? $0.language)") }
+    }
+
+    public func say(_ text: String, voice: String, speed: Double) async throws -> (samples: [Float], rate: Double) {
+        let speaker = AVSpeechSynthesizer()
+        let words = AVSpeechUtterance(string: text)
+        words.voice = AVSpeechSynthesisVoice(identifier: voice) ?? AVSpeechSynthesisVoice(language: "en-IN") ?? AVSpeechSynthesisVoice(language: "en-US")
+        words.rate = min(AVSpeechUtteranceMaximumSpeechRate, AVSpeechUtteranceDefaultSpeechRate * Float(1 + (speed - 1) * 0.35))
+        let sound = Mutex<(samples: [Float], rate: Double, isOver: Bool)>(([], 22050, false))
+        return try await withCheckedThrowingContinuation { (go: CheckedContinuation<(samples: [Float], rate: Double), any Error>) in
+            speaker.write(words) { buffer in
+                guard let buffer = buffer as? AVAudioPCMBuffer else { return }
+                let whole: (samples: [Float], rate: Double)? = sound.withLock { sound in
+                    guard !sound.isOver else { return nil }
+                    // An empty piece is the end.
+                    if buffer.frameLength == 0 {
+                        sound.isOver = true
+                        return (sound.samples, sound.rate)
+                    }
+                    sound.rate = buffer.format.sampleRate
+                    let count = Int(buffer.frameLength)
+                    if let data = buffer.floatChannelData?[0] { sound.samples += UnsafeBufferPointer(start: data, count: count) }
+                    else if let data = buffer.int16ChannelData?[0] { sound.samples += UnsafeBufferPointer(start: data, count: count).map { Float($0) / 32768 } }
+                    return nil
+                }
+                if let whole {
+                    withExtendedLifetime(speaker) {}
+                    if whole.samples.isEmpty { go.resume(throwing: VoiceTrouble("The Mac's voice said nothing")) } else { go.resume(returning: whole) }
+                }
+            }
+        }
+    }
+}
+
+/// The Mac's own speech to text, kept on this Mac. For Hindi, Marathi and others that Parakeet lacks.
+public struct AppleEars: Ears {
+    public let name = "Apple"
+    let language: String
+
+    public init(language: String) { self.language = language }
+
+    public func load(_ progress: @escaping @Sendable (Double) -> Void) async throws {
+        let allowed = await withCheckedContinuation { go in SFSpeechRecognizer.requestAuthorization(answer(go)) }
+        guard allowed else { throw VoiceTrouble("Speech Recognition is off for Friday in System Settings, Privacy & Security") }
+        guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: language)), recognizer.supportsOnDeviceRecognition else {
+            throw VoiceTrouble("This Mac can't hear \(Locale.current.localizedString(forIdentifier: language) ?? language) without internet. Add it under System Settings, Keyboard, Dictation")
+        }
+        progress(1)
+    }
+
+    public func words(in samples: [Float]) async throws -> String {
+        guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: language)), recognizer.supportsOnDeviceRecognition,
+            let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16000, channels: 1, interleaved: false),
+            let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count))
+        else { throw VoiceTrouble("This Mac can't hear that language without internet") }
+        buffer.frameLength = AVAudioFrameCount(samples.count)
+        samples.withUnsafeBufferPointer { from in buffer.floatChannelData![0].update(from: from.baseAddress!, count: samples.count) }
+        let request = SFSpeechAudioBufferRecognitionRequest()
+        // Never to Apple's servers.
+        request.requiresOnDeviceRecognition = true
+        request.shouldReportPartialResults = false
+        request.contextualStrings = ["Friday", "Hey Friday", "WhatsApp"]
+        request.append(buffer)
+        request.endAudio()
+        return try await withCheckedThrowingContinuation { go in
+            let once = Once(go)
+            _ = recognizer.recognitionTask(with: request) { result, error in
+                if let result, result.isFinal { once.end(.success(result.bestTranscription.formattedString)) }
+                // "No speech" is not a failure.
+                else if let error { once.end((error as NSError).code == 1110 ? .success("") : .failure(error)) }
+            }
+        }
+    }
+}
+
+private func answer(_ go: CheckedContinuation<Bool, Never>) -> @Sendable (SFSpeechRecognizerAuthorizationStatus) -> Void { { go.resume(returning: $0 == .authorized) } }
+
+private final class Once: Sendable {
+    private let go: Mutex<CheckedContinuation<String, any Error>?>
+    init(_ go: CheckedContinuation<String, any Error>) { self.go = Mutex(go) }
+    func end(_ result: Result<String, any Error>) { go.withLock { let one = $0; $0 = nil; return one }?.resume(with: result) }
+}

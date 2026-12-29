@@ -13,6 +13,8 @@ public struct Privacy: Sendable {
     }
 
     public func mayShow(_ name: String) -> Bool {
+        // The AI chose this name itself, from a picture without private things.
+        if name.hasSuffix(Helper.mark) { return true }
         let plain = folded(name)
         guard plain.contains(where: \.isLetter), name.count <= 80 else { return false }
         if ownNames.contains(plain) || mightBe(said, name) { return true }

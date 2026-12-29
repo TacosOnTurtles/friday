@@ -5,6 +5,17 @@ public protocol Brain: Sendable {
     /// Said to you, so you always know which one is in use.
     var name: String { get }
     func answer(system: String, prompt: String) async throws -> BrainAnswer
+    /// With one PNG picture. Not every brain can see.
+    func answer(system: String, prompt: String, picture: Data) async throws -> BrainAnswer
+}
+
+extension Brain {
+    public func answer(system: String, prompt: String, picture: Data) async throws -> BrainAnswer { throw CantSee() }
+}
+
+public struct CantSee: Error, CustomStringConvertible {
+    public let description = "this AI can't look at pictures"
+    public init() {}
 }
 
 public struct BrainAnswer: Equatable, Sendable {
@@ -13,6 +24,8 @@ public struct BrainAnswer: Equatable, Sendable {
     public var tokensOut: Int
     /// What it would cost at the API's prices, if known.
     public var dollars: Double?
+    /// How full your plan is, if the answer said so.
+    public var planUse: PlanUse?
 
     public init(text: String, tokensIn: Int = 0, tokensOut: Int = 0, dollars: Double? = nil) {
         self.text = text

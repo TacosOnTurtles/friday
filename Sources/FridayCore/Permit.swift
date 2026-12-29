@@ -114,6 +114,8 @@ public struct Question: Equatable, Sendable, CustomStringConvertible {
     public var who: String?
     public var what: String?
     public let description: String
+
+    public init(risk: Risk?, description: String) { (self.risk, self.description) = (risk, description) }
 }
 
 /// Whether one press may go ahead, judged on the screen as it is now.

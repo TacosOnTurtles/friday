@@ -1,0 +1,233 @@
+import Foundation
+import FridayCore
+import StarUI
+import SwiftUI
+
+/// Every choice you can make. Kept on this Mac.
+public struct Settings: Codable, Equatable, Sendable {
+    public enum Look: String, Codable, CaseIterable, Sendable { case auto, night, day }
+    public enum Place: String, Codable, CaseIterable, Sendable { case bottom, top }
+    public enum Ears: String, Codable, CaseIterable, Sendable { case parakeet, apple }
+    public enum Mouth: String, Codable, CaseIterable, Sendable { case kokoro, mac, elevenLabs, huggingFace }
+    public enum Speaks: String, Codable, CaseIterable, Sendable { case always, voiceOnly, never }
+
+    // General
+    public var look = Look.auto
+    public var star = StarColor.ice
+    public var barPlace = Place.bottom
+    public var startsAtLogin = false
+    public var sounds = true
+    public var showsWhenSharing = false
+    // Voice
+    public var heyFriday = false
+    public var microphone: String?
+    public var ears = Ears.parakeet
+    /// For the Mac's own speech to text.
+    public var language = "en-IN"
+    public var speaks = Speaks.voiceOnly
+    public var mouth = Mouth.kokoro
+    public var voice = "af_heart"
+    public var speed = 1.0
+    public var onlyMyVoice = false
+    // Brain
+    public var brain = "claude"
+    // Safety
+    public var answerSeconds = 30
+    public var mouseStops = true
+    public var blockedApps: [String: String] = [:]
+    // Privacy
+    public var learns = true
+    public var keepsHistory = true
+    // Keys
+    public var talkKey = Shortcut(key: 49, name: "Space", modifiers: ["⌥"])
+    public var openKey = Shortcut(key: 3, name: "F", modifiers: ["⌃", "⌥"])
+
+    public init() {}
+
+    /// A file from an older version lacks what is new, so that keeps its usual value.
+    public static func read(_ data: Data) -> Settings {
+        guard let usual = try? JSONSerialization.jsonObject(with: JSONEncoder().encode(Settings())) as? [String: Any],
+            let yours = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+            let both = try? JSONSerialization.data(withJSONObject: usual.merging(yours) { $1 })
+        else { return Settings() }
+        return (try? JSONDecoder().decode(Settings.self, from: both)) ?? Settings()
+    }
+}
+
+/// A key with at least one of ⌃⌥⇧⌘.
+public struct Shortcut: Codable, Equatable, Sendable {
+    public var key: Int
+    public var name: String
+    public var modifiers: [String]
+    public init(key: Int, name: String, modifiers: [String]) { (self.key, self.name, self.modifiers) = (key, name, modifiers) }
+    public var text: String { (modifiers + [name]).joined(separator: " ") }
+}
+
+public enum Page: String, CaseIterable, Identifiable, Sendable {
+    case home, learned, activity, usage, general, voice, brain, safety, privacy, shortcuts, about
+    public var id: Self { self }
+
+    var name: String {
+        switch self {
+        case .home: "Friday"
+        case .learned: "Learned"
+        case .activity: "Activity"
+        case .usage: "Usage"
+        case .general: "Look and feel"
+        case .voice: "Voice"
+        case .brain: "Brain and keys"
+        case .safety: "Safety"
+        case .privacy: "Privacy"
+        case .shortcuts: "Shortcuts"
+        case .about: "About"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .home: "sparkle"
+        case .learned: "arrow.trianglehead.2.clockwise"
+        case .activity: "clock"
+        case .usage: "gauge.with.needle"
+        case .general: "circle.lefthalf.filled"
+        case .voice: "waveform"
+        case .brain: "brain"
+        case .safety: "hand.raised"
+        case .privacy: "eye.slash"
+        case .shortcuts: "keyboard"
+        case .about: "info.circle"
+        }
+    }
+}
+
+/// What the Mac lets Friday do.
+public enum Permission: String, CaseIterable, Identifiable, Sendable {
+    case accessibility, microphone, screen
+    public var id: Self { self }
+    var name: String {
+        switch self {
+        case .accessibility: "Accessibility"
+        case .microphone: "Microphone"
+        case .screen: "Screen Recording"
+        }
+    }
+    var why: String {
+        switch self {
+        case .accessibility: "To read buttons and press them for you. Friday can't work without it."
+        case .microphone: "To hear you. Sound stays on this Mac unless you pick a voice service."
+        case .screen: "Optional. For one picture of a window when its buttons have no names. Private things are covered first."
+        }
+    }
+    var icon: String {
+        switch self {
+        case .accessibility: "hand.point.up.left"
+        case .microphone: "mic"
+        case .screen: "macwindow"
+        }
+    }
+}
+
+/// Something Friday can repeat without AI.
+public struct Learned: Identifiable, Equatable, Sendable {
+    public let id: String, words: String, app: String
+    public init(id: String, words: String, app: String) { (self.id, self.words, self.app) = (id, words, app) }
+}
+
+/// One AI or voice service that you can pick, and whether its key is here.
+public struct Service: Identifiable, Equatable, Sendable {
+    public enum Job: Sendable { case brain, voice }
+    public enum Check: Equatable, Sendable { case none, checking, works, failed(String) }
+    public let id: String, name: String, about: String
+    public let job: Job
+    /// What leaves the Mac if you pick it, and to whom.
+    public let sends: String
+    public let needsKey: Bool
+    public var hasKey: Bool
+    public var check = Check.none
+    /// Whether it can be picked now.
+    public var isReady: Bool { !needsKey || hasKey }
+
+    public init(id: String, name: String, about: String, job: Job, sends: String, needsKey: Bool, hasKey: Bool) {
+        (self.id, self.name, self.about, self.job, self.sends, self.needsKey, self.hasKey) = (id, name, about, job, sends, needsKey, hasKey)
+    }
+}
+
+/// Everything the windows show. They never do anything themselves; they call `act`.
+@MainActor @Observable
+public final class AppModel {
+    /// What the windows can ask for.
+    public struct Actions {
+        public var ask: (String) -> Void = { _ in }
+        public var stop: () -> Void = {}
+        public var answer: (Bool) -> Void = { _ in }
+        public var reply: (String) -> Void = { _ in }
+        public var listen: () -> Void = {}
+        public var forget: (Learned) -> Void = { _ in }
+        public var forgetAll: () -> Void = {}
+        public var clearHistory: () -> Void = {}
+        public var allow: (Permission) -> Void = { _ in }
+        public var saveKey: (String, String) -> Void = { _, _ in }
+        public var removeKey: (String) -> Void = { _ in }
+        public var testVoice: (String) -> Void = { _ in }
+        public var learnMyVoice: () -> Void = {}
+        public var getSpeech: () -> Void = {}
+        public var recordKeys: (Bool) -> Void = { _ in }
+        public var finishSetup: () -> Void = {}
+        public init() {}
+    }
+
+    /// A finished step of the task that runs now.
+    public struct Done: Identifiable, Equatable, Sendable {
+        public let id: Int, words: String, seconds: Double
+        public init(id: Int, words: String, seconds: Double) { (self.id, self.words, self.seconds) = (id, words, seconds) }
+    }
+
+    public var settings: Settings { didSet { if settings != oldValue { changed(oldValue) } } }
+    public var changed: (Settings) -> Void = { _ in }
+    public var act = Actions()
+
+    public var page = Page.home
+    public var isSetUp = true
+    /// The same state as the star bar.
+    public var bar = BarState.hidden
+    public var voice = 0.0
+    /// What you asked for last, its steps, and a question that waits for you.
+    public var said = ""
+    public var steps: [Done] = []
+    public var next: String?
+    public var question: Question?
+    /// Something is missing, and Friday wants it in words.
+    public var missing: String?
+
+    public var history: [Entry] = []
+    public var learned: [Learned] = []
+    public var spending: [Spent] = []
+    public var planUse: PlanUse?
+    public var services: [Service] = []
+    public var permissions: [Permission: Bool] = [:]
+    public var microphones: [(id: String, name: String)] = []
+    public var apps: [(id: String, name: String)] = []
+    public var voices: [(id: String, name: String, about: String)] = []
+    /// The voice that plays now.
+    public var playing: String?
+    public var lastSent: String?
+    public var knowsMyVoice = false
+    /// 0 to 1 while it learns your voice.
+    public var learningVoice: Double?
+    /// 0 to 1 while the speech models come in; 1 when they are here.
+    public var speechReady: Double?
+    public var speechTrouble: String?
+
+    public init(_ settings: Settings = Settings()) { self.settings = settings }
+
+    var isBusy: Bool {
+        switch bar {
+        case .thinking, .working, .asking: true
+        case .hidden, .listening, .done, .stopped: false
+        }
+    }
+
+    func theme(_ system: ColorScheme) -> Theme {
+        Theme(light: settings.star.light, isNight: settings.look == .night || (settings.look == .auto && system == .dark))
+    }
+}

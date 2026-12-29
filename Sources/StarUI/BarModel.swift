@@ -88,10 +88,19 @@ public final class BarModel {
     private(set) var time = 0.0
     /// How far the sparks have flown. They fly faster with a louder voice.
     private(set) var flown = 0.0
+
+    /// As if it had been there for a while, so the sparks are spread evenly from the start.
+    func warmUp() {
+        for _ in 0..<60 { step(1 / 60) }
+        flown += 12
+    }
     /// Seconds in this kind of state.
     private(set) var age = 0.0
     private var question: BarState?
     private var count = 0
+
+    /// The star's colour while it listens and works. A question, an end and a stop keep their own.
+    public var usual = Light.ice
 
     public init() {}
 
@@ -131,7 +140,7 @@ public final class BarModel {
         height.jump(to: Self.low)
         starY.jump(to: Self.low / 2)
         turn.jump(to: 0)
-        red.jump(to: Light.ice.r); green.jump(to: Light.ice.g); blue.jump(to: Light.ice.b)
+        red.jump(to: usual.r); green.jump(to: usual.g); blue.jump(to: usual.b)
         proven.jump(to: 0)
         lines = []
     }
@@ -194,7 +203,7 @@ public final class BarModel {
         case .asking: .amber
         case .done: .mint
         case .stopped: .coral
-        default: .ice
+        default: usual
         }
         (red.target, green.target, blue.target) = (light.r, light.g, light.b)
         if calm {

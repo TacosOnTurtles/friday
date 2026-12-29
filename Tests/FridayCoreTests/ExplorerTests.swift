@@ -1,3 +1,4 @@
+import Foundation
 import PretendApps
 import Synchronization
 import Testing
@@ -96,5 +97,42 @@ private let addMilk = [
     #expect(app.state.kept == ["Groceries|milk", "Groceries|oat bread"] && brain.all.isEmpty)
     for other in ["in Errands, add milk to Work", "in Errands, delete milk", "in Errands, add milk, eggs to Groceries", "in Errands, add milk and eggs to Groceries"] {
         #expect(recipes.plans(for: other, app: "Errands") == nil, "\(other)")
+    }
+}
+
+// MARK: With a picture
+
+/// Its attach button has no name until a picture gives it one.
+private final class Iconic: TargetApp {
+    var name = "Unnamed button 1", pressed = 0, pictures = 0
+    func look() -> Screen { Screen([Item(.button, name, id: 1), Item(.text, pressed > 0 ? "Attachment" : "Empty")]) }
+    func open(_ name: String) {}
+    func press(_ id: Int) { pressed += 1 }
+    func type(_ text: String, into id: Int) {}
+    func clear(_ id: Int) {}
+    func key(_ key: Step.Key) {}
+    func scroll(_ direction: ScrollDirection) {}
+    func picture(_ mayShow: @escaping @Sendable (String) -> Bool) -> Data? { pictures += 1; return Data([1]) }
+    func call(_ names: [Int: String]) { name = names[1] ?? name }
+    var now: Duration = .zero
+    func wait(_ time: Duration) { now += time }
+}
+
+private struct Seeing: Brain {
+    let name = "a script that sees"
+    let script: Script
+    func answer(system: String, prompt: String) async throws -> BrainAnswer { try await script.answer(system: system, prompt: prompt) }
+    func answer(system: String, prompt: String, picture: Data) async throws -> BrainAnswer { BrainAnswer(text: "1: Attach\n2: unsure\nhello") }
+}
+
+@Test func aPictureOnlyGivesANameAndYouAreAskedFirst() async {
+    for yes in [true, false] {
+        let app = Iconic()
+        let brain = Seeing(script: Script("cannot \"no button for it\"", "press button \"Attach (from a picture)\"\nsee text \"Attachment\"\ndone \"Attached\""))
+        var questions: [String] = []
+        let result = await Explorer(brain: brain, app: "Blobby", said: "in Blobby attach a file", ownNames: []).run(in: app, agree: { questions.append($0.description); return yes })
+        #expect(questions.count == 1 && questions[0].contains("Attach") && app.pictures == 1)
+        #expect(app.pressed == (yes ? 1 : 0))
+        if case .done = result { #expect(yes) } else { #expect(!yes, "\(result)") }
     }
 }

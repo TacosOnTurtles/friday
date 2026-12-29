@@ -1,0 +1,239 @@
+import Foundation
+import FridayCore
+
+/// Friday's ears and mouth together. It never listens while it speaks, so it can't hear itself.
+@MainActor
+public final class Conversation {
+    // What you set.
+    public var ears: any Ears = ParakeetEars()
+    public var mouth: any Mouth = MacMouth()
+    /// A voice service. If it fails, `mouth` speaks.
+    public var service: ((_ text: String, _ voice: String, _ speed: Double) async throws -> Data)?
+    /// The voice of `mouth` when the service fails.
+    public var spare = "af_heart"
+    public var voice = "af_heart"
+    public var speed = 1.0
+    public var microphone: String? { didSet { if microphone != oldValue { reopen() } } }
+    /// Listens for "hey Friday".
+    public var isAwake = false { didSet { if isAwake != oldValue { update() } } }
+    /// Your voice, if only yours counts.
+    public var mine: [Float]?
+
+    // What happens.
+    /// "Hey Friday" and what came after it, or what you said while you held the key.
+    public var asked: (String) -> Void = { _ in }
+    /// It heard its name, or the key went down.
+    public var began: () -> Void = {}
+    /// Nothing useful came.
+    public var nothing: () -> Void = {}
+    public var level: (Double) -> Void = { _ in }
+    public var trouble: (String) -> Void = { _ in }
+    /// Hears sentences without the name while Friday works, so that "stop" is enough. True: it was for Friday.
+    public var overheard: (String) -> Bool = { _ in false }
+
+    private let room = Microphone()
+    private let listener = Listener()
+    private let print = VoicePrint()
+    private let speaker = Loudspeaker()
+    private let backup = MacMouth()
+    private var held: [Float]?
+    /// Somebody waits for the next sentence, whatever it is.
+    private var waiting: (id: Int, go: CheckedContinuation<[Float]?, Never>)?
+    private var lastWait = 0
+    private var isSpeaking = false
+    private var deafUntil = Date.distantPast
+    private var pieces: AsyncStream<[Float]>.Continuation?
+    private var work: Task<Void, Never>?
+
+    public init() {}
+
+    // MARK: The key
+
+    public func hold() {
+        guard held == nil else { return }
+        hush()
+        held = []
+        update()
+        guard room.isOpen else { held = nil; return }
+        began()
+    }
+
+    public func release() {
+        guard let sound = held else { return }
+        held = nil
+        update()
+        // A tap is not a sentence.
+        guard sound.count > 16000 * 3 / 10 else { return nothing() }
+        Task {
+            let words = await understand(sound)
+            words.isEmpty ? nothing() : asked(WakeWord.request(in: words).flatMap { $0.isEmpty ? nil : $0 } ?? words)
+        }
+    }
+
+    // MARK: The next sentence
+
+    /// Waits for one sentence. `nil`: nobody said anything in time.
+    public func listen(for seconds: Double) async -> String? {
+        await sound(for: seconds).asyncMap(understand).flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    /// Stops waiting for a sentence.
+    public func stopListening() { finishWait(nil) }
+
+    /// The next sentence as sound, for learning your voice.
+    public func sound(for seconds: Double) async -> [Float]? {
+        finishWait(nil)
+        guard Microphone.isAllowed else { return nil }
+        lastWait += 1
+        let id = lastWait
+        let limit = Task {
+            try? await Task.sleep(for: .seconds(seconds))
+            // Whoever is still talking may finish.
+            while !Task.isCancelled, self.isHearing { try? await Task.sleep(for: .milliseconds(200)) }
+            if !Task.isCancelled, self.waiting?.id == id { self.finishWait(nil) }
+        }
+        defer { limit.cancel() }
+        return await withCheckedContinuation { go in
+            waiting = (id, go)
+            update()
+            if !room.isOpen { finishWait(nil) }
+        }
+    }
+
+    private var isHearing = false
+
+    private func finishWait(_ sound: [Float]?) {
+        guard let one = waiting else { return }
+        waiting = nil
+        one.go.resume(returning: sound)
+        update()
+    }
+
+    // MARK: Speaking
+
+    public func say(_ text: String, as other: String? = nil) async {
+        guard !text.isEmpty else { return }
+        hush()
+        isSpeaking = true
+        defer {
+            isSpeaking = false
+            // The room still echoes for a moment.
+            deafUntil = .now.addingTimeInterval(0.35)
+        }
+        let voice = other ?? voice
+        if let service {
+            do {
+                let file = try await service(text, voice, speed)
+                guard isSpeaking else { return }
+                return try await speaker.play(file)
+            } catch { trouble("\(error). I used the voice on this Mac") }
+        }
+        do {
+            let sound: (samples: [Float], rate: Double)
+            do { sound = try await mouth.say(text, voice: service == nil ? voice : spare, speed: speed) } catch {
+                trouble("That voice didn't work, so I used the Mac's. \(error)")
+                sound = try await backup.say(text, voice: "", speed: speed)
+            }
+            guard isSpeaking else { return }
+            try await speaker.play(sound.samples, rate: sound.rate)
+        } catch { trouble("\(error)") }
+    }
+
+    /// Stops talking at once.
+    public func hush() {
+        isSpeaking = false
+        speaker.stop()
+    }
+
+    // MARK: Your voice
+
+    public func learnVoice(_ sentences: [[Float]]) async throws -> [Float] { try await print.learn(sentences) }
+
+    // MARK: Inside
+
+    /// The microphone is open only while there is a reason.
+    private func update() {
+        let needed = isAwake || held != nil || waiting != nil
+        guard needed != room.isOpen else { return }
+        if !needed {
+            room.close()
+            work?.cancel()
+            work = nil
+            pieces = nil
+            isHearing = false
+            level(0)
+            return
+        }
+        let (stream, pieces) = AsyncStream.makeStream(of: [Float].self, bufferingPolicy: .bufferingNewest(200))
+        self.pieces = pieces
+        do {
+            try room.open(microphone, lost: { [weak self] in Task { @MainActor in self?.reopen() } }) { pieces.yield($0) }
+        } catch {
+            isAwake = false
+            return trouble("\(error)")
+        }
+        work = Task { [weak self, listener] in
+            await listener.reset()
+            for await samples in stream { await self?.hear(samples) }
+        }
+    }
+
+    /// Another microphone, or the old one went away.
+    private func reopen() {
+        guard room.isOpen else { return }
+        room.close()
+        work?.cancel()
+        update()
+    }
+
+    private func hear(_ samples: [Float]) async {
+        guard !isSpeaking, Date.now > deafUntil else { return await listener.reset() }
+        if held != nil {
+            if held!.count < 60 * 16000 { held! += samples }
+            return level(loudness(samples))
+        }
+        if waiting != nil { level(loudness(samples)) }
+        do {
+            for heard in try await listener.add(samples) {
+                switch heard {
+                case .began: isHearing = true
+                case .sentence(let sound):
+                    isHearing = false
+                    if waiting != nil { finishWait(sound) } else if isAwake { await wake(sound) }
+                }
+            }
+        } catch {
+            isAwake = false
+            trouble("\(error)")
+        }
+    }
+
+    private func wake(_ sound: [Float]) async {
+        // A sentence without the name is forgotten here.
+        let words = await understand(sound, quietly: true)
+        guard isAwake, !overheard(words), let request = WakeWord.request(in: words) else { return }
+        if let mine {
+            guard let voice = try? await print.numbers(of: sound), VoicePrint.likeness(voice, mine) >= VoicePrint.same else { return }
+        }
+        began()
+        if !request.isEmpty { return asked(request) }
+        // Only called: the request comes next. This loop must keep hearing, so somebody else waits.
+        Task { if let words = await listen(for: 7) { asked(words) } else { nothing() } }
+    }
+
+    private func understand(_ sound: [Float]) async -> String { await understand(sound, quietly: false) }
+
+    private func understand(_ sound: [Float], quietly: Bool) async -> String {
+        do { return try await ears.words(in: sound) } catch {
+            if !quietly { trouble("\(error)") }
+            return ""
+        }
+    }
+}
+
+extension Optional where Wrapped: Sendable {
+    fileprivate func asyncMap<T>(_ change: (Wrapped) async -> T) async -> T? {
+        guard let value = self else { return nil }
+        return await change(value)
+    }
+}

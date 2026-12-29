@@ -1,3 +1,5 @@
+import Foundation
+
 public enum ScrollDirection: Sendable { case up, down }
 
 /// Thrown by an app when it is certain that nothing was pressed or typed.
@@ -26,6 +28,12 @@ public protocol TargetApp {
     /// Moves the cursor out of a one-line box, so that the app keeps what was typed. False if there was none.
     func leaveBox() async throws -> Bool
 
+    /// One picture of the window, for finding out what its buttons without a name are. Each has its number on it, and
+    /// everything that `mayShow` says no to is covered. `nil` if there are no such buttons.
+    func picture(_ mayShow: @escaping @Sendable (String) -> Bool) async throws -> Data?
+    /// Gives those buttons a name, by their number.
+    func call(_ names: [Int: String])
+
     /// Moves the main list by about one windowful. At either end it stays put.
     func scroll(_ direction: ScrollDirection) async throws
 
@@ -36,4 +44,6 @@ public protocol TargetApp {
 
 extension TargetApp {
     public func leaveBox() async throws -> Bool { false }
+    public func picture(_ mayShow: @escaping @Sendable (String) -> Bool) async throws -> Data? { nil }
+    public func call(_ names: [Int: String]) {}
 }

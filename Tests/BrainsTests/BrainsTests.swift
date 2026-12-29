@@ -18,7 +18,8 @@ private func trouble(_ work: () throws -> Void) -> String {
     #expect(body["model"] as? String == "claude-opus-5-6")
     #expect(body["fallbacks"] as? String == "default")
     #expect((body["output_config"] as? [String: String]) == ["effort": "low"])
-    #expect((body["messages"] as? [[String: String]]) == [["role": "user", "content": "ASK"]])
+    let message = try #require((body["messages"] as? [[String: Any]])?.first)
+    #expect(message["role"] as? String == "user" && message["content"] as? [[String: String]] == [["type": "text", "text": "ASK"]])
     #expect(Set(body.keys) == ["model", "max_tokens", "system", "messages", "output_config", "fallbacks"])
 }
 
@@ -50,4 +51,18 @@ private func code(_ stop: String, error: Bool = false) -> Data {
     #expect(arguments.contains("--safe-mode"))
     #expect(arguments.firstIndex(of: "--tools").map { arguments[$0 + 1] } == "")
     #expect(arguments.contains("--no-session-persistence"))
+}
+
+@Test func claudeCodeSaysHowFullThePlanIs() throws {
+    let limits = #"{"type":"rate_limit_event","rate_limit_info":{"status":"allowed","unifiedWindows":{"five_hour":{"utilization":0.1,"resetsAt":1798591800},"seven_day":{"utilization":0.21,"resetsAt":1798822800}}}}"#
+    let answer = try ClaudeCode.read(Data((limits + "\n").utf8) + code("end_turn"))
+    #expect(answer.text == "hi")
+    #expect(answer.planUse?.fiveHours == .init(used: 0.1, resets: Date(timeIntervalSince1970: 1798591800)))
+    #expect(answer.planUse?.week?.used == 0.21)
+}
+
+@Test func claudeCodeGetsAPictureBesideTheWords() throws {
+    let line = try ClaudeCode.input("ASK", picture: Data([1, 2, 3]))
+    #expect(line.hasSuffix("\n") && line.filter { $0 == "\n" }.count == 1)
+    #expect(line.contains("AQID") && line.contains("ASK"))
 }

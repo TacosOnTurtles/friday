@@ -8,23 +8,32 @@ public struct ClaudeAPI: Brain {
 
     public init(key: String) { self.key = key }
 
-    public func answer(system: String, prompt: String) async throws -> BrainAnswer {
+    public func answer(system: String, prompt: String) async throws -> BrainAnswer { try await answer(system: system, prompt: prompt, image: nil) }
+    public func answer(system: String, prompt: String, picture: Data) async throws -> BrainAnswer { try await answer(system: system, prompt: prompt, image: picture) }
+
+    private func answer(system: String, prompt: String, image: Data?) async throws -> BrainAnswer {
         let (data, response): (Data, URLResponse)
         do {
             // Nothing is kept on disk.
-            (data, response) = try await URLSession(configuration: .ephemeral).data(for: try request(system: system, prompt: prompt))
+            (data, response) = try await URLSession(configuration: .ephemeral).data(for: try request(system: system, prompt: prompt, picture: image))
         } catch let stop as CancellationError { throw stop } catch {
             throw BrainTrouble("I couldn't reach Claude: \(error.localizedDescription)")
         }
-        return try Self.read(data, status: (response as? HTTPURLResponse)?.statusCode ?? 0)
+        var answer = try Self.read(data, status: (response as? HTTPURLResponse)?.statusCode ?? 0)
+        // Claude Opus 5.6: $4 and $20 for a million tokens.
+        answer.dollars = Double(answer.tokensIn) * 4e-6 + Double(answer.tokensOut) * 20e-6
+        return answer
     }
 
-    func request(system: String, prompt: String) throws -> URLRequest {
+    func request(system: String, prompt: String, picture: Data? = nil) throws -> URLRequest {
         struct Body: Encodable {
-            struct Message: Encodable { let role: String, content: String }
+            struct Source: Encodable { var type = "base64", media_type = "image/png"; let data: String }
+            struct Block: Encodable { let type: String; var text: String?; var source: Source? }
+            struct Message: Encodable { let role: String, content: [Block] }
             struct Output: Encodable { let effort: String }
             let model: String, max_tokens: Int, system: String, messages: [Message], output_config: Output, fallbacks: String
         }
+        let blocks = (picture.map { [Body.Block(type: "image", source: .init(data: $0.base64EncodedString()))] } ?? []) + [Body.Block(type: "text", text: prompt)]
         var request = URLRequest(url: URL(string: "https://api.anthropic.com/v1/messages")!, timeoutInterval: 60)
         request.httpMethod = "POST"
         request.setValue(key, forHTTPHeaderField: "x-api-key")
@@ -33,7 +42,7 @@ public struct ClaudeAPI: Brain {
         request.setValue("server-side-fallback-2026-07-01", forHTTPHeaderField: "anthropic-beta")
         request.setValue("application/json", forHTTPHeaderField: "content-type")
         request.httpBody = try JSONEncoder().encode(Body(
-            model: plannerModel, max_tokens: 4096, system: system, messages: [.init(role: "user", content: prompt)],
+            model: plannerModel, max_tokens: 4096, system: system, messages: [.init(role: "user", content: blocks)],
             output_config: .init(effort: "low"), fallbacks: "default"))
         return request
     }
