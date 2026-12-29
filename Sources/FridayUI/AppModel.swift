@@ -38,6 +38,10 @@ public struct Settings: Codable, Equatable, Sendable {
     public var talksOn = true
     // Brain
     public var brain = "claude"
+    /// A connection that stays open: "live-openai", "live-google" or none.
+    public var live = "off"
+    /// Talks over it too, so your voice goes to that company.
+    public var talksLive = false
     // Safety
     public var answerSeconds = 30
     public var mouseStops = true
@@ -186,7 +190,7 @@ public enum Permission: String, CaseIterable, Identifiable, Sendable {
     var why: String {
         switch self {
         case .accessibility: "To read buttons and press them for you. Friday can't work without it."
-        case .microphone: "To hear you. Sound stays on this Mac unless you pick a voice service."
+        case .microphone: "To hear you. Sound stays on this Mac unless you turn on live talk."
         case .screen: "Optional. For one picture of a window when its buttons have no names. Private things are covered first."
         }
     }
@@ -207,7 +211,7 @@ public struct Learned: Identifiable, Equatable, Sendable {
 
 /// One AI or voice service that you can pick, and whether its key is here.
 public struct Service: Identifiable, Equatable, Sendable {
-    public enum Job: Sendable { case brain, voice }
+    public enum Job: Sendable { case brain, voice, live }
     public enum Check: Equatable, Sendable { case none, checking, works, failed(String) }
     public let id: String, name: String, about: String
     public let job: Job
@@ -336,6 +340,9 @@ public final class AppModel {
     public var speechTrouble: String?
     /// What can hear and speak on this Mac.
     public var local: [LocalModel] = []
+
+    /// The live connection you picked, if it can be used.
+    var live: Service? { services.first { $0.job == .live && $0.id == settings.live && $0.id != "off" && $0.isReady } }
 
     public func isHere(_ id: String) -> Bool { local.first { $0.id == id }?.isReady == true }
 
