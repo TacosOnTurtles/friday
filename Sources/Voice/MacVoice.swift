@@ -5,7 +5,11 @@ import Synchronization
 
 /// The Mac's own voice. Always there, so Friday never falls silent.
 public final class MacMouth: Mouth {
-    public init() {}
+    /// One for all: each new speaker keeps threads of the Mac for itself.
+    public static let shared = MacMouth()
+    // It puts sentences in a row by itself.
+    nonisolated(unsafe) private let speaker = AVSpeechSynthesizer()
+    private init() {}
     public func load(_ progress: @escaping @Sendable (Double) -> Void) async throws { progress(1) }
 
     public static func voices() -> [(id: String, name: String, about: String)] {
@@ -15,7 +19,6 @@ public final class MacMouth: Mouth {
     }
 
     public func say(_ text: String, voice: String, speed: Double) async throws -> (samples: [Float], rate: Double) {
-        let speaker = AVSpeechSynthesizer()
         let words = AVSpeechUtterance(string: text)
         words.voice = AVSpeechSynthesisVoice(identifier: voice) ?? AVSpeechSynthesisVoice(language: "en-IN") ?? AVSpeechSynthesisVoice(language: "en-US")
         words.rate = min(AVSpeechUtteranceMaximumSpeechRate, AVSpeechUtteranceDefaultSpeechRate * Float(1 + (speed - 1) * 0.35))
@@ -37,7 +40,6 @@ public final class MacMouth: Mouth {
                     return nil
                 }
                 if let whole {
-                    withExtendedLifetime(speaker) {}
                     if whole.samples.isEmpty { go.resume(throwing: VoiceTrouble("The Mac's voice said nothing")) } else { go.resume(returning: whole) }
                 }
             }

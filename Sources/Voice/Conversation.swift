@@ -6,7 +6,7 @@ import FridayCore
 public final class Conversation {
     // What you set.
     public var ears: any Ears = ParakeetEars()
-    public var mouth: any Mouth = MacMouth()
+    public var mouth: any Mouth = MacMouth.shared
     /// A voice service. If it fails, `mouth` speaks.
     public var service: ((_ text: String, _ voice: String, _ speed: Double) async throws -> Data)?
     /// The voice of `mouth` when the service fails.
@@ -35,7 +35,7 @@ public final class Conversation {
     private let listener = Listener()
     private let print = VoicePrint()
     private let speaker = Loudspeaker()
-    private let backup = MacMouth()
+    private let backup = MacMouth.shared
     private var held: [Float]?
     /// Somebody waits for the next sentence, whatever it is.
     private var waiting: (id: Int, go: CheckedContinuation<[Float]?, Never>)?

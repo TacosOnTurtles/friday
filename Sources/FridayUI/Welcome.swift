@@ -57,7 +57,7 @@ struct Welcome: View {
             }
         case 2:
             Part("") {
-                Row("Ears and a voice", "About 670 MB, once. Then it works without internet.") {
+                Row("Ears and a voice", "About 1 GB, once. Then it works without internet.") {
                     if model.speechReady == 1 { Label("Here", systemImage: "checkmark").font(.system(size: 12.5, weight: .medium)).foregroundStyle(theme.good) }
                     else if let part = model.speechReady { ProgressView(value: part).tint(theme.glow).frame(width: 110) }
                     else { Button("Download", action: model.act.getSpeech).buttonStyle(SoftButton()) }

@@ -43,6 +43,15 @@ app.setActivationPolicy(.prohibited)
     if CommandLine.arguments.contains("answer") { (model.said, model.answer) = ("Why is the sky blue?", "Sunlight is a mix of all colours. The air scatters the short blue waves much more than the long red ones, so blue light reaches your eyes from every side.") }
     model.voices = [("af_heart", "Heart", "Warm, American"), ("af_bella", "Bella", "Bright, American"), ("am_michael", "Michael", "Calm, American"), ("am_fenrir", "Fenrir", "Deep, American"), ("bf_emma", "Emma", "Clear, British"), ("bm_george", "George", "Steady, British")]
     model.speechReady = 1
+    model.local = [
+        .init(id: "parakeet", name: "Parakeet Redux", about: "Small and quick. English and 24 more European languages.", job: .ears, megabytes: 220, state: .here),
+        .init(id: "ultra", name: "Parakeet Ultra", about: "Makes the fewest mistakes. The same 25 languages.", job: .ears, megabytes: 630, state: .coming(0.42)),
+        .init(id: "apple", name: "Apple", about: "For Hindi, Marathi and many more. The language must be added in the Mac's Dictation settings.", job: .ears, megabytes: 0, state: .builtIn),
+        .init(id: "kokoro", name: "Kokoro", about: "The most natural. English, with 7 voices.", job: .voice, megabytes: 750, state: .here),
+        .init(id: "phonon", name: "Phonon", about: "Small and quick. English, with 4 voices.", job: .voice, megabytes: 175, state: .here),
+        .init(id: "supertonic", name: "Supertonic 3", about: "31 languages, Hindi too, with 6 voices.", job: .voice, megabytes: 220, state: .absent),
+        .init(id: "mac", name: "The Mac's voice", about: "Simple, and always there.", job: .voice, megabytes: 0, state: .builtIn),
+    ]
     model.playing = nil
     return model
 }

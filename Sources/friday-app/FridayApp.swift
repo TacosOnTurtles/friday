@@ -24,7 +24,8 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
     /// While somebody else uses the Mac: nothing on the screen, and the keyboard stays theirs.
     var isUnseen: Bool { script?.requests.first == "unseen" }
     private let talk = Conversation()
-    private let kokoro = KokoroHelper(program: Bundle.main.executableURL!, arguments: ["speak"])
+    private let voices = Dictionary(uniqueKeysWithValues: LocalVoice.allCases.map { ($0.rawValue, VoiceHelper($0, program: Bundle.main.executableURL!, arguments: ["speak"])) })
+    private var talkingWith: String?
     private let keys = HotKeys()
     private let chime = Chime()
     private lazy var bar = StarBar(onStop: { [weak self] in self?.stop("you pressed Stop") }, onAnswer: { [weak self] in self?.pressed($0) })
@@ -66,7 +67,8 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         NSApp.mainMenu = menu()
         connect()
         load()
-        if UserDefaults.standard.bool(forKey: "hasSpeech"), ParakeetEars.isHere { model.speechReady = 1 }
+        model.local = Self.localModels()
+        checkSpeech()
         apply(from: nil)
         if !isUnseen { makeItem() }
         model.isSetUp = UserDefaults.standard.bool(forKey: "isSetUp")
@@ -86,7 +88,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
 
     func applicationWillTerminate(_ notification: Notification) {
         work?.stop.stop("Friday was closed")
-        Task { await kokoro.end() }
+        for voice in voices.values { Task { await voice.end() } }
     }
 
     private func load() {
@@ -137,6 +139,8 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         model.act.testVoice = { [weak self] in self?.testVoice($0) }
         model.act.learnMyVoice = { [weak self] in self?.learnMyVoice() }
         model.act.getSpeech = { [weak self] in self?.getSpeech() }
+        model.act.getModel = { [weak self] in self?.getModel($0) }
+        model.act.removeModel = { [weak self] in self?.removeModel($0) }
         model.act.recordKeys = { [weak self] on in on ? self?.keys.removeAll() : self?.setKeys() }
         model.act.finishSetup = { [weak self] in
             UserDefaults.standard.set(true, forKey: "isSetUp")
@@ -176,7 +180,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         talk.speed = new.speed
         talk.voice = model.settings.voice
         talk.mine = new.onlyMyVoice ? store.voicePrint() : nil
-        if old?.ears != new.ears || old?.language != new.language { talk.ears = new.ears == .parakeet ? ParakeetEars() : AppleEars(language: new.language) }
+        if old?.ears != new.ears || old?.language != new.language { talk.ears = LocalEars(rawValue: new.ears.rawValue).map { ParakeetEars($0) } ?? AppleEars(language: new.language) }
         setMouth()
         talk.service = switch new.mouth {
         case .elevenLabs: { text, voice, speed in
@@ -187,7 +191,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
             guard let key = KeyStore.read("huggingFace") else { throw NoKey() }
             return try await VoiceAPI.huggingFace(text, voice: voice, speed: speed, key: key)
         }
-        case .kokoro, .mac: nil
+        case .kokoro, .phonon, .supertonic, .mac: nil
         }
         setAwake()
         if let old, !new.keepsHistory, old.keepsHistory { model.act.clearHistory() }
@@ -202,20 +206,28 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         window?.backgroundColor = glass ? .clear : .windowBackgroundColor
     }
 
-    /// Until Kokoro is here, the Mac's voice speaks.
-    private func setMouth() { talk.mouth = model.settings.mouth == .mac || model.speechReady != 1 ? MacMouth() : kokoro }
+    /// Until the picked voice is here, the Mac's voice speaks. A voice service has a voice on this Mac behind it.
+    private func setMouth() {
+        let wanted = [model.settings.mouth.rawValue, "kokoro", "phonon", "supertonic"].first { voices[$0] != nil && model.isHere($0) }
+        let id = model.settings.mouth == .mac || (voices[model.settings.mouth.rawValue] != nil && wanted != model.settings.mouth.rawValue) ? nil : wanted
+        // Only one of them needs to stay in memory.
+        if let old = talkingWith, old != id { Task { [voice = voices[old]] in await voice?.end() } }
+        talkingWith = id
+        talk.mouth = id.flatMap { voices[$0] } ?? MacMouth.shared
+        if let id, let first = LocalVoice(rawValue: id)?.voices.first { talk.spare = first.id }
+    }
 
     /// Listens for its name only when it can hear and is allowed to.
     private func setAwake() {
         guard model.settings.heyFriday else { return talk.isAwake = false }
         if !Microphone.isAllowed { return allow(.microphone) }
-        guard canHear else { return getSpeech() }
+        guard canHear else { return model.settings.ears == .parakeet ? getSpeech() : getModel(model.settings.ears.rawValue) }
         talk.isAwake = true
         // So that the first "hey Friday" isn't slow.
         talk.warmUp()
     }
 
-    private var canHear: Bool { model.settings.ears == .apple || model.speechReady == 1 }
+    private var canHear: Bool { model.isHere(model.settings.ears.rawValue) }
 
     private func setKeys() {
         keys.removeAll()
@@ -237,9 +249,9 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
             return false
         }
         if canHear { return true }
-        show(.stopped(model.speechReady == nil ? "I need ears first. See Voice in my window" : "My ears are still coming in"))
+        show(.stopped(isComing(model.settings.ears.rawValue) ? "My ears are still coming in" : "I need ears first. See Voice in my window"))
         hideSoon()
-        if model.speechReady == nil { open(.voice) }
+        if !isComing(model.settings.ears.rawValue) { open(.voice) }
         return false
     }
 
@@ -649,7 +661,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
     private func removeKey(_ id: String) {
         KeyStore.forget(id)
         set(.none, for: id)
-        if model.settings.mouth.rawValue == id { model.settings.mouth = .kokoro }
+        if model.settings.mouth.rawValue == id { model.settings.mouth = model.isHere("kokoro") ? .kokoro : .mac }
         if model.settings.brain == id, let other = model.services.first(where: { $0.job == .brain && $0.isReady }) { model.settings.brain = other.id }
     }
 
@@ -659,7 +671,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
             if !keep || !voices.contains(where: { $0.id == model.settings.voice }), let first = voices.first { model.settings.voice = first.id }
         }
         switch model.settings.mouth {
-        case .kokoro: use(KokoroMouth.voices)
+        case .kokoro, .phonon, .supertonic: use(LocalVoice(rawValue: model.settings.mouth.rawValue)?.voices ?? [])
         // That one speaks American English only.
         case .huggingFace: use(KokoroMouth.voices.filter { $0.id.hasPrefix("a") })
         case .mac: use(MacMouth.voices())
@@ -680,25 +692,109 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         }
     }
 
+    // MARK: Models on this Mac
+
+    private static func localModels() -> [LocalModel] {
+        // Files alone don't prove that a download came to its end; a first good start does.
+        let kept = UserDefaults.standard, old = kept.bool(forKey: "hasSpeech")
+        func one(_ id: String, _ name: String, _ about: String, _ job: LocalModel.Job, _ megabytes: Int) -> LocalModel {
+            let worked = kept.bool(forKey: "works \(id)") || (old && ["parakeet", "kokoro"].contains(id))
+            return LocalModel(id: id, name: name, about: about, job: job, megabytes: megabytes, state: worked && LocalModels.isHere(id) ? .here : .absent)
+        }
+        return [
+            one("parakeet", "Parakeet Redux", "Small and quick. English and 24 more European languages.", .ears, 220),
+            one("ultra", "Parakeet Ultra", "Makes the fewest mistakes. The same 25 languages.", .ears, 630),
+            LocalModel(id: "apple", name: "Apple", about: "For Hindi, Marathi and many more. The language must be added in the Mac's Dictation settings.", job: .ears, megabytes: 0, state: .builtIn),
+            one("kokoro", "Kokoro", "The most natural. English, with 7 voices.", .voice, 750),
+            one("phonon", "Phonon", "Small and quick. English, with 4 voices.", .voice, 175),
+            one("supertonic", "Supertonic 3", "31 languages, Hindi too, with 6 voices.", .voice, 220),
+            LocalModel(id: "mac", name: "The Mac's voice", about: "Simple, and always there.", job: .voice, megabytes: 0, state: .builtIn),
+        ]
+    }
+
+    private func isComing(_ id: String) -> Bool { if case .coming = model.local.first(where: { $0.id == id })?.state { true } else { false } }
+
+    private func set(_ state: LocalModel.State, of id: String, trouble: String? = nil) {
+        guard let place = model.local.firstIndex(where: { $0.id == id }) else { return }
+        model.local[place].state = state
+        model.local[place].trouble = trouble
+    }
+
+    /// The first set: something to hear with and something to speak with.
+    private func checkSpeech() {
+        let ears = model.local.contains { $0.job == .ears && $0.state == .here }, voice = model.local.contains { $0.job == .voice && $0.state == .here }
+        if ears, voice { model.speechReady = 1 } else if model.speechReady == 1 { model.speechReady = nil }
+    }
+
+    private func getModel(_ id: String, pick: Bool = true) {
+        guard !isComing(id), !model.isHere(id) else { return }
+        Task { await bring(id, pick: pick) }
+    }
+
+    @discardableResult
+    private func bring(_ id: String, pick: Bool) async -> Bool {
+        if model.isHere(id) { return true }
+        set(.coming(id == "kokoro" ? nil : 0), of: id)
+        let report: @Sendable (Double) -> Void = { part in Task { @MainActor [weak self] in
+            guard let self, isComing(id) else { return }
+            // Once it is all here, the Mac still has to prepare it.
+            set(.coming(part >= 0.995 ? nil : part), of: id)
+        } }
+        do {
+            if let ears = LocalEars(rawValue: id) {
+                try await ParakeetEars(ears).load(report)
+                try await Listener().load()
+            } else if let voice = LocalVoice(rawValue: id), let helper = voices[id] {
+                try await voice.download(report)
+                set(.coming(nil), of: id)
+                try await helper.load { _ in }
+            }
+            UserDefaults.standard.set(true, forKey: "works \(id)")
+            set(.here, of: id)
+            checkSpeech()
+            if pick {
+                if let ears = Choices.Ears(rawValue: id) { model.settings.ears = ears } else if let mouth = Choices.Mouth(rawValue: id) { model.settings.mouth = mouth }
+            }
+            setMouth()
+            setAwake()
+            return true
+        } catch {
+            set(.absent, of: id, trouble: "It didn't come in: \(error)")
+            return false
+        }
+    }
+
+    private func removeModel(_ id: String) {
+        guard model.settings.ears.rawValue != id, model.settings.mouth.rawValue != id else { return }
+        Task {
+            await voices[id]?.end()
+            do {
+                try LocalModels.remove(id)
+                UserDefaults.standard.set(false, forKey: "works \(id)")
+                if ["parakeet", "kokoro"].contains(id), UserDefaults.standard.bool(forKey: "hasSpeech") {
+                    // From before each model was counted by itself.
+                    UserDefaults.standard.set(false, forKey: "hasSpeech")
+                    for other in ["parakeet", "kokoro"] where other != id && model.isHere(other) { UserDefaults.standard.set(true, forKey: "works \(other)") }
+                }
+                set(.absent, of: id)
+                checkSpeech()
+                setMouth()
+            } catch { set(.here, of: id, trouble: "I couldn't remove it: \(error.localizedDescription)") }
+        }
+    }
+
     private func getSpeech() {
         guard model.speechReady == nil else { return }
         model.speechReady = 0
         model.speechTrouble = nil
         Task {
-            do {
-                // The ears are most of it.
-                try await ParakeetEars().load { part in Task { @MainActor [weak self] in if let now = self?.model.speechReady, now < 1 { self?.model.speechReady = max(now, part * 0.7) } } }
-                try await Listener().load()
-                model.speechReady = 0.75
-                try await kokoro.load { _ in }
-                UserDefaults.standard.set(true, forKey: "hasSpeech")
-                model.speechReady = 1
-                setMouth()
-                setAwake()
-            } catch {
+            let ears = await bring("parakeet", pick: false)
+            if model.speechReady != 1 { model.speechReady = ears ? 0.4 : nil }
+            let voice = ears ? await bring("kokoro", pick: false) : false
+            if !ears || !voice {
                 model.speechReady = nil
-                model.speechTrouble = "It didn't come in: \(error). Try again"
-            }
+                model.speechTrouble = model.local.first { $0.trouble != nil }?.trouble
+            } else { model.speechReady = 1 }
         }
     }
 

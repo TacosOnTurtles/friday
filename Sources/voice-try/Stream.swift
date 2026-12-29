@@ -40,7 +40,7 @@ func tryStream() async throws -> Bool {
     let isTold = least > VoicePrint.same && most < VoicePrint.same
     print("\(isTold ? "✓" : "✗") the same voice at least \(least.formatted(.number.precision(.fractionLength(2)))), others at most \(most.formatted(.number.precision(.fractionLength(2)))), the line is \(VoicePrint.same)")
 
-    let mac = try await MacMouth().say("Hey Friday, what is the time?", voice: "", speed: 1)
+    let mac = try await MacMouth.shared.say("Hey Friday, what is the time?", voice: "", speed: 1)
     let heard = try await ears.words(in: resampled(mac.samples, from: mac.rate, to: 16000))
     let isHeard = WakeWord.request(in: heard) != nil
     print("\n\(isHeard ? "✓" : "✗") the Mac's own voice, read back: \(heard)")

@@ -1,24 +1,25 @@
 #if os(macOS)
 import Foundation
 
-/// Kokoro in a small program of its own. On macOS before 26.6 an Apple bug can crash it; then only that program ends,
+/// A voice in a small program of its own. On macOS before 26.6 an Apple bug can crash Kokoro; then only that program ends,
 /// Friday goes on with the Mac's voice, and the next sentence starts it again.
-public actor KokoroHelper: Mouth {
+public actor VoiceHelper: Mouth {
     private let program: URL
     private let arguments: [String]
+    private let model: LocalVoice
     private var process: Process?
     public private(set) var isWarm = false
     private var into: FileHandle?, out: FileHandle?
     private var idle: Task<Void, Never>?
     private var last: Task<Void, Never>?
 
-    struct Order: Codable { let text: String, voice: String, speed: Double }
+    struct Order: Codable { let model: String, text: String, voice: String, speed: Double }
 
-    /// `program` started with `arguments` must call `KokoroHelper.serve()`.
-    public init(program: URL, arguments: [String]) { (self.program, self.arguments) = (program, arguments) }
+    /// `program` started with `arguments` must call `VoiceHelper.serve()`.
+    public init(_ model: LocalVoice, program: URL, arguments: [String]) { (self.model, self.program, self.arguments) = (model, program, arguments) }
 
     public func load(_ progress: @escaping @Sendable (Double) -> Void) async throws {
-        if !isWarm { _ = try await say("Hi.", voice: "af_heart", speed: 1) }
+        if !isWarm { _ = try await say("Hi.", voice: model.voices[0].id, speed: 1) }
         progress(1)
     }
 
@@ -27,7 +28,7 @@ public actor KokoroHelper: Mouth {
         let before = last
         let work = Task { () throws -> (samples: [Float], rate: Double) in
             await before?.value
-            return try await self.order(.init(text: text, voice: voice, speed: speed))
+            return try await self.order(.init(model: self.model.rawValue, text: text, voice: voice, speed: speed))
         }
         last = Task { _ = try? await work.value }
         return try await work.value
@@ -35,7 +36,7 @@ public actor KokoroHelper: Mouth {
 
     private func order(_ order: Order) async throws -> (samples: [Float], rate: Double) {
         if process?.isRunning != true { try start() }
-        guard let into, let out else { throw VoiceTrouble("Kokoro didn't start") }
+        guard let into, let out else { throw VoiceTrouble("That voice didn't start") }
         idle?.cancel()
         defer {
             // It holds a few hundred megabytes, so it doesn't stay for nothing.
@@ -86,14 +87,14 @@ public actor KokoroHelper: Mouth {
         func bytes(_ count: Int) throws -> Data {
             var data = Data()
             while data.count < count {
-                guard let more = try out.read(upToCount: count - data.count), !more.isEmpty else { throw VoiceTrouble("Kokoro stopped") }
+                guard let more = try out.read(upToCount: count - data.count), !more.isEmpty else { throw VoiceTrouble("That voice stopped") }
                 data += more
             }
             return data
         }
         let head = try bytes(16)
         let count = head.withUnsafeBytes { $0.loadUnaligned(as: UInt64.self) }, rate = head.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: 8, as: Double.self) }
-        guard count > 0, count < 24000 * 600 else { throw VoiceTrouble("Kokoro said nothing") }
+        guard count > 0, count < 48000 * 600 else { throw VoiceTrouble("That voice said nothing") }
         let body = try bytes(Int(count) * 4)
         return (body.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }, rate)
     }
@@ -103,10 +104,14 @@ public actor KokoroHelper: Mouth {
         // Only answers may go to the pipe; everything a library prints goes elsewhere.
         let pipe = FileHandle(fileDescriptor: dup(STDOUT_FILENO))
         dup2(STDERR_FILENO, STDOUT_FILENO)
-        let kokoro = KokoroMouth()
+        var mouths: [String: any Mouth] = [:]
         while let line = readLine() {
             var sound: (samples: [Float], rate: Double) = ([], 24000)
-            if let order = try? JSONDecoder().decode(Order.self, from: Data(line.utf8)), let said = try? await kokoro.say(order.text, voice: order.voice, speed: order.speed) { sound = said }
+            if let order = try? JSONDecoder().decode(Order.self, from: Data(line.utf8)), let voice = LocalVoice(rawValue: order.model) {
+                let mouth = mouths[order.model] ?? voice.mouth()
+                mouths = [order.model: mouth]
+                do { sound = try await mouth.say(order.text, voice: order.voice, speed: order.speed) } catch { FileHandle.standardError.write(Data("\(error)\n".utf8)) }
+            }
             var data = Data()
             withUnsafeBytes(of: UInt64(sound.samples.count)) { data.append(contentsOf: $0) }
             withUnsafeBytes(of: sound.rate) { data.append(contentsOf: $0) }

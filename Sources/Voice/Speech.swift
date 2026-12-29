@@ -11,18 +11,19 @@ public protocol Ears: Sendable {
     func words(in samples: [Float]) async throws -> String
 }
 
-/// Parakeet Redux: 25 European languages, on this device.
+/// Parakeet: 25 European languages, on this device.
 public actor ParakeetEars: Ears {
     public nonisolated let name = "Parakeet"
     private var manager: AsrManager?
+    private let kind: LocalEars
 
-    public init() {}
+    public init(_ kind: LocalEars = .parakeet) { self.kind = kind }
 
-    public static var isHere: Bool { AsrModels.modelsExist(at: AsrModels.defaultCacheDirectory(for: .redux), version: .redux) }
+    static func isHere(_ kind: LocalEars) -> Bool { AsrModels.modelsExist(at: kind.folder ?? AsrModels.defaultCacheDirectory(for: kind.version), version: kind.version) }
 
     public func load(_ progress: @escaping @Sendable (Double) -> Void) async throws {
         guard manager == nil else { return }
-        let models = try await AsrModels.downloadAndLoad(version: .redux, progressHandler: { progress($0.fractionCompleted) })
+        let models = try await AsrModels.downloadAndLoad(to: kind.folder, version: kind.version, progressHandler: { progress($0.fractionCompleted) })
         let new = AsrManager(config: .default)
         try await new.loadModels(models)
         manager = new
