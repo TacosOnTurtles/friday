@@ -101,6 +101,7 @@ Small tests in December 2026, on made-up screens with pretend clicks. They show 
 - The voice is Kokoro, which runs on the Mac.
 - Each job (brain, voice, live talk) is a part that can be swapped. People can use their own keys for more choices. Friday never ships with a key of ours inside, because anyone could take it out and spend our money.
 - Live talk only listens and speaks. It never presses anything by itself.
+- Changed on 30 December 2026: a live model may also suggest the next step in an app nobody prepared, if a timed test shows that it is faster. The permit, the checker and the question before sending stay.
 
 ## Still open
 
