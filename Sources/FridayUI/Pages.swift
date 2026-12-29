@@ -527,7 +527,7 @@ struct SafetyPage: View {
                     }.padding(.horizontal, 16).padding(.vertical, 12)
                 }
             }
-            Part("Before it acts", note: "These can't be turned off: Friday always asks before it sends, and it never deletes, pays or signs in for you.") {
+            Part("Before it acts", note: "This can't be turned off: Friday asks before it presses anything that sends, deletes, pays or signs in. It never types a password, and never answers the Mac's own permission questions. It knows those buttons by their words, in 12 languages, so stay close when money is involved.") {
                 Row("Wait for my answer", "No answer means no.") { Choice(options: [(15, "15 s"), (30, "30 s"), (60, "1 min")], value: $model.settings.answerSeconds) }
             }
             Part("Stopping") {

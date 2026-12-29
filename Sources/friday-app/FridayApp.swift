@@ -62,12 +62,12 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         NSApp.mainMenu = menu()
         connect()
         load()
+        if UserDefaults.standard.bool(forKey: "hasSpeech"), ParakeetEars.isHere { model.speechReady = 1 }
         apply(from: nil)
         makeItem()
         model.isSetUp = UserDefaults.standard.bool(forKey: "isSetUp")
         // At login it only waits in the menu bar.
         if !model.isSetUp || !launchedAtLogin { open(.home) }
-        if UserDefaults.standard.bool(forKey: "hasSpeech"), ParakeetEars.isHere { model.speechReady = 1 }
         if let script { tryOut(script.requests, pictures: script.pictures) }
     }
 
@@ -172,7 +172,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         talk.voice = model.settings.voice
         talk.mine = new.onlyMyVoice ? store.voicePrint() : nil
         if old?.ears != new.ears || old?.language != new.language { talk.ears = new.ears == .parakeet ? ParakeetEars() : AppleEars(language: new.language) }
-        if old == nil || old?.mouth != new.mouth { talk.mouth = new.mouth == .mac ? MacMouth() : kokoro }
+        setMouth()
         talk.service = switch new.mouth {
         case .elevenLabs: { text, voice, speed in
             guard let key = KeyStore.read("elevenLabs") else { throw NoKey() }
@@ -190,6 +190,9 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         popover.appearance = window?.appearance
     }
 
+    /// Until Kokoro is here, the Mac's voice speaks.
+    private func setMouth() { talk.mouth = model.settings.mouth == .mac || model.speechReady != 1 ? MacMouth() : kokoro }
+
     /// Listens for its name only when it can hear and is allowed to.
     private func setAwake() {
         guard model.settings.heyFriday else { return talk.isAwake = false }
@@ -197,7 +200,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         guard canHear else { return getSpeech() }
         talk.isAwake = true
         // So that the first "hey Friday" isn't slow.
-        Task { try? await talk.ears.load { _ in } }
+        talk.warmUp()
     }
 
     private var canHear: Bool { model.settings.ears == .apple || model.speechReady == 1 }
@@ -375,7 +378,11 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
             if shouldSpeak { await talk.say(question.what.map { "\(short) It says: \($0)" } ?? short) }
             // Anything unclear isn't a yes. It listens again until the time is over.
             while !Task.isCancelled, askNumber == mine, yes != nil {
-                guard let heard = await talk.listen(for: 8) else { continue }
+                guard let heard = await talk.listen(for: 8) else {
+                    // Without a microphone it comes back at once.
+                    try? await Task.sleep(for: .milliseconds(300))
+                    continue
+                }
                 if askNumber == mine, yes != nil, let clear = WakeWord.answer(in: heard) { answer(clear) }
             }
         }
@@ -478,6 +485,10 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         watching?.invalidate()
         watching = .scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.checkPermissions() } }
     }
+
+    /// Going to another app, the star bar takes over.
+    func windowDidResignKey(_ notification: Notification) { if work != nil { bar.show(model.bar) } }
+    func windowDidBecomeKey(_ notification: Notification) { if model.page == .home, model.question == nil { bar.show(.hidden) } }
 
     func windowWillClose(_ notification: Notification) {
         watching?.invalidate()
@@ -639,6 +650,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
                 try await kokoro.load { _ in }
                 UserDefaults.standard.set(true, forKey: "hasSpeech")
                 model.speechReady = 1
+                setMouth()
                 setAwake()
             } catch {
                 model.speechReady = nil

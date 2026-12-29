@@ -7,6 +7,7 @@ public actor KokoroHelper: Mouth {
     private let program: URL
     private let arguments: [String]
     private var process: Process?
+    public private(set) var isWarm = false
     private var into: FileHandle?, out: FileHandle?
     private var idle: Task<Void, Never>?
     private var last: Task<Void, Never>?
@@ -17,7 +18,7 @@ public actor KokoroHelper: Mouth {
     public init(program: URL, arguments: [String]) { (self.program, self.arguments) = (program, arguments) }
 
     public func load(_ progress: @escaping @Sendable (Double) -> Void) async throws {
-        _ = try await say("Hi.", voice: "af_heart", speed: 1)
+        if !isWarm { _ = try await say("Hi.", voice: "af_heart", speed: 1) }
         progress(1)
     }
 
@@ -46,7 +47,9 @@ public actor KokoroHelper: Mouth {
         let line = try JSONEncoder().encode(order) + Data([10])
         do {
             try into.write(contentsOf: line)
-            return try await withCheckedThrowingContinuation { go in DispatchQueue.global().async { go.resume(with: Result { try Self.read(out) }) } }
+            let sound = try await withCheckedThrowingContinuation { go in DispatchQueue.global().async { go.resume(with: Result { try Self.read(out) }) } }
+            isWarm = true
+            return sound
         } catch {
             end()
             throw error
@@ -67,10 +70,14 @@ public actor KokoroHelper: Mouth {
         (process, into, out) = (new, input.fileHandleForWriting, output.fileHandleForReading)
     }
 
+    /// For trying out what the Apple bug does.
+    public func crash() { if let process, process.isRunning { kill(process.processIdentifier, SIGSEGV) } }
+
     public func end() {
         try? into?.close()
         if process?.isRunning == true { process?.terminate() }
         (process, into, out) = (nil, nil, nil)
+        isWarm = false
     }
 
     // MARK: What goes through the pipe: how many samples, how many a second, then the samples.
