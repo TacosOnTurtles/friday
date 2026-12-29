@@ -58,7 +58,7 @@ Git shows you wrote all of these, so they are yours to reuse. They lean on Freef
 
 ## Leave out
 
-The turn-by-turn loop, the AI risk score, live cloud voice, the 17-file list of AI vendors, the orange cursor and drawings, Windows and Linux, terminal rules (Friday never touches terminals), and everything that joins Python to Swift.
+The turn-by-turn loop, the AI risk score, live cloud voice, the 17-file list of AI vendors, the orange cursor and drawings, Windows and Linux, terminal rules (Friday never touches terminals), and everything that joins Python to Swift. Live voice and other AI companies come back later as choices with your own key (step 9), written fresh.
 
 ## Not in Freefall at all: Friday must build it
 

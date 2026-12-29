@@ -99,6 +99,17 @@ Each one must work 10 times out of 10 before the next.
 - [ ] **8.8 Claude usage section.** How much of the 5-hour and weekly limits is used, and when each resets. *Done when: it matches Settings > Usage in Claude, and says how old the numbers are.*
 - [ ] **8.9 What Friday itself spends.** Tasks, tokens and cost of its own AI calls, kept apart from 8.8.
 
+## Step 9. Your own keys, for more choices
+
+Friday works without any of these. Each key adds a choice for one job: the brain, the voice, or live talk. People paste their own keys and pay for their own use.
+
+- [ ] **9.1 One place for keys.** Paste, test, remove. Kept in the Mac's Keychain, never in a file or a log. *Done when: a wrong key says so at once, in plain words.*
+- [ ] **9.2 Brain keys.** Claude comes in 4.1. Then OpenAI, Google and OpenRouter, one at a time. *Done when: each one passes the same 20 requests as in 4.6.*
+- [ ] **9.3 Voice keys.** ElevenLabs first, then Hugging Face. *Done when: if the key fails or the internet is off, Friday goes on with Kokoro.*
+- [ ] **9.4 Live talk keys.** Google's live voice and OpenAI's, one at a time. You can talk over it, as in Skydive. It only listens and talks: every task still goes through the plan, the permit and the checker. *Done when: it can't do anything the permit refuses.*
+- [ ] **9.5 Say what leaves the Mac.** For each choice: what is sent, and to which company, before it is switched on.
+- [ ] **9.6 What it costs.** Every key's use shows up in 8.9.
+
 ## Before showing it to people
 
 - [ ] The video shows only things that really work, at real speed or marked as sped up.

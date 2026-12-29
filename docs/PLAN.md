@@ -27,6 +27,7 @@
 | 6. First real apps | One that can do no harm, then a chat app with drafts only, then sending, which always asks | The same task works 10 times out of 10 in each app |
 | 7. Helper | When the runner is stuck, an AI looks at a picture, under the same permit | It gets past a button with no name, and can do nothing the permit forbids |
 | 8. Voice and star bar | "Hey Friday", the Kokoro voice, and the small bar | You can say a task, hear the answer, and stop it at any moment |
+| 9. Your own keys | More choices for the brain, the voice and live talk | Every key can be added, tested and removed, and Friday still works with none of them |
 
 Nothing real is pressed before step 2 is done. Step 3 only looks at real apps.
 
@@ -91,6 +92,8 @@ Small tests in December 2026, on made-up screens with pretend clicks. They show 
 - The look is a small glowing star bar. No hologram and no big orb.
 - Any new thing on the screen is proposed first, before it is built.
 - The voice is Kokoro, which runs on the Mac.
+- Each job (brain, voice, live talk) is a part that can be swapped. People can use their own keys for more choices. Friday never ships with a key of ours inside, because anyone could take it out and spend our money.
+- Live talk only listens and speaks. It never presses anything by itself.
 
 ## Still open
 
