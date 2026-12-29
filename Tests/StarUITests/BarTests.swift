@@ -1,0 +1,93 @@
+import Foundation
+import Testing
+
+@testable import StarUI
+
+@MainActor private func after(_ seconds: Double, _ states: BarState..., each: Double = 1, calm: Bool = false) -> BarModel {
+    let model = BarModel()
+    model.calm = calm
+    for state in states.dropLast() {
+        model.show(state)
+        for _ in 0..<Int(each * 60) { model.step(1 / 60) }
+    }
+    model.show(states.last!)
+    for _ in 0..<Int(seconds * 60) { model.step(1 / 60) }
+    return model
+}
+
+@Test func aGlideArrivesAndNeverOvershoots() {
+    var glide = Glide(0)
+    glide.target = 100
+    for _ in 0..<90 {
+        glide.step(1 / 60)
+        #expect(glide.value <= 100)
+    }
+    #expect(glide.value == 100)
+}
+
+@Test func slowAndFastScreensAgree() {
+    var slow = Glide(0), fast = Glide(0)
+    slow.target = 10
+    fast.target = 10
+    for _ in 0..<6 { slow.step(1 / 30) }
+    for _ in 0..<24 { fast.step(1 / 120) }
+    #expect(abs(slow.value - fast.value) < 0.0001)
+}
+
+@Test func aNewTargetHalfwayDoesNotJump() {
+    var glide = Glide(0)
+    glide.target = 100
+    for _ in 0..<8 { glide.step(1 / 60) }
+    let before = (glide.value, glide.speed)
+    glide.target = 0
+    #expect(glide.value == before.0 && glide.speed == before.1)
+    glide.step(1 / 60)
+    #expect(abs(glide.value - before.0) < 20)
+}
+
+@Test @MainActor func nothingIsLeftOnTheScreenAtRest() {
+    #expect(BarModel().isGone)
+    #expect(!after(0.5, .listening("")).isGone)
+    let model = after(1, .done("Sent to Maya"), .hidden)
+    #expect(model.isGone)
+    #expect(model.lines.isEmpty)
+}
+
+@Test @MainActor func wordsFitInTheBar() {
+    let words = "Opening Maya's chat"
+    let model = after(1, .working(words, proven: 1, of: 4))
+    #expect(model.size.width >= BarModel.words + BarModel.measure(words) + 30)
+    let long = after(1, .listening(String(repeating: "and then ", count: 40)))
+    #expect(long.size.width < 480, "a long sentence doesn't run off the space it has")
+}
+
+@Test @MainActor func spokenWordsAreAddedToTheSameLine() {
+    let model = after(0.1, .listening("tell"), .listening("tell Maya"), .thinking("tell Maya"))
+    #expect(model.lines.count == 1)
+    #expect(model.lines.first?.heard.count == 2)
+    model.show(.working("Opening", proven: 0, of: 2))
+    #expect(model.lines.count == 2, "the old line leaves while the new one comes")
+}
+
+@Test @MainActor func aCorrectedWordReplacesTheLine() {
+    let model = after(0.5, .listening("tell mayor"), .listening("tell Maya"))
+    #expect(model.lines.map(\.words) == ["tell Maya"])
+}
+
+@Test @MainActor func onlyProvenStepsLightTheEdge() {
+    #expect(after(3, .working("Typing", proven: 2, of: 4)).proven.value == 0.5)
+    #expect(after(3, .thinking("hi")).proven.value == 0)
+    #expect(after(3, .working("Typing", proven: 1, of: 4), .stopped("Stopped")).edge.value == 0)
+}
+
+@Test @MainActor func theStarGoesOutInTheColourItHad() {
+    #expect(after(0.1, .stopped("Stopped"), .hidden).light == .coral)
+    #expect(after(1, .stopped("Stopped"), .hidden, .listening("")).light == .ice)
+}
+
+@Test @MainActor func withReduceMotionNothingMoves() {
+    let model = after(0, .asking("Send?", message: "hi", yes: "Send"), calm: true)
+    #expect(model.size.width == BarModel.cardSize.width && model.size.height == BarModel.cardSize.height)
+    let thinking = after(3, .thinking("hi"), calm: true)
+    #expect(thinking.turn.value == 0)
+}
