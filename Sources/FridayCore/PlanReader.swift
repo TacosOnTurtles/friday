@@ -71,6 +71,12 @@ private func brokenRules(_ lines: [(number: Int, step: Step?)]) -> [PlanRefused.
             problems.append(.init(line: line.number, reason: "done must be the last line"))
         }
     }
+    // An answer may only be told if it was read, and what was read must be told.
+    if case .done(let summary) = last.step {
+        let reads = lines.contains { if case .read = $0.step { true } else { false } }
+        if summary.contains(Plan.answer), !reads { problems.append(.init(line: last.number, reason: "nothing was read, so there is no ANSWER to tell")) }
+        if reads, !summary.contains(Plan.answer) { problems.append(.init(line: last.number, reason: "done must say ANSWER where the read value goes")) }
+    }
     if let step = last.step {
         if case .done = step {} else { problems.append(.init(line: last.number, reason: "the plan must end with done")) }
     }
@@ -111,6 +117,11 @@ private func readStep(_ line: Substring) throws(BadLine) -> Step {
             throw BadLine(reason: "unknown key \(quoted(name)); use \(list(Step.Key.allCases.map(\.rawValue)))")
         }
         return .key(key)
+    case (.word("read"), let rest):
+        let form = #"read display "name""#
+        let shown = try target(rest, form: form)
+        guard shown.kind == .display else { throw expected(form) }
+        return .read(display: shown.name)
     case (.word("ask"), let rest):
         return .ask(try filled(try onlyQuote(rest, form: #"ask "question""#)))
     case (.word("done"), let rest):

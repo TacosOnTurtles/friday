@@ -21,6 +21,8 @@ public struct Item: Equatable, Sendable {
         /// It is not `text`, because a message can say anything.
         case title
         case link, tab, checkbox, menuitem
+        /// A part that shows what the app worked out, such as a calculator's result.
+        case display
         /// A box for a password. Friday never types in one.
         case password
     }

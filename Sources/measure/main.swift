@@ -70,6 +70,10 @@ let words = Array(CommandLine.arguments.dropFirst())
 let brain = try await ClaudeCode(at: words.first ?? "")
 var numbers = words.dropFirst().compactMap(Int.init).filter(cases.indices.map { $0 + 1 }.contains)
 if numbers.isEmpty { numbers = cases.indices.map { $0 + 1 } }
+if words.contains("sums") {
+    await trySums(brain)
+    exit(0)
+}
 print("Using \(brain.name), \(plannerModel)\n")
 
 var outcomes: [Outcome] = []

@@ -115,6 +115,25 @@ public struct Checker: Sendable {
     }
 }
 
+extension Checker {
+    /// Waits until the display says something, and says the same for two looks.
+    func read(_ display: String, in app: some TargetApp) async throws -> Answer {
+        let target = Target(.display, display)
+        var last: String?
+        return try await Patience(limit: limit, pause: pause).keepTrying(in: app) {
+            guard case .screen(let screen) = try await app.carefulLook() else { return .notYet(.no("I can't read the screen")) }
+            switch screen.find(target) {
+            case .many(let why): return .settled(.no(why))
+            case .none(let why): last = nil; return .notYet(.no(why))
+            case .one(let item):
+                defer { last = item.value }
+                guard let value = item.value, !value.isEmpty else { return .notYet(.no("\(target) is empty")) }
+                return value == last ? .settled(.yes(value)) : .notYet(.no("\(target) keeps changing"))
+            }
+        }
+    }
+}
+
 extension Check {
     /// Things can vanish for a moment while a screen redraws, so "gone" must hold for two looks.
     fileprivate var yesesNeeded: Int {

@@ -52,6 +52,7 @@ public struct Runner: Sendable {
         var proven: [Plan.Line] = []
         var unproven: Plan.Line?
         var risk: Risk?
+        var answer = ""
 
         for (index, line) in plan.lines.enumerated() {
             func stop(_ why: String) -> RunResult {
@@ -62,7 +63,14 @@ public struct Runner: Sendable {
                 switch line.step {
                 case .done(let summary):
                     report(line, "every check passed")
-                    return .done(summary)
+                    return .done(summary.replacing(Plan.answer, with: answer))
+                case .read(let display):
+                    switch try await Checker(limit: limit, pause: pause).read(display, in: app) {
+                    case .no(let why): return stop(why)
+                    case .yes(let value):
+                        answer = value
+                        report(line, "it says \(quoted(value))")
+                    }
                 case .ask(let question):
                     guard await agree(Question(risk: nil, description: question)) else { return stop("you didn't say yes to: \(question)") }
                     report(line, "you said yes")
@@ -166,7 +174,7 @@ public struct Runner: Sendable {
                 return .stopped("pressing the key went wrong: \(error)", mayHaveHappened: !(error is NothingDone))
             }
             return .acted("pressed")
-        case .ask, .done, .check:
+        case .read, .ask, .done, .check:
             return .stopped("this step changes nothing", mayHaveHappened: false)
         }
     }
@@ -210,7 +218,7 @@ extension Step {
         switch self {
         case .open: true
         case .press(let target), .maybePress(let target): target.kind == .row
-        case .type, .key, .ask, .done, .check: false
+        case .type, .key, .read, .ask, .done, .check: false
         }
     }
 }

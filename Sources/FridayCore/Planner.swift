@@ -40,6 +40,58 @@ public struct AppGuide: Sendable {
         """)
 }
 
+extension AppGuide {
+    public static let calculator = AppGuide(app: "Calculator", about: """
+        This app is Calculator, not a messaging app, so the rules and the example about people and messages don't apply. It only does sums.
+        - Press the buttons one by one, in the order a person would. One button per digit.
+        - display "Input" shows what was pressed so far, without spaces or thousands commas, with × ÷ + − for the signs, such as "48×12".
+        - Start with press button "All Clear", then see display "Input" = "0".
+        - After each press, check display "Input". After button "Equals" it still shows the whole sum.
+        - There is one more step here: read display "Result". Do it once, just before done. It reads the answer for you.
+        - Never work out the answer yourself. In done, write ANSWER where it goes.
+        - Calculator does × and ÷ before + and −. If the user wants another order, or anything these buttons can't do, use cannot.
+
+        Example, for "what is 4 times 12":
+        open "Calculator"
+        see button "Equals"
+        press button "All Clear"
+        see display "Input" = "0"
+        press button "4"
+        see display "Input" = "4"
+        press button "Multiply"
+        see display "Input" = "4×"
+        press button "1"
+        see display "Input" = "4×1"
+        press button "2"
+        see display "Input" = "4×12"
+        press button "Equals"
+        see display "Input" = "4×12"
+        read display "Result"
+        done "4 times 12 is ANSWER."
+        """)
+
+    /// Which app you mean. Plain code decides, so that no AI can pick another one.
+    public static func meant(by words: String) -> AppGuide {
+        let said = Words(words)
+        if said.hold("calculator") { return .calculator }
+        // "Tell me what 5 times 3 is" isn't a message to anybody.
+        var rest = said.joined
+        for asking in ["tell me", "let me know", "say me"] { rest = rest.replacing(" \(asking) ", with: " ") }
+        if SendingWords.ask(for: rest) { return .chat }
+        let hasNumber = said.list.contains { $0.contains(where: \.isNumber) || numbers.contains($0) }
+        let hasSign = said.list.contains(where: sums.contains) || words.contains(where: { "+*/×÷−%".contains($0) }) || words.contains(" - ")
+        return hasNumber && hasSign ? .calculator : .chat
+    }
+
+    private static let numbers: Set = [
+        "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen",
+        "sixteen", "seventeen", "eighteen", "nineteen", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety", "hundred", "thousand", "million",
+    ]
+    private static let sums: Set = [
+        "plus", "minus", "times", "x", "multiply", "multiplied", "divide", "divided", "add", "added", "subtract", "subtracted", "percent", "sum", "calculate",
+    ]
+}
+
 /// Asks the AI once for a whole plan.
 public struct Planner: Sendable {
     /// Exactly what goes to the AI. Nothing else is sent.
@@ -82,7 +134,7 @@ public struct Planner: Sendable {
         for exchange in exchanges {
             prompt += "You asked: \(quoted(exchange.question))\nThe user answered: \(quoted(exchange.answer))\n"
         }
-        let shown = screen.items.filter { [.button, .field, .link, .tab, .checkbox, .menuitem].contains($0.kind) }
+        let shown = screen.items.filter { [.button, .field, .display, .link, .tab, .checkbox, .menuitem].contains($0.kind) }
         prompt += "\nThe app is \(quoted(guide.app)). On its screen now:\n"
         prompt += shown.map { "\($0.kind.rawValue) \(quoted($0.name))" }.joined(separator: "\n")
         return Sent(system: Self.instructions + "\n\n" + guide.about, prompt: prompt)
