@@ -4,6 +4,7 @@ import SwiftUI
 /// Friday's one window: places on the left, and what you picked on the right.
 public struct MainWindow: View {
     @Bindable var model: AppModel
+    @State private var isWide = false
     @Environment(\.colorScheme) private var system
     @Environment(\.accessibilityReduceMotion) private var calm
     @Environment(\.accessibilityReduceTransparency) private var solid
@@ -29,6 +30,8 @@ public struct MainWindow: View {
         .animation(calm ? nil : .easeOut(duration: 0.3), value: model.isSetUp)
         .frame(minWidth: 720, minHeight: 500)
         .background { if theme.isGlass { Behind() } else { theme.ground } }
+        .onGeometryChange(for: Bool.self) { $0.size.width >= 1180 } action: { isWide = $0 }
+        .environment(\.isWide, isWide)
         .environment(\.theme, theme)
         .environment(\.colorScheme, theme.isNight ? .dark : .light)
         .foregroundStyle(theme.words)
