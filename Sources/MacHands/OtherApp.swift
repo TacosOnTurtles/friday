@@ -7,6 +7,8 @@ public struct InstalledApp: Sendable, Equatable {
     public let url: URL
     public let bundleID: String
 
+    public init(name: String, url: URL, bundleID: String) { (self.name, self.url, self.bundleID) = (name, url, bundleID) }
+
     /// Every app you could name. Only the usual folders are looked in.
     public static func all() -> [InstalledApp] {
         let folders = ["/Applications", "/Applications/Utilities", "/System/Applications", "/System/Applications/Utilities", NSHomeDirectory() + "/Applications"]

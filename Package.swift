@@ -15,6 +15,9 @@ let package = Package(
         // Reads and presses real windows. Mac only.
         .target(name: "MacHands", dependencies: ["FridayCore"]),
         .executableTarget(name: "practice-window", dependencies: ["FridayCore", "MacHands", "PretendApps"]),
+        // Does what you said, start to end.
+        .target(name: "FridayEngine", dependencies: ["FridayCore", "MacHands"]),
+        .testTarget(name: "FridayEngineTests", dependencies: ["FridayEngine", "FridayCore", "MacHands"]),
         // The ways to reach an AI.
         .target(name: "Brains", dependencies: ["FridayCore"]),
         // Scores the planner on 20 requests, in the pretend app.
