@@ -138,7 +138,11 @@ extension Permit {
             guard covers(person: place) else { return .refuse("the permit isn't for \(quoted(place))") }
         }
         var text = "May I \(risk.rawValue)? I would \(what)"
-        if let place { text += " in \(quoted(place))" }
+        if let place {
+            // As it is written on the screen, which may differ from how the plan spells it.
+            let title = screen.items.first { $0.kind == .title && sameName($0.name, place) }
+            text += " in \(quoted(title?.name ?? place))"
+        }
         let written = screen.items.filter {
             $0.kind == .field && $0.value?.isEmpty == false && !RiskyWords.isSearch(Words($0.name)) && !RiskyWords.isSecret(Words($0.name))
         }

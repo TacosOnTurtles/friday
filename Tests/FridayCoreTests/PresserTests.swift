@@ -23,10 +23,19 @@ private func openTitles(_ app: PretendChat) -> [String] {
     #expect(openTitles(app) == [])
 }
 
+@Test func twoSpellingsOfOneNameStopToo() async throws {
+    let app = PretendChat(["Maya", "maya"])
+    guard case .stopped = try await presser.press(maya, in: app) else {
+        Issue.record("it picked one")
+        return
+    }
+    #expect(openTitles(app) == [])
+}
+
 @Test func aNearMatchIsNamedButNotPressed() async throws {
-    let app = PretendChat(["Ana", "Maya's mum", "maya"])
+    let app = PretendChat(["Ana", "Maya's mum", "Mayank"])
     #expect(try await presser.press(maya, in: app)
-        == .notThere(#"I don't see row "Maya", only "Maya's mum", "maya""#))
+        == .notThere(#"I don't see row "Maya", only "Maya's mum""#))
     #expect(openTitles(app) == [])
 }
 

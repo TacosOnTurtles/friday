@@ -23,7 +23,7 @@ extension Screen {
         }
     }
 
-    /// Strict: only the same name counts. "Maya" is not "Maya's mum".
+    /// Strict: only the same whole name counts. "Maya" is not "Maya's mum".
     private func see(_ target: Target, value: String?) -> Answer {
         let matches = items.filter { $0.kind == target.kind && sameName($0.name, target.name) }
         guard !matches.isEmpty else {
@@ -33,7 +33,9 @@ extension Screen {
             let more = others.count > 5 ? " and \(others.count - 5) more" : ""
             return .no("I don't see \(target); I see \(shown)\(more)")
         }
-        guard let value else { return .yes("I see \(target)") }
+        // Quotes what is on the screen, which may have other capitals than the plan.
+        let seen = Target(target.kind, matches[0].name)
+        guard let value else { return .yes("I see \(seen)") }
         // If two share the name, both must hold it, because I can't tell which one is meant.
         guard let wrong = matches.first(where: { $0.value != value }) else {
             return .yes("\(target) says \(quoted(value))")
@@ -51,10 +53,10 @@ extension Screen {
     }
 }
 
-/// The same name, apart from spaces around it and invisible direction marks,
-/// which some apps add and nobody can see.
+/// The same whole name, whatever its capitals and accents, because people say and
+/// type "zoe" for "Zoë". If two things then match, that is two matches, and those stop.
 func sameName(_ a: String, _ b: String) -> Bool {
-    visible(a) == visible(b)
+    folded(a) == folded(b)
 }
 
 /// Whether `name` holds `wanted` as whole words, ignoring capitals and accents.

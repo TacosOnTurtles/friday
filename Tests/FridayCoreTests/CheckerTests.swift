@@ -31,8 +31,7 @@ private let mayasChat = Screen([
 
 /// Each of these looks a bit like Maya's chat being open. None of them is.
 @Test(arguments: [
-    Item(.title, "Maya's mum"), Item(.title, "Mayank"), Item(.title, "Maya Work"), Item(.title, "maya"),
-    Item(.title, "Mayá"), Item(.title, "Mаya"),  // the last one has a Cyrillic letter
+    Item(.title, "Maya's mum"), Item(.title, "Mayank"), Item(.title, "Maya Work"),    Item(.title, "Mаya"),  // the last one has a Cyrillic letter
     Item(.title, ""), Item(.row, "Maya"), Item(.text, "Maya"), Item(.text, #"title "Maya""#),
     Item(.field, "To", value: "Maya"),
 ])
@@ -69,4 +68,8 @@ func somethingThatMightStillBeThereIsNotGone(name: String) {
 
 @Test func invisibleMarksAndTwoWaysToWriteAnAccentDoNotMatter() {
     #expect(Screen([Item(.title, "\u{200E}Zoe\u{308} ")]).answer(.see(Target(.title, "Zoë"), value: nil)).isYes)
+}
+
+@Test func capitalsAndAccentsDoNotMatterAndTheScreensSpellingIsQuoted() {
+    #expect(Screen([Item(.title, "Zoë")]).answer(.see(Target(.title, "zoe"), value: nil)) == .yes("I see title \"Zoë\""))
 }

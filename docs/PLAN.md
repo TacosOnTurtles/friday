@@ -53,7 +53,7 @@ Checks:
     see KIND "name" = "value"
     gone KIND "name"
 
-"See" needs the exact name, so "Maya's mum" never passes for "Maya". "Gone" is careful the other way: anything that might still be it counts as still there, and it must be gone for two looks in a row.
+"See" needs the same whole name, whatever its capitals and accents, so "Maya's mum" never passes for "Maya". "Gone" is careful the other way: anything that might still be it counts as still there, and it must be gone for two looks in a row.
 
 What the study of Freefall changed:
 
