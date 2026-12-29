@@ -1,0 +1,20 @@
+.DS_Store
+
+# Keys and private settings
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Swift and Xcode
+.build/
+build/
+DerivedData/
+xcuserdata/
+
+# Node
+node_modules/
