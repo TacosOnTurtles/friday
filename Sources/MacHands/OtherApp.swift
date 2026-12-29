@@ -68,10 +68,12 @@ public struct InstalledApp: Sendable, Equatable {
 /// Makes any window readable enough to work in.
 enum OtherWindow {
     static let unnamed = "Unnamed box"
+    static let unnamedButton = "Unnamed button"
 
     /// Boxes without a name get one, so they can be asked for.
-    static func named<Handle>(_ node: Node<Handle>) -> Node<Handle> {
-        var count = 0
+    /// `known` gives the names that came from a picture.
+    static func named<Handle>(_ node: Node<Handle>, known: (Handle) -> String? = { _ in nil }) -> Node<Handle> {
+        var count = 0, buttons = 0
         func walk(_ node: Node<Handle>) -> Node<Handle> {
             var node = node
             if WindowReader.rolesWithWords.contains(node.role), !["AXStaticText", "AXHeading"].contains(node.role), node.subrole != "AXSecureTextField",
@@ -79,6 +81,11 @@ enum OtherWindow {
             {
                 count += 1
                 node.title = "\(unnamed) \(count)"
+            } else if ["AXButton", "AXMenuButton", "AXPopUpButton"].contains(node.role), WindowReader.read(node).first?.item.name.isEmpty != false,
+                !["AXCloseButton", "AXMinimizeButton", "AXFullScreenButton", "AXZoomButton"].contains(node.subrole)
+            {
+                buttons += 1
+                node.title = known(node.handle) ?? "\(unnamedButton) \(buttons)"
             }
             node.children = node.children.map(walk)
             return node

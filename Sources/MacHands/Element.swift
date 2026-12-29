@@ -62,10 +62,12 @@ struct Element: Hashable {
         ref = value as! AXUIElement
     }
 
-    func height() throws -> Double? {
+    func height() throws -> Double? { try frame().map { Double($0.height) } }
+
+    func frame() throws -> CGRect? {
         guard let value = try value("AXFrame"), CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
         var frame = CGRect.zero
-        return AXValueGetValue(value as! AXValue, .cgRect, &frame) ? frame.height : nil
+        return AXValueGetValue(value as! AXValue, .cgRect, &frame) ? frame : nil
     }
 
     // MARK: Acting

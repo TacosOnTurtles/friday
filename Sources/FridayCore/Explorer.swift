@@ -1,3 +1,5 @@
+import Foundation
+
 /// Works in an app nobody prepared: the AI plans the next few steps, plain code does and checks
 /// them, and when a new screen comes up, it is asked again.
 ///
@@ -36,12 +38,27 @@ public struct Explorer: Sendable {
 
     /// `sending` hears exactly what goes to the AI, just before. `report` hears about each finished step.
     public func run(
-        in real: some TargetApp, knowing recipes: Recipes = Recipes(), sending: (Planner.Sent) throws -> Void = { _ in }, report: (Plan.Line, String) -> Void = { _, _ in }
+        in real: some TargetApp, knowing recipes: Recipes = Recipes(), sending: (Planner.Sent) throws -> Void = { _ in }, report: (Plan.Line, String) -> Void = { _, _ in },
+        agree: (Question) async -> Bool = { _ in false }
     ) async -> Outcome {
         let target = Plain(app: real)
         var done: [String] = []
         var setbacks = 0
         var worked: [Plan] = []
+        var looked = false
+        /// True if a picture gave names to buttons that had none. Once per task.
+        func lookAtOnePicture() async throws -> Bool {
+            guard !looked else { return false }
+            looked = true
+            let privacy = privacy
+            guard let picture = try await target.picture({ privacy.mayShow($0) }) else { return false }
+            let prompt = "The app is \(quoted(app))."
+            try sending(Planner.Sent(system: Helper.instructions, prompt: prompt + "\n(and one picture, \(picture.count / 1000) KB, with private things covered)"))
+            let names = Helper.read(try await brain.answer(system: Helper.instructions, prompt: prompt, picture: picture).text)
+            target.call(names)
+            if !names.isEmpty { done.append("Some buttons had no name. A picture was used to name them.") }
+            return !names.isEmpty
+        }
         do {
             try await target.open(app)
             if let plans = recipes.plans(for: said, app: app) {
@@ -79,11 +96,24 @@ public struct Explorer: Sendable {
                 let plan: Plan
                 do {
                     switch try Planner.read(answer.text, mayLook: true) {
-                    case .need(let question): return .need(question)
-                    case .cannot(let why): return .cannot(why)
+                    case .need(let question):
+                        if try await lookAtOnePicture() { continue }
+                        return .need(question)
+                    case .cannot(let why):
+                        if try await lookAtOnePicture() { continue }
+                        return .cannot(why)
                     case .plan(let read): plan = read
                     }
                     try mustProve(plan)
+                    if let guess = plan.lines.lazy.compactMap({ line -> String? in
+                        if case .press(let target) = line.step, target.name.hasSuffix(Helper.mark) { return target.name }
+                        return nil
+                    }).first {
+                        let name = String(guess.dropLast(Helper.mark.count))
+                        guard await agree(Question(risk: nil, description: "A button in \(app) has no name. From a picture it looks like \(quoted(name)). May I press it?")) else {
+                            return .stopped("I left that button alone")
+                        }
+                    }
                 } catch let why as PlanRefused {
                     setbacks += 1
                     guard setbacks < 3 else { return .stopped("the AI's plan isn't one I can follow: \(why)") }
@@ -110,6 +140,7 @@ public struct Explorer: Sendable {
                 case .stopped(let stop):
                     try Task.checkCancellation()
                     setbacks += 1
+                    if setbacks == 2, try await lookAtOnePicture() { setbacks = 1 }
                     guard setbacks < 3 else { return .stopped("\(stop)") }
                     done.append(Self.setback(stop))
                 }
@@ -190,6 +221,7 @@ public struct Explorer: Sendable {
         - The last line is look or done. Say done only after a see line that proves the user's whole request, such as see text "milk" or see field "Title" = "milk". Never say done for something you didn't prove.
         - A checkbox is "on" or "off": see checkbox "Dark mode" = "on". Press it only if it isn't right yet.
         - type works only in an empty box. It doesn't press Return. After typing, press the button that keeps it, if there is one.
+        - A button called "Unnamed button 1" has no name and can't be pressed. If you need one of those, answer cannot, and a picture will be used to name it.
         - Do only what the user asked. Don't change anything else. If a step didn't work, try another way once.
         - Write text as the user gave it, in their language.
 
@@ -224,6 +256,8 @@ private struct Plain<App: TargetApp>: TargetApp {
     func clear(_ id: Int) async throws { try await app.clear(id) }
     func key(_ key: Step.Key) async throws { try await app.key(key) }
     func leaveBox() async throws -> Bool { try await app.leaveBox() }
+    func picture(_ mayShow: @escaping @Sendable (String) -> Bool) async throws -> Data? { try await app.picture(mayShow) }
+    func call(_ names: [Int: String]) { app.call(names) }
     func scroll(_ direction: ScrollDirection) async throws { try await app.scroll(direction) }
     var now: Duration { app.now }
     func wait(_ time: Duration) async throws { try await app.wait(time) }

@@ -18,7 +18,8 @@ private func trouble(_ work: () throws -> Void) -> String {
     #expect(body["model"] as? String == "claude-opus-5-6")
     #expect(body["fallbacks"] as? String == "default")
     #expect((body["output_config"] as? [String: String]) == ["effort": "low"])
-    #expect((body["messages"] as? [[String: String]]) == [["role": "user", "content": "ASK"]])
+    let message = try #require((body["messages"] as? [[String: Any]])?.first)
+    #expect(message["role"] as? String == "user" && message["content"] as? [[String: String]] == [["type": "text", "text": "ASK"]])
     #expect(Set(body.keys) == ["model", "max_tokens", "system", "messages", "output_config", "fallbacks"])
 }
 
