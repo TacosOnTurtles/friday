@@ -78,6 +78,14 @@ public final class Conversation {
         }
     }
 
+    /// The key wasn't meant for Friday. What it heard is thrown away.
+    public func dropHold() {
+        guard held != nil else { return }
+        held = nil
+        update()
+        nothing()
+    }
+
     // MARK: The next sentence
 
     /// Waits for one sentence. `nil`: nobody said anything in time.

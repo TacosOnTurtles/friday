@@ -27,6 +27,8 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
     private let voices = Dictionary(uniqueKeysWithValues: LocalVoice.allCases.map { ($0.rawValue, VoiceHelper($0, program: Bundle.main.executableURL!, arguments: ["speak"])) })
     private var talkingWith: String?
     private let keys = HotKeys()
+    private var holding = HoldToTalk()
+    private var ripening: Task<Void, Never>?
     private let chime = Chime()
     private lazy var bar = StarBar(onStop: { [weak self] in self?.stop("you pressed Stop") }, onAnswer: { [weak self] in self?.pressed($0) })
     private(set) var window: NSWindow?
@@ -141,6 +143,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         model.act.getSpeech = { [weak self] in self?.getSpeech() }
         model.act.getModel = { [weak self] in self?.getModel($0) }
         model.act.removeModel = { [weak self] in self?.removeModel($0) }
+        model.act.otherUser = { HotKeys.other(using: $0) }
         model.act.recordKeys = { [weak self] on in on ? self?.keys.removeAll() : self?.setKeys() }
         model.act.finishSetup = { [weak self] in
             UserDefaults.standard.set(true, forKey: "isSetUp")
@@ -172,7 +175,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         bar.isShared = new.showsWhenSharing
         bar.model.usual = new.palette.light
         setGlass()
-        if !isUnseen, old == nil || old?.talkKey != new.talkKey || old?.openKey != new.openKey { setKeys() }
+        if !isUnseen, old == nil || old?.talkKey != new.talkKey || old?.openKey != new.openKey || old?.ignoreBelow != new.ignoreBelow || old?.doubleTapLocks != new.doubleTapLocks { setKeys() }
         if let old, old.startsAtLogin != new.startsAtLogin {
             do { new.startsAtLogin ? try SMAppService.mainApp.register() : try SMAppService.mainApp.unregister() } catch { model.settings.startsAtLogin = old.startsAtLogin }
         }
@@ -231,16 +234,40 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
 
     private func setKeys() {
         keys.removeAll()
-        keys.set(1, model.settings.talkKey, down: { [weak self] in self?.keyDown() }, up: { [weak self] in self?.talk.release() })
+        holding = HoldToTalk(ignoreBelow: model.settings.ignoreBelow, locksOnDoubleTap: model.settings.doubleTapLocks)
+        keys.otherKey = { [weak self] isEsc in self?.act(self?.holding.otherKey(isEsc: isEsc)) }
+        keys.set(1, model.settings.talkKey, down: { [weak self] in self?.act(self?.holding.down()) },
+            up: { [weak self] in self?.act(self?.holding.up(at: ProcessInfo.processInfo.systemUptime)) })
         keys.set(2, model.settings.openKey, down: { [weak self] in self?.open(.home) })
     }
 
     // MARK: Hearing
 
-    private func keyDown() {
-        guard canListen() else { return }
-        bySpeech = true
-        talk.hold()
+    private func act(_ what: HoldToTalk.Act?) {
+        guard let what else { return }
+        ripening?.cancel()
+        switch what {
+        case .wait:
+            ripening = Task {
+                try? await Task.sleep(for: .seconds(holding.ignoreBelow))
+                if !Task.isCancelled { act(holding.ripe()) }
+            }
+            return
+        case .begin:
+            guard canListen() else { break }
+            bySpeech = true
+            talk.hold()
+            if holding.isLocked {
+                ripening = Task {
+                    // Forgotten, it doesn't listen for ever.
+                    try? await Task.sleep(for: .seconds(60))
+                    if !Task.isCancelled { act(holding.down()); _ = holding.up(at: 0) }
+                }
+            }
+        case .finish: talk.release()
+        case .drop: talk.dropHold()
+        }
+        keys.watchesEsc = holding.isLocked
     }
 
     private func canListen() -> Bool {

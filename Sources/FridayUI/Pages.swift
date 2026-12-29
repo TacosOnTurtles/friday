@@ -676,9 +676,31 @@ struct ShortcutsPage: View {
 
     var body: some View {
         Scroller(name: "Shortcuts", about: "They work in every app.") {
-            Part("Keys") {
-                Row("Talk", "Hold it while you speak, and let go when you are done.") { KeyRecorder(shortcut: $model.settings.talkKey, recording: model.act.recordKeys) }
-                Row("Open Friday") { KeyRecorder(shortcut: $model.settings.openKey, recording: model.act.recordKeys) }
+            Part("Talk to Friday", note: "Hold it while you speak, and let go when you are done.") {
+                VStack(spacing: 10) {
+                    KeyRecorder(shortcut: $model.settings.talkKey, isBig: true, recording: model.act.recordKeys)
+                    if let other = model.act.otherUser(model.settings.talkKey) {
+                        Label("\(other), so both would answer", systemImage: "exclamationmark.triangle.fill").font(.note).foregroundStyle(theme.warn)
+                    }
+                }.frame(maxWidth: .infinity).padding(.vertical, 18)
+                if model.settings.talkKey.isHeldAlone {
+                    Row("Which side", "Picking one side leaves the other key alone.") {
+                        Choice(options: [(Shortcut.Side.either, "Either"), (.left, "Left"), (.right, "Right")], value: Binding { model.settings.talkKey.side ?? .either } set: { model.settings.talkKey.side = $0 })
+                    }
+                }
+                SwitchRow("Double-tap to keep listening", "Tap the key twice, and talk with your hands free. Tap it once more when you are done; Esc throws it away.", isOn: $model.settings.doubleTapLocks)
+                Row("Ignore shorter than", "So that a quick tap doesn't open the microphone.") {
+                    HStack(spacing: 10) {
+                        Slider(value: $model.settings.ignoreBelow, in: 0.05...1, step: 0.05).frame(width: 150).tint(theme.glow).accessibilityLabel("Ignore shorter than")
+                        Text(model.settings.ignoreBelow.formatted(.number.precision(.fractionLength(2))) + " s").font(.system(size: 12.5).monospacedDigit()).foregroundStyle(theme.quiet).frame(width: 42, alignment: .trailing)
+                    }
+                }
+                if model.settings.talkKey != .usualTalk {
+                    Row("The usual key is \(Shortcut.usualTalk.text)") { Button("Use that") { model.settings.talkKey = .usualTalk }.buttonStyle(SoftButton()) }
+                }
+            }
+            Part("Other keys") {
+                Row("Open Friday", model.act.otherUser(model.settings.openKey)) { KeyRecorder(shortcut: $model.settings.openKey, recording: model.act.recordKeys) }
                 Row("Stop", "Can't be changed, so it always works.") { Keys(text: "Esc  Esc") }
             }
             Part("Say") {
