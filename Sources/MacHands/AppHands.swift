@@ -100,12 +100,14 @@ public final class AppHands {
     public func read() throws -> Screen {
         try stop.check()
         var left = 3000
-        let found = WindowReader.read(try window().node(&left))
+        var node = try window().node(&left)
+        if case .app(let app, _) = home, app.bundleID == AllowedApp.calculator.bundleID { node = CalculatorWindow.named(node) }
+        let found = WindowReader.read(node)
         shown = [:]
         return Screen(try found.map { found in
             var item = found.item
             // Plain words can't be pressed, so they get no id.
-            guard item.kind != .text, item.kind != .title else { return item }
+            guard item.kind != .text, item.kind != .title, item.kind != .display else { return item }
             let index = item.kind == .row ? try found.handle.value("AXIndex") as? Int : nil
             let identity = Identity(element: found.handle, kind: item.kind, name: item.name, index: index)
             let id = ids[identity] ?? ids.count + 1

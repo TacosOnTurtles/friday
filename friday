@@ -3,7 +3,7 @@
 set -eu
 cd "$(dirname "$0")"
 case "${1:-}" in
-  allow | do | tasks | forget | update | sent | brain | look | calculator | whatsapp | notes | esc | message | send | ten | --build-only) ;;
+  allow | do | tasks | forget | update | sent | brain | look | calculator | sums | whatsapp | notes | esc | message | send | ten | --build-only) ;;
   *)
     echo "  ./friday allow      ask the Mac to let Friday read and press (once)"
     echo "  ./friday do \"tell Maya I'll be late\"    say it in your own words"
@@ -14,6 +14,7 @@ case "${1:-}" in
     echo "  ./friday brain      show which AI is used; brain key or brain claude to change it"
     echo "  ./friday look       show how Friday sees the practice window"
     echo "  ./friday calculator show how Calculator is built; presses nothing"
+    echo "  ./friday sums       do 10 sums with Calculator's real buttons, without AI"
     echo "  ./friday whatsapp   count what is in WhatsApp's window; presses nothing"
     echo "  ./friday notes      the same for Notes"
     echo "  ./friday esc        test the stop: wait for you to press Esc twice"

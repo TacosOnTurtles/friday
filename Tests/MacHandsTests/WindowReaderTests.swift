@@ -38,6 +38,21 @@ private func list(_ node: Node<Int>) -> String { Screen(WindowReader.read(node).
         """)
 }
 
+/// Laid out as the real Calculator was on 30 December 2026.
+private func calculator(_ shown: String...) -> Node<Int> {
+    let areas = shown.map { node("AXScrollArea", [node("AXStaticText", value: $0)]) }
+    let keys = (0...9).map { node("AXButton", "\($0)") } + [node("AXButton", "Equals")]
+    let history = node("AXScrollArea", [node("AXStaticText", value: "99")])
+    return node("AXWindow", "Calculator", [node("AXGroup", [history]), node("AXGroup", areas + keys)])
+}
+
+@Test func calculatorsDisplaysGetNamesAndPlainNumbers() {
+    func shown(_ window: Node<Int>) -> [Item] { WindowReader.read(CalculatorWindow.named(window, separator: ",")).map(\.item).filter { $0.kind == .display } }
+    #expect(shown(calculator("\u{200E}12,345 - 6")) == [Item(.display, "Input", value: "12345−6")])
+    #expect(shown(calculator("\u{200E}48×12", "\u{200E}576")) == [Item(.display, "Input", value: "48×12"), Item(.display, "Result", value: "576")])
+    #expect(shown(calculator("1", "2", "3")) == [], "a layout it doesn't know is not guessed at")
+}
+
 @Test func aPasswordIsNeverRead() {
     var box = node("AXTextField", "Password", value: "hunter2")
     box.subrole = "AXSecureTextField"

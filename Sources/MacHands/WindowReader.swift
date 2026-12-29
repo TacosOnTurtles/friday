@@ -30,7 +30,7 @@ enum WindowReader {
         // Something with no name can't be asked for, but what is inside it might be.
         if name.isEmpty, kind != .field, kind != .password { return node.children.flatMap(read) }
         // What is in a password box is never read.
-        let value = kind == .field ? node.value ?? "" : nil
+        let value = kind == .field || kind == .display ? node.value ?? "" : nil
         return [Found(item: Item(kind, name, value: value, focused: node.focused), handle: node.handle)]
     }
 
@@ -54,6 +54,7 @@ enum WindowReader {
         case "AXCheckBox", "AXSwitch": .checkbox
         case "AXRadioButton", "AXTab": .tab
         case "AXMenuItem": .menuitem
+        case CalculatorWindow.display: .display
         default: nil
         }
     }

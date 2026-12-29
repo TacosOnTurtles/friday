@@ -294,15 +294,45 @@ func askTheAI(_ said: String, _ place: Place, _ hands: AppHands, _ tasks: SavedT
     }
 }
 
+let calculatorWindow = lastSent.deletingLastPathComponent().appending(path: "calculator-window.txt")
+
 /// Writes down how the real Calculator is built, without pressing or bringing it to the front.
 func lookAtCalculator() async {
     print("Waiting for Calculator's window. If you don't see it, click Calculator in the Dock.")
     do {
         let about = try await AppHands.describe(.calculator, at: Place.calculator.url)
-        let file = lastSent.deletingLastPathComponent().appending(path: "calculator-window.txt")
-        try about.write(to: file, atomically: true, encoding: .utf8)
+        try about.write(to: calculatorWindow, atomically: true, encoding: .utf8)
         print(about)
     } catch { print("I couldn't read it: \(error)") }
+}
+
+/// Sums with a known answer, done with the real buttons. No AI, so only the hands and eyes are tested.
+func tenSums() async {
+    let sums = [
+        ("48×12", "576"), ("125+75", "200"), ("1000−1", "999"), ("144÷12", "12"), ("7÷2", "3.5"),
+        ("2.5+2.5", "5"), ("20×30", "600"), ("2+3×4", "14"), ("12345+67890", "80235"), ("5+6+7", "18"),
+    ]
+    let names: [Character: String] = ["×": "Multiply", "+": "Add", "−": "Subtract", "÷": "Divide", ".": "Point"]
+    var right = 0
+    for (sum, answer) in sums {
+        var lines = ["open \"Calculator\"", "see button \"Equals\"", "press button \"All Clear\"", "see display \"Input\" = \"0\""]
+        for end in sum.indices {
+            lines += ["press button \"\(names[sum[end]] ?? String(sum[end]))\"", "see display \"Input\" = \"\(sum[...end])\""]
+        }
+        lines += ["press button \"Equals\"", "see display \"Input\" = \"\(sum)\"", "read display \"Result\"", "done \"ANSWER\""]
+        let start = ContinuousClock.now
+        guard let plan = try? Plan(reading: lines.joined(separator: "\n")),
+            case .done(let said) = await run(plan, permit: Permit(app: "Calculator", actions: [.press]), in: .calculator, quiet: true)
+        else {
+            // To see why, without another try.
+            try? await AppHands.describe(.calculator, at: Place.calculator.url).write(to: calculatorWindow, atomically: true, encoding: .utf8)
+            break
+        }
+        print("  \(said == answer ? "✓" : "✗") \(sum) = \(said)  (\(seconds(since: start)))")
+        guard said == answer else { break }
+        right += 1
+    }
+    print("\n\(right) of \(sums.count) sums were right.")
 }
 
 func look() async {
@@ -355,6 +385,7 @@ if command != "look", command != "calculator", AppCount.App(rawValue: command) =
 switch command {
 case "look": await look()
 case "calculator": await lookAtCalculator()
+case "sums": await tenSums()
 case "do": await doWhatYouSaid()
 case "whatsapp", "notes":
     do {
