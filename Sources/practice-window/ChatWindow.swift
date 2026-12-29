@@ -21,8 +21,14 @@ final class ChatWindow: NSObject, NSTableViewDataSource, NSTableViewDelegate, NS
     private var openRow: Int?
     private var isUpdating = false
 
-    override init() {
+    /// `updated` gives the message box and the button new names, as an app update can.
+    init(updated: Bool = false) {
         super.init()
+        if updated {
+            chat.messageName = "Write a message"
+            chat.sendName = "Send message"
+            send.title = chat.sendName
+        }
         window.title = "Friday Practice"
         window.isReleasedWhenClosed = false
         window.minSize = NSSize(width: 560, height: 360)
@@ -56,8 +62,8 @@ final class ChatWindow: NSObject, NSTableViewDataSource, NSTableViewDelegate, NS
         heading.setAccessibilityRole(.init(rawValue: "AXHeading"))
         messages.orientation = .vertical
         messages.alignment = .leading
-        message.placeholderString = "Message"
-        message.setAccessibilityLabel("Message")
+        message.placeholderString = chat.messageName
+        message.setAccessibilityLabel(chat.messageName)
         message.delegate = self
         message.target = self
         message.action = #selector(returnPressed)
@@ -117,7 +123,7 @@ final class ChatWindow: NSObject, NSTableViewDataSource, NSTableViewDelegate, NS
         for text in items where text.kind == .text {
             messages.addArrangedSubview(NSTextField(labelWithString: text.name))
         }
-        let box = items.first { $0.kind == .field && $0.name == "Message" }
+        let box = items.first { $0.kind == .field && $0.name == chat.messageName }
         if message.stringValue != box?.value ?? "" { message.stringValue = box?.value ?? "" }
         message.isHidden = title == nil
         send.isHidden = title == nil
@@ -150,7 +156,7 @@ final class ChatWindow: NSObject, NSTableViewDataSource, NSTableViewDelegate, NS
 
     func controlTextDidChange(_ notification: Notification) {
         guard let field = notification.object as? NSTextField else { return }
-        let name = field === search ? "Search" : "Message"
+        let name = field === search ? "Search" : chat.messageName
         guard let id = chat.screen.items.first(where: { $0.kind == .field && $0.name == name })?.id else { return }
         try? chat.clear(id)
         try? chat.type(field.stringValue, into: id)
@@ -160,7 +166,7 @@ final class ChatWindow: NSObject, NSTableViewDataSource, NSTableViewDelegate, NS
     @objc private func returnPressed() { sendPressed() }
 
     @objc private func sendPressed() {
-        guard let id = chat.screen.items.first(where: { $0.kind == .button && $0.name == "Send" })?.id else { return }
+        guard let id = chat.screen.items.first(where: { $0.kind == .button && $0.name == chat.sendName })?.id else { return }
         try? chat.press(id)
         show()
     }

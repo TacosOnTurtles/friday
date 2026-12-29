@@ -5,7 +5,8 @@ final class Delegate: NSObject, NSApplicationDelegate {
     var chat: ChatWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let chat = ChatWindow()
+        // ./friday update switches this.
+        let chat = ChatWindow(updated: UserDefaults.standard.bool(forKey: "updated"))
         self.chat = chat
         chat.window.makeKeyAndOrderFront(nil)
         NSApp.activate()
