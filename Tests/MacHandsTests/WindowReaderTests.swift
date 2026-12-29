@@ -53,6 +53,24 @@ private func calculator(_ shown: String...) -> Node<Int> {
     #expect(shown(calculator("1", "2", "3")) == [], "a layout it doesn't know is not guessed at")
 }
 
+private func notes(_ boxes: Int = 1, value: String = "") -> Node<Int> {
+    let mine = node("AXRow", [node("AXCell", [node("AXStaticText", value: "Secret plan"), node("AXButton", "New Note")])])
+    var box = node("AXTextArea", value: value, [node("AXLink", "secret.example"), node("AXCheckBox", "Secret task")])
+    box.label = "Secret title"
+    return node("AXWindow", "Secret title", [
+        node("AXTable", [mine]), node("AXToolbar", [node("AXButton", "New Note"), node("AXButton", "Delete"), node("AXButton", "Share")]),
+        node("AXScrollArea", Array(repeating: box, count: boxes)),
+    ])
+}
+
+@Test func notesShowsOnlyTheNewNoteButtonAndTheBox() {
+    func shown(_ window: Node<Int>) -> [Item] { WindowReader.read(NotesWindow.onlyWhatIsNeeded(window)).map(\.item) }
+    #expect(shown(notes(value: "It’s “done”\n")) == [Item(.button, "New Note"), Item(.field, "Note", value: "It's \"done\"")])
+    #expect(shown(notes(2)) == [Item(.button, "New Note")], "it doesn't guess between two boxes")
+    let outline = NotesWindow.outline(notes(value: "Secret words"))
+    #expect(!outline.contains("Secret") && !outline.contains("secret") && outline.contains("Delete"))
+}
+
 @Test func aPasswordIsNeverRead() {
     var box = node("AXTextField", "Password", value: "hunter2")
     box.subrole = "AXSecureTextField"

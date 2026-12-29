@@ -11,6 +11,16 @@ public struct AllowedApp: Sendable {
 
     public static let practice = AllowedApp(name: "Chat", bundleID: "dev.friday.practice")
     public static let calculator = AllowedApp(name: "Calculator", bundleID: "com.apple.calculator")
+    public static let notes = AllowedApp(name: "Notes", bundleID: "com.apple.Notes")
+
+    /// Some apps don't name what Friday needs, or show more than it should see.
+    func tidied(_ window: Node<Element>) -> Node<Element> {
+        switch bundleID {
+        case Self.calculator.bundleID: CalculatorWindow.named(window)
+        case Self.notes.bundleID: NotesWindow.onlyWhatIsNeeded(window)
+        default: window
+        }
+    }
 
     private init(name: String, bundleID: String) {
         self.name = name
@@ -90,7 +100,8 @@ public final class AppHands {
             if let window = try? Element.app(running.processIdentifier).elements("AXWindows")?.first {
                 try await Task.sleep(for: .milliseconds(500))
                 var left = 3000
-                return try window.node(&left).outline()
+                let node = try window.node(&left)
+                return app.bundleID == AllowedApp.notes.bundleID ? NotesWindow.outline(node) : node.outline()
             }
             try await Task.sleep(for: .milliseconds(300))
         }
@@ -101,7 +112,7 @@ public final class AppHands {
         try stop.check()
         var left = 3000
         var node = try window().node(&left)
-        if case .app(let app, _) = home, app.bundleID == AllowedApp.calculator.bundleID { node = CalculatorWindow.named(node) }
+        if case .app(let app, _) = home { node = app.tidied(node) }
         let found = WindowReader.read(node)
         shown = [:]
         return Screen(try found.map { found in
@@ -143,7 +154,10 @@ public final class AppHands {
     private func stillThere(_ id: Int) throws -> (Element, Item) {
         guard let (element, item) = shown[id] else { throw NothingDone("it's no longer on the screen") }
         var left = 200
-        let now = (try? element.node(&left)).map(WindowReader.read)?.first?.item
+        var node = try? element.node(&left)
+        // The box in Notes has no name of its own, so it gets one here too.
+        if let plain = node, case .app(let app, _) = home { node = app.tidied(plain) }
+        let now = node.map(WindowReader.read)?.first?.item
         guard let now, now.kind == item.kind, now.name == item.name else {
             throw NothingDone("it changed just before I touched it")
         }
