@@ -5,4 +5,4 @@
 set -eu
 cd "$(dirname "$0")"
 # Its own build folder, so that switching with ./test doesn't rebuild everything.
-exec swift run -q --scratch-path .build/practice practice plans/message-maya.txt "$@"
+exec swift run -q --scratch-path .build/practice practice plans "$@"

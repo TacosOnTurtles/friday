@@ -72,6 +72,9 @@ public final class PretendChat {
     /// How many of the next presses do nothing, with no error. Use `.max` for a dead button.
     public var ignoredPresses = 0
 
+    /// The Send button does nothing, with no error.
+    public var sendIsDead = false
+
     /// The name of a chat that opens instead of the one that is pressed.
     public var opensInstead: String?
 
@@ -147,7 +150,7 @@ public final class PretendChat {
             return
         }
         if id == Self.sendButton {
-            afterDelay { $0.send() }
+            if !sendIsDead { afterDelay { $0.send() } }
         } else if chats.contains(where: { $0.id == id }) {
             let other = chats.first { $0.name == opensInstead }?.id
             afterDelay { $0.openChat = other ?? id }
