@@ -2,7 +2,9 @@
 
 A voice assistant for the Mac. You say what you want, and Friday does it in your apps.
 
-**Status: just started. The only real apps it can use so far are Calculator, Notes (new notes only) and WhatsApp (it sends only to yourself; to others it types a draft).** So far, Friday can follow a written plan in a pretend chat app.
+**Status: early, and still being tested.** There is an app with a window, a menu bar star and a star bar. In tests so far, each real app was tried only a few times: Calculator, Notes, WhatsApp (sending only to yourself), Clock, Reminders, TextEdit, Calendar and Stickies worked. Other apps may or may not.
+
+Not tried for real yet: talking to it through a microphone, sending to another person, and the OpenAI, Google, OpenRouter, ElevenLabs and Hugging Face keys. Live talk isn't built.
 
 ## How it should work
 
@@ -26,9 +28,11 @@ This opens a real window with made-up chats, for you to click in. Its Send butto
 
     ./friday
 
+This builds and opens the app. Its setup asks for the Accessibility permission, and offers a download of about 670 MB for hearing and speaking on the Mac.
+
     ./friday do "tell Maya I'll be late"
 
-The first lists what Friday can do in that window with real hands, once you allow it. The second takes your own words, and needs your own Claude API key first (`./friday brain key`, kept in the Mac's Keychain): Claude writes the plan, and Friday runs it and asks before it sends. It can also do sums in Calculator (`./friday do "what is 48 times 12"`) and make new notes in Notes (`./friday do "make a note: buy milk"`), type a draft in WhatsApp without sending it (`./friday do "tell Maya on WhatsApp I'll be late"`), or send a WhatsApp message to yourself after you say yes (`./friday do "whatsapp myself: buy milk"`). It can't press or type in any other app. To stop it, press Esc twice or move the mouse.
+The second takes your own words in the Terminal, and needs your own Claude API key first (`./friday brain key`, kept in the Mac's Keychain): Claude writes the plan, and Friday runs it and asks before it sends. It can also do sums in Calculator (`./friday do "what is 48 times 12"`) and make new notes in Notes (`./friday do "make a note: buy milk"`), type a draft in WhatsApp without sending it (`./friday do "tell Maya on WhatsApp I'll be late"`), or send a WhatsApp message to yourself after you say yes (`./friday do "whatsapp myself: buy milk"`). It can also try other apps. Terminals, password managers, System Settings and a few more are always off limits. To stop it, press Esc twice or move the mouse.
 
 Once a request has worked, Friday saves its steps with blanks for the name and the message, and can repeat it for anyone without AI. The names and messages themselves aren't saved. `./friday tasks` shows what is saved, and `./friday forget 1` deletes one.
 
@@ -39,5 +43,7 @@ Once a request has worked, Friday saves its steps with blanks for the name and t
 It needs a Mac with Apple's Command Line Tools. The full Xcode app isn't needed.
 
 ## Credit
+
+Hearing and speaking use [FluidAudio](https://github.com/FluidInference/FluidAudio) (Apache 2.0), Parakeet (CC BY 4.0, NVIDIA) and Kokoro (Apache 2.0).
 
 Some of these ideas come from studying [Freefall](https://github.com/walidboulanouar/freefall) (MIT license). There is no Freefall app code here. Some of its test examples are used to test Friday's safety rules; they are in [Tests/FridayCoreTests/FreefallCases](Tests/FridayCoreTests/FreefallCases), with Freefall's license.
