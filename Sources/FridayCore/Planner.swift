@@ -87,6 +87,25 @@ extension AppGuide {
         done "Made a new note."
         """)
 
+    public static let whatsapp = AppGuide(app: "WhatsApp", about: """
+        This app is WhatsApp, a messaging app. For now you can only type a draft in a chat. There is no Send button for you, so never press Send. The user looks at the draft and sends it.
+        - "Tell", "message" and "send" all mean: type the draft and stop there. The word WhatsApp only says which app to use, so leave it out of the message.
+        - press row "NAME" opens the chat of that person or group, even if it is far down the list. Then title "NAME" shows.
+        - field "Search" is always there. You never need to use it.
+        - An open chat has field "Message", which is "" at first.
+        - One chat per request. For two people, or for anything but typing a draft or opening a chat, use cannot.
+
+        Example, for "tell Nora on WhatsApp I'm late":
+        open "WhatsApp"
+        see field "Search"
+        press row "Nora"
+        see title "Nora"
+        see field "Message" = ""
+        type field "Message" "I'm late"
+        see field "Message" = "I'm late"
+        done "Typed it to Nora. It isn't sent."
+        """)
+
     /// "Make a note to tell Maya" is a note, so this is asked before looking for people or sums.
     private static func isNote(_ said: Words) -> Bool {
         var words = said.list[...]
@@ -108,6 +127,7 @@ extension AppGuide {
     public static func meant(by words: String) -> AppGuide {
         let said = Words(words)
         if isNote(said) { return .notes }
+        if said.hold("whatsapp") || said.hold("whats app") { return .whatsapp }
         if said.hold("calculator") { return .calculator }
         // "Tell me what 5 times 3 is" isn't a message to anybody.
         var rest = said.joined

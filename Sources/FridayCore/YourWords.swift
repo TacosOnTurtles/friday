@@ -1,6 +1,9 @@
 /// The permit, made by code from what you said. The AI's plan can ask for less than
 /// this, never more, and text on the screen has no say in it at all.
 extension Permit {
+    /// Apps where Friday may type but not send, whatever you say.
+    static let draftsOnly = ["WhatsApp"]
+
     public init(yourWords words: String, plan: Plan, app: String) {
         // Only people you named yourself. A name the AI got anywhere else is left out.
         var people: [String] = []
@@ -10,7 +13,7 @@ extension Permit {
             }
         }
         var actions: Set<Action> = [.press, .type]
-        if SendingWords.ask(for: words) { actions.insert(.risky(.send)) }
+        if SendingWords.ask(for: words), !Self.draftsOnly.contains(where: { sameName($0, app) }) { actions.insert(.risky(.send)) }
         self.init(app: app, people: people, actions: actions)
     }
 }
