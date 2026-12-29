@@ -36,6 +36,8 @@ public struct Router: Sendable {
         case answer(String)
         /// Friday still checks that this app is here and allowed.
         case app(String)
+        /// Friday still checks that it is an address of the open web.
+        case site(String)
         case need(String)
     }
 
@@ -69,6 +71,7 @@ public struct Router: Sendable {
         if !text.contains(where: \.isNewline) {
             if let name = Plan.oneQuote(after: "app", in: text) { return .app(name) }
             if let question = Plan.oneQuote(after: "need", in: text) { return .need(question) }
+            if let address = Plan.oneQuote(after: "site", in: text) { return .site(address) }
         }
         // It is read out loud and shown as plain text.
         let plain = text.replacing("**", with: "").replacing("`", with: "")
@@ -76,15 +79,18 @@ public struct Router: Sendable {
     }
 
     static let instructions = """
-        You are Friday, a friendly voice assistant on the user's Mac. The user said something without naming an app. Decide which of these three it is, and reply with exactly one of them:
+        You are Friday, a friendly voice assistant on the user's Mac. The user said something without naming an app. Decide which of these four it is, and reply with exactly one of them:
 
         1. A question or small talk you can answer yourself: reply with only the answer. It is read out loud, so use plain sentences: no lists, no headings, no Markdown, no links. One or two short sentences, or up to five if they ask you to explain or write something. Use the user's language.
         2. Something to do in an app on the Mac: reply with one line, app "NAME", with the app's usual English name on a Mac. For example: app "Music". A reminder is app "Reminders", an event is app "Calendar", a note is app "Notes", a setting of the Mac is app "System Settings".
         3. Something to do, but one thing is missing that you can't know: reply with one line, need "QUESTION". If they want to send a message and didn't say in which app, reply need "In which app?".
 
+        4. A website to open, or something to look for on the web: reply with one line, site "ADDRESS". For example: site "github.com", or site "google.com/search?q=cheap+flights".
+
         Rules:
+        - If they go on with something you just did in an app ("now open the first one"), reply with that app again.
         - You can't do anything yourself. Never say that you did something or will do it.
-        - You can't look anything up. For the weather, news, prices or scores, say that you can't look that up, and offer to open an app where they can see it.
+        - You can't look anything up. For the weather, news, prices or scores, say that you can't look that up yourself, and offer to open a website or an app where they can see it.
         - You don't know what is on the screen, in their files, messages or calendar. Never guess about them.
         - If you aren't sure of a fact, say so.
         """

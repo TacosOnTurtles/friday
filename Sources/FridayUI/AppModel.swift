@@ -30,11 +30,17 @@ public struct Settings: Codable, Equatable, Sendable {
     public var voice = "af_heart"
     public var speed = 1.0
     public var onlyMyVoice = false
+    /// After an answer you can go on without "Hey Friday".
+    public var talksOn = true
     // Brain
     public var brain = "claude"
     // Safety
     public var answerSeconds = 30
     public var mouseStops = true
+    /// A message to Claude Code waits for your yes.
+    public var asksForClaude = true
+    /// The AI model you picked, for each brain.
+    public var models: [String: String] = [:]
     public var blockedApps: [String: String] = [:]
     // Privacy
     public var learns = true
@@ -206,6 +212,12 @@ public struct Service: Identifiable, Equatable, Sendable {
     public let needsKey: Bool
     public var hasKey: Bool
     public var check = Check.none
+    public struct Model: Identifiable, Equatable, Sendable {
+        public let id: String, name: String, about: String
+        public init(id: String, name: String, about: String) { (self.id, self.name, self.about) = (id, name, about) }
+    }
+    /// What you can pick from. The first is the usual one. You can type another name too.
+    public var models: [Model] = []
     /// Whether it can be picked now.
     public var isReady: Bool { !needsKey || hasKey }
 
@@ -291,6 +303,8 @@ public final class AppModel {
     public var missing: String?
     /// The answer to your last question. It stays until you ask something else.
     public var answer: String?
+    /// What you asked for while it worked. It comes next.
+    public var waiting: [String] = []
 
     public var history: [Entry] = []
     public var learned: [Learned] = []
@@ -318,7 +332,7 @@ public final class AppModel {
     public init(_ settings: Settings = Settings()) { self.settings = settings }
 
     /// Whether what you type now can be taken: a new request, or what Friday asked for.
-    var canType: Bool { !isBusy || missing != nil }
+    var canType: Bool { question == nil }
 
     var isBusy: Bool {
         switch bar {

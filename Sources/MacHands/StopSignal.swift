@@ -46,6 +46,8 @@ public final class UserWatch: Sendable {
     private struct State {
         var mouseIsYours = false
         var over = false
+        /// Until then, moving the mouse isn't taking it. A click is.
+        var graceEnds: Double?
         var takeover = Takeover(mouse: UserWatch.mouse)
     }
 
@@ -91,8 +93,9 @@ public final class UserWatch: Sendable {
 
     /// While Friday asks you something, you need your mouse. Esc twice still stops it.
     public func giveMouse() { state.withLock { $0.mouseIsYours = true } }
-    public func takeMouse() {
+    public func takeMouse(grace: Double = 0) {
         state.withLock {
+            $0.graceEnds = grace > 0 ? ProcessInfo.processInfo.systemUptime + grace : nil
             $0.takeover.start = Self.mouse
             $0.mouseIsYours = false
         }
@@ -129,7 +132,14 @@ public final class UserWatch: Sendable {
 
     private func lookAtMouse() {
         let button = CGEventSource.buttonState(.hidSystemState, button: .left) || CGEventSource.buttonState(.hidSystemState, button: .right)
-        let why = state.withLock { $0.mouseIsYours || $0.over ? nil : $0.takeover.why(mouse: Self.mouse, buttonIsDown: button) }
+        let why = state.withLock { state -> String? in
+            guard !state.mouseIsYours, !state.over else { return nil }
+            if let ends = state.graceEnds {
+                state.takeover.start = Self.mouse
+                if ProcessInfo.processInfo.systemUptime >= ends { state.graceEnds = nil }
+            }
+            return state.takeover.why(mouse: Self.mouse, buttonIsDown: button)
+        }
         if let why { stop(why) }
     }
 

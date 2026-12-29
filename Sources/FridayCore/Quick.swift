@@ -55,6 +55,7 @@ public struct Site: Equatable, Sendable {
     public let name: String
     /// The browser you named.
     public var browser: String?
+    public init(url: URL, name: String, browser: String? = nil) { (self.url, self.name, self.browser) = (url, name, browser) }
 
     static let known: [String: String] = [
         "github": "github.com", "youtube": "youtube.com", "gmail": "mail.google.com", "google": "google.com", "google maps": "maps.google.com", "google docs": "docs.google.com", "google drive": "drive.google.com",
