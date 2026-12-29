@@ -89,13 +89,15 @@ Each one must work 10 times out of 10 before the next.
 
 ## Step 8. Voice and star bar
 
-- [ ] **8.1 Kokoro without Python.** A small try-out first, because nobody has tried it here yet.
-- [ ] **8.2 Speech to text,** on the Mac.
+- [ ] **8.1 Kokoro without Python.** A small try-out first, because nobody has tried it here yet. We pick a way that also runs on an iPhone.
+- [ ] **8.2 Speech to text,** on the Mac. Compare Apple's built-in one with Parakeet, the one used today. Same rule: it must also run on an iPhone.
 - [ ] **8.3 "Hey Friday" and "hello Friday".** Talk about the day Friday is ignored.
 - [ ] **8.4 It doesn't hear itself.**
 - [ ] **8.5 Star bar.** You see a moving demo at real size before it is built in.
 - [ ] **8.6 Setup and settings screens.** Proposed first.
 - [ ] **8.7 Only my voice.**
+- [ ] **8.8 Claude usage section.** How much of the 5-hour and weekly limits is used, and when each resets. *Done when: it matches Settings > Usage in Claude, and says how old the numbers are.*
+- [ ] **8.9 What Friday itself spends.** Tasks, tokens and cost of its own AI calls, kept apart from 8.8.
 
 ## Before showing it to people
 
@@ -103,6 +105,18 @@ Each one must work 10 times out of 10 before the next.
 - [ ] The README says what works and what doesn't.
 - [ ] A license is chosen, and the name is checked again.
 
-## After the Mac
+## After the Mac: iPhone
 
-- [ ] iPhone. It needs its own plan. The parts from steps 1, 2, 4 and 5 should carry over.
+It gets its own plan first. The parts from steps 1, 2, 4 and 5 should carry over. What we know already:
+
+- [ ] **Its own voice models.** The phone keeps its own copies and doesn't borrow them from the Mac. Your voice becomes text on the phone, and only the text is sent on.
+- [ ] **Try Kokoro on a real iPhone early.** The makers of FluidAudio say they have not checked that themselves. Apple's voice is the fallback.
+- [ ] **Start with a button or Siri.** iPhone apps can't start the microphone from the background, so "Hey Friday" can't always be listening there.
+- [ ] **Claude usage section.** The Mac reads the numbers and sends them to the phone. The phone shows them with their age.
+- [ ] **No Claude login inside Friday,** on any device. Anthropic does not allow other apps to offer it or to keep its login keys.
+
+### Where the Claude usage numbers come from
+
+Claude Code hands its status line script the 5-hour and weekly percentages and their reset times, for Pro, Max and Ultra plans. Friday's own small script saves them on the Mac. This is a documented feature and needs no login or key.
+
+The limits of this: the numbers appear only after Claude Code has had its first answer in a session, and they go stale while it isn't used. Not checked yet: whether Claude Code inside the Claude desktop app runs the script too, or only in Terminal.
