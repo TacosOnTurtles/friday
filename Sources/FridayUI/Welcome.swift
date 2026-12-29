@@ -98,25 +98,25 @@ public struct MenuPanel: View {
 
     public var body: some View {
         let theme = model.theme(system, solid: solid)
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 10) {
-                LivingStar(model.bar == .hidden ? .listening("") : model.bar, light: theme.light, voice: model.voice, size: 44).background { if !theme.isNight { NightPatch(size: 38) } }
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 9) {
+                LivingStar(model.bar == .hidden ? .listening("") : model.bar, light: theme.light, voice: model.voice, size: 38).background { if !theme.isNight { NightPatch(size: 32) } }
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Friday").font(.system(size: 15, weight: .semibold))
+                    Text("Friday").font(.system(size: 13.5, weight: .semibold))
                     Text(status).font(.note).foregroundStyle(theme.quiet).lineLimit(2)
                 }
                 Spacer()
                 if model.isBusy { Button("Stop", action: model.act.stop).buttonStyle(SoftButton(tone: theme.bad)) }
             }
             HStack(spacing: 8) {
-                TextField("", text: $draft, prompt: Text(model.missing ?? "Ask Friday to do something").foregroundStyle(theme.faint)).textFieldStyle(.plain).font(.system(size: 14)).focused($typing).onSubmit {
+                TextField("", text: $draft, prompt: Text(model.missing ?? "Ask or tell Friday anything").foregroundStyle(theme.faint)).textFieldStyle(.plain).font(.system(size: 13)).focused($typing).onSubmit {
                     guard !draft.isEmpty, model.canType else { return }
                     model.missing == nil ? model.act.ask(draft) : model.act.reply(draft)
                     draft = ""
                 }
-                Button(action: model.act.listen) { Image(systemName: "mic.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(theme.glow).frame(width: 28, height: 28).background(theme.glow.opacity(0.15), in: .circle) }.buttonStyle(.plain).accessibilityLabel("Talk")
+                Button(action: model.act.listen) { Image(systemName: "mic.fill").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(theme.glow).frame(width: 24, height: 24).background(theme.glow.opacity(0.15), in: .circle) }.buttonStyle(.plain).accessibilityLabel("Talk")
             }
-            .padding(.leading, 14).padding(.trailing, 7).frame(height: 42).background(theme.isNight ? theme.hover : theme.well, in: .capsule)
+            .padding(.leading, 13).padding(.trailing, 6).frame(height: 36).background(theme.isNight ? theme.hover : theme.well, in: .capsule)
             if let last = model.history.last {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Last").font(.label).foregroundStyle(theme.faint)
@@ -136,8 +136,8 @@ public struct MenuPanel: View {
                 Button("Quit", action: quit).buttonStyle(SoftButton())
             }
         }
-        .padding(18)
-        .frame(width: 340)
+        .padding(14)
+        .frame(width: 300)
         .background { Room(from: UnitPoint(x: 0.12, y: 0), strength: 0.9) }
         .environment(\.theme, theme).environment(\.colorScheme, theme.isNight ? .dark : .light).foregroundStyle(theme.words).tint(theme.glow)
         .onAppear { typing = true }

@@ -187,6 +187,6 @@ for night in [true, false] {
         model.isSetUp = false
         shoot(MainWindow(model), "welcome", size, night: night)
     }
-    if only.isEmpty || only.contains("menu") { shoot(MenuPanel(made(night), open: { _ in }, quit: {}), "menu", CGSize(width: 340, height: 330), night: night) }
+    if only.isEmpty || only.contains("menu") { shoot(MenuPanel(made(night), open: { _ in }, quit: {}), "menu", CGSize(width: 300, height: 262), night: night) }
 }
 exit(0)
