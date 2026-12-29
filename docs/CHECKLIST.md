@@ -141,36 +141,36 @@ Each one must work 10 times out of 10 before the next.
 
 ## Step 7. Helper
 
-- [ ] **7.1 Know when it is stuck,** and say so.
-- [ ] **7.2 Look at one picture,** with passwords covered.
-- [ ] **7.3 Same permit.** *Done when: it can't do anything the runner couldn't.*
+- [x] **7.1 Know when it is stuck,** and say so. *Built.*
+- [ ] **7.2 Look at one picture,** with passwords covered. *Built, tried with made-up pictures only. Needs the Screen Recording permission.*
+- [x] **7.3 Same permit.** *Done when: it can't do anything the runner couldn't.* *The picture only gives names to buttons. Every press still goes through the permit.*
 
 ## Step 8. Voice and star bar
 
 **The look is a firm requirement, not a finishing touch.** Friday must look clearly more modern and polished than Freefall. The star is the app's logo, and it also shows inside the app, so no screen is ever blank. Good UI design skills are chosen with you before this step starts. Nothing is built in until you have seen it move at real size.
 
 
-- [ ] **8.1 Kokoro without Python.** A small try-out first, because nobody has tried it here yet. We pick a way that also runs on an iPhone.
-- [ ] **8.2 Speech to text,** on the Mac. Compare Apple's built-in one with Parakeet, the one used today. Same rule: it must also run on an iPhone.
-- [ ] **8.3 "Hey Friday" and "hello Friday".** Talk about the day Friday is ignored.
-- [ ] **8.4 It doesn't hear itself.**
-- [ ] **8.5 Star bar.** The demo from 6.1c, connected to Friday.
-- [ ] **8.6 Setup and settings screens.** Proposed first, with the star in every empty screen. *Done when: you say it looks better than Freefall, side by side.*
-- [ ] **8.10 App icon.** The star, at every size from the menu bar to the Dock. *Done when: you have picked one of a few versions.*
-- [ ] **8.7 Only my voice.**
-- [ ] **8.8 Claude usage section.** How much of the 5-hour and weekly limits is used, and when each resets. *Done when: it matches Settings > Usage in Claude, and says how old the numbers are.*
-- [ ] **8.9 What Friday itself spends.** Tasks, tokens and cost of its own AI calls, kept apart from 8.8.
+- [x] **8.1 Kokoro without Python.** A small try-out first, because nobody has tried it here yet. We pick a way that also runs on an iPhone. *FluidAudio. 7 of 7 sentences right. It runs in its own program, because of a crash in macOS before 26.6. Not tried on an iPhone.*
+- [x] **8.2 Speech to text,** on the Mac. Compare Apple's built-in one with Parakeet, the one used today. Same rule: it must also run on an iPhone. *Parakeet, with Apple's as a choice. 7 of 7 sentences read back right, with Friday's own voice, not yours.*
+- [ ] **8.3 "Hey Friday" and "hello Friday".** Talk about the day Friday is ignored. *Built, tried with made-up sound. Not yet with a microphone.*
+- [ ] **8.4 It doesn't hear itself.** *Built. Not yet tried with a microphone.*
+- [ ] **8.5 Star bar.** The demo from 6.1c, connected to Friday. *Connected. Not yet watched in the real app.*
+- [ ] **8.6 Setup and settings screens.** Proposed first, with the star in every empty screen. *Done when: you say it looks better than Freefall, side by side.* *Built: eight colour themes, solid or glass, day and night. Waits for your judgement.*
+- [ ] **8.10 App icon.** The star, at every size from the menu bar to the Dock. *Done when: you have picked one of a few versions.* *One version made. Waits for your judgement.*
+- [ ] **8.7 Only my voice.** *Built, tried with made-up voices. Waits for your recording.*
+- [ ] **8.8 Claude usage section.** How much of the 5-hour and weekly limits is used, and when each resets. *Done when: it matches Settings > Usage in Claude, and says how old the numbers are.* *Built in the branch claude-subscription. Not yet compared with Claude's own page.*
+- [x] **8.9 What Friday itself spends.** Tasks, tokens and cost of its own AI calls, kept apart from 8.8. *Built.*
 
 ## Step 9. Your own keys, for more choices
 
 Friday works without any of these. Each key adds a choice for one job: the brain, the voice, or live talk. People paste their own keys and pay for their own use.
 
-- [ ] **9.1 One place for keys.** Paste, test, remove. Kept in the Mac's Keychain, never in a file or a log. *Done when: a wrong key says so at once, in plain words.*
-- [ ] **9.2 Brain keys.** Claude comes in 4.1. Then OpenAI, Google and OpenRouter, one at a time. *Done when: each one passes the same 20 requests as in 4.6.*
-- [ ] **9.3 Voice keys.** ElevenLabs first, then Hugging Face. *Done when: if the key fails or the internet is off, Friday goes on with Kokoro.*
-- [ ] **9.4 Live talk keys.** Google's live voice and OpenAI's, one at a time. You can talk over it, as in Skydive. It only listens and talks: every task still goes through the plan, the permit and the checker. *Done when: it can't do anything the permit refuses.*
-- [ ] **9.5 Say what leaves the Mac.** For each choice: what is sent, and to which company, before it is switched on.
-- [ ] **9.6 What it costs.** Every key's use shows up in 8.9.
+- [x] **9.1 One place for keys.** Paste, test, remove. Kept in the Mac's Keychain, never in a file or a log. *Done when: a wrong key says so at once, in plain words.* *A wrong key was refused by all six services.*
+- [ ] **9.2 Brain keys.** Claude comes in 4.1. Then OpenAI, Google and OpenRouter, one at a time. *Done when: each one passes the same 20 requests as in 4.6.* *Built. Needs your keys to test.*
+- [ ] **9.3 Voice keys.** ElevenLabs first, then Hugging Face. *Done when: if the key fails or the internet is off, Friday goes on with Kokoro.* *Built. Needs your keys to test.*
+- [ ] **9.4 Live talk keys.** Google's live voice and OpenAI's, one at a time. You can talk over it, as in Skydive. It only listens and talks: every task still goes through the plan, the permit and the checker. *Done when: it can't do anything the permit refuses.* *Not built. It can't be tested without a key.*
+- [x] **9.5 Say what leaves the Mac.** For each choice: what is sent, and to which company, before it is switched on. *Shown under each choice.*
+- [ ] **9.6 What it costs.** Every key's use shows up in 8.9. *Built for the brains. Needs your keys to test.*
 
 ## Before showing it to people
 
