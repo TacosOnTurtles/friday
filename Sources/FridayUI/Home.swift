@@ -16,7 +16,7 @@ struct Home: View {
         VStack(spacing: 0) {
             Spacer(minLength: 24).frame(maxHeight: isAtRest ? 64 : 34)
             LivingStar(model.bar == .hidden ? .listening("") : model.bar, light: theme.light, voice: model.voice, size: isAtRest ? 230 : 130)
-                .background { if !theme.isNight { NightPatch(size: isAtRest ? 148 : 96) } }
+                .background { if !theme.isNight { NightPatch(size: isAtRest ? 150 : 96) } }
             Text(headline).font(isAtRest ? .display : .system(size: 20, weight: .semibold)).tracking(isAtRest ? -0.7 : -0.3)
                 .multilineTextAlignment(.center).lineLimit(2)
                 .contentTransition(.opacity)
@@ -88,11 +88,8 @@ struct Home: View {
         }
         .padding(.horizontal, 9)
         .frame(height: 54)
-        .background(theme.box, in: .capsule)
-        .overlay {
-            RoundedRectangle(cornerRadius: 27).strokeBorder(LinearGradient(colors: [typing ? theme.glow.opacity(0.7) : theme.light.color(0.35), theme.line], startPoint: .top, endPoint: .bottom), lineWidth: 1)
-        }
-        .shadow(color: .black.opacity(theme.isNight ? 0.35 : 0.1), radius: 18, y: 8)
+        .floating(27)
+        .overlay { Capsule().strokeBorder(theme.glow.opacity(typing && !draft.isEmpty ? 0.55 : 0), lineWidth: 1) }
     }
 
     private func send() {
@@ -131,8 +128,8 @@ private struct Again: View {
                 Image(systemName: "arrow.up.right").font(.system(size: 10, weight: .bold)).foregroundStyle(over ? theme.glow : theme.faint).offset(x: over ? 1 : 0, y: over ? -1 : 0)
             }
             .padding(13)
-            .background(over ? theme.hover : theme.card, in: .rect(cornerRadius: 14, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(theme.line, lineWidth: 1) }
+            .background(over ? theme.hover : .clear, in: .rect(cornerRadius: 16, style: .continuous))
+            .sheet(theme)
             .contentShape(.rect(cornerRadius: 14))
         }
         .buttonStyle(.plain)
@@ -171,8 +168,7 @@ private struct Steps: View {
             .scrollBounceBehavior(.basedOnSize)
             .frame(maxHeight: 230)
             .fixedSize(horizontal: false, vertical: true)
-            .background(theme.card, in: .rect(cornerRadius: 18, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(LinearGradient(colors: [theme.light.color(0.3), theme.line], startPoint: .top, endPoint: .center), lineWidth: 1) }
+            .sheet(theme, 18)
             .onChange(of: done.count) { place.scrollTo(next == nil ? done.last?.id ?? 0 : -1) }
         }
     }

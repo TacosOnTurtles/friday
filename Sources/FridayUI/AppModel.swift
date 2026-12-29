@@ -13,7 +13,8 @@ public struct Settings: Codable, Equatable, Sendable {
 
     // General
     public var look = Look.auto
-    public var star = StarColor.ice
+    public var palette = Palette.midnight
+    public var glass = false
     public var barPlace = Place.bottom
     public var startsAtLogin = false
     public var sounds = true
@@ -227,7 +228,8 @@ public final class AppModel {
         }
     }
 
-    func theme(_ system: ColorScheme) -> Theme {
-        Theme(light: settings.star.light, isNight: settings.look == .night || (settings.look == .auto && system == .dark))
+    /// `solid`: you asked the Mac for less transparency.
+    func theme(_ system: ColorScheme, solid: Bool = false) -> Theme {
+        Theme(settings.palette, isNight: settings.look == .night || (settings.look == .auto && system == .dark), isGlass: settings.glass && !solid)
     }
 }
