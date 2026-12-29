@@ -78,11 +78,12 @@ func run(_ name: String, quiet: Bool = false) async -> Bool {
     await startAgain()
     var permit = Permit(app: "Chat", people: ["Maya"], actions: [.press, .type])
     if name.hasPrefix("send") { permit.actions.insert(.risky(.send)) }
-    return await run(plan, permit: permit, quiet: quiet)
+    if case .done = await run(plan, permit: permit, quiet: quiet) { return true }
+    return false
 }
 
 /// Runs a plan in the practice window as it is.
-func run(_ plan: Plan, permit: Permit, quiet: Bool = false) async -> Bool {
+func run(_ plan: Plan, permit: Permit, quiet: Bool = false) async -> RunResult {
     let task = Task.detached { [permit] in
         let hands = AppHands(.practice, at: practiceApp, stop: signal)
         return await Runner().run(plan, permit: permit, in: hands) { question in
@@ -100,13 +101,12 @@ func run(_ plan: Plan, permit: Permit, quiet: Bool = false) async -> Bool {
     switch result {
     case .done(let summary):
         if !quiet { print("\nDone: \(summary)") }
-        return true
     case .refused(let why): print("✗ Refused. The plan never started:\n\(why)")
     case .stopped(let stop):
         if let why = signal.why { print("\n✋ You stopped me: \(why).") }
         print("\n✗ \(stop)")
     }
-    return false
+    return result
 }
 
 // MARK: Your own words
@@ -150,45 +150,128 @@ func question(_ text: String) -> String? {
     return answer.isEmpty ? nil : answer
 }
 
-/// Your words in, one plan out, then the plan is run as any other.
+// MARK: Saved tasks
+
+/// Only on this Mac. It holds steps with blanks, never names or messages.
+let tasksFile = URL.applicationSupportDirectory.appending(path: "Friday/tasks.json")
+
+func savedTasks() throws -> SavedTasks {
+    guard FileManager.default.fileExists(atPath: tasksFile.path) else { return SavedTasks() }
+    return try JSONDecoder().decode(SavedTasks.self, from: Data(contentsOf: tasksFile))
+}
+
+func save(_ tasks: SavedTasks) throws {
+    try FileManager.default.createDirectory(at: tasksFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try JSONEncoder().encode(tasks).write(to: tasksFile, options: .atomic)
+    try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: tasksFile.path)
+}
+
+func showTasks() {
+    do {
+        let tasks = try savedTasks().list
+        guard !tasks.isEmpty else { return print("No saved tasks yet. A task is saved once it has worked.") }
+        print("Friday can repeat these without AI. No names or messages are saved.\n")
+        for (place, task) in tasks.enumerated() { print("  \(place + 1). \(task.words)") }
+        print("\nTo delete one: ./friday forget 1    To delete all: ./friday forget all")
+    } catch { print("I couldn't read the saved tasks. To start again: ./friday forget all") }
+}
+
+func forgetTask() {
+    do {
+        if rest.first == "all" {
+            try save(SavedTasks())
+            return print("All saved tasks are deleted.")
+        }
+        var tasks = try savedTasks()
+        guard let number = rest.first.flatMap({ Int($0) }), let gone = tasks.forget(number) else {
+            return print("Say which one, by its number in ./friday tasks. For example: ./friday forget 1")
+        }
+        try save(tasks)
+        print("Deleted: \(gone.words)")
+    } catch { print("I couldn't change the saved tasks: \(error)") }
+}
+
+/// Pretends that the practice app got an update that renamed its message box and button.
+func updatePracticeApp() async {
+    let practice = "dev.friday.practice" as CFString
+    let updated = !(CFPreferencesCopyAppValue("updated" as CFString, practice) as? Bool ?? false)
+    CFPreferencesSetAppValue("updated" as CFString, updated as CFBoolean, practice)
+    CFPreferencesAppSynchronize(practice)
+    await startAgain()
+    print(updated
+        ? "The practice app is now \"updated\": its box is called \"Write a message\" and its button \"Send message\"."
+        : "The practice app is back to how it was.")
+}
+
+func seconds(since start: ContinuousClock.Instant) -> String {
+    (Double((ContinuousClock.now - start) / .milliseconds(1)) / 1000).formatted(.number.precision(.fractionLength(1))) + " s"
+}
+
+// MARK: Doing what you said
+
 func doWhatYouSaid() async {
     // Until the plan starts, the mouse is yours.
     watch.giveMouse()
     guard let said = rest.isEmpty ? question("What should I do?") : rest.joined(separator: " ") else { return print("Nothing to do.") }
     do {
-        let planner = Planner(brain: try await brain(), guide: .chat)
         let hands = AppHands(.practice, at: practiceApp, stop: signal)
         try await hands.open("Chat")
-        let screen = try await hands.look()
-        var exchanges: [Planner.Exchange] = []
-        while true {
-            let sent = planner.request(said, exchanges: exchanges, on: screen)
-            try sent.description.write(to: lastSent, atomically: true, encoding: .utf8)
-            print("  Asking \(planner.brain.name)...")
-            let start = ContinuousClock.now
-            let (reply, answer) = try await planner.ask(sent)
-            let seconds = (Double((ContinuousClock.now - start) / .milliseconds(1)) / 1000).formatted(.number.precision(.fractionLength(1)))
-            print("  Answered in \(seconds) s. \(answer.tokensIn) tokens in, \(answer.tokensOut) out. To see all that was sent: ./friday sent\n")
-            if let why = signal.why { return print("✋ You stopped me: \(why). Nothing was done.") }
-            switch reply {
-            case .cannot(let why): return print("I can't do that: \(why)")
-            case .need(let missing):
-                guard exchanges.count < 2, let more = question(missing) else { return print("Then I'll leave it. Nothing was done.") }
-                exchanges.append(.init(question: missing, answer: more))
-            case .plan(let plan):
-                print("The plan:")
-                for line in plan.lines { print("    \(line.step)") }
-                print("")
-                // What you answered counts as your words too. The AI's question doesn't.
-                let yours = ([said] + exchanges.map(\.answer)).joined(separator: "\n")
-                watch.takeMouse()
-                _ = await run(plan, permit: Permit(yourWords: yours, plan: plan, app: "Chat"))
-                return
-            }
+        var tasks: SavedTasks?
+        do { tasks = try savedTasks() } catch { print("  I couldn't read the saved tasks, so I'll ask the AI. To start again: ./friday forget all") }
+
+        watch.takeMouse()
+        let start = ContinuousClock.now
+        guard let known = try await tasks?.find(said, app: "Chat", in: hands) else { return try await askTheAI(said, hands, tasks) }
+        print("  I know this one: \(known.task.words)\n  Ready in \(seconds(since: start)), no AI used.\n")
+        guard case .stopped(let stop) = await run(known.plan, permit: known.permit), signal.why == nil else { return }
+        guard try await stop.becauseTheAppChanged(hands) else { return }
+        guard try await stop.takeBackWhatWasTyped(for: known.permit, in: hands) else {
+            return print("\nThe app has changed. I won't try again, because I can't tell what is in the message box now.")
         }
+        print("\nThe app has changed since I saved this, and nothing was sent. I'll ask the AI once for a new plan.\n")
+        try await askTheAI(said, hands, tasks, replacing: known.task)
     } catch let why as PlanRefused { print("The AI's plan isn't one I can follow, so nothing was done:\n\(why)") } catch is CancellationError {
-        print("✋ You stopped me: \(signal.why ?? "stopped"). Nothing was done.")
-    } catch { print("Nothing was done: \(error)") }
+        print("✋ You stopped me: \(signal.why ?? "stopped"). Nothing was sent.")
+    } catch { print("Nothing was sent: \(error)") }
+}
+
+/// Your words in, one plan out, then the plan is run as any other. If all of it worked, it is saved.
+func askTheAI(_ said: String, _ hands: AppHands, _ tasks: SavedTasks?, replacing old: SavedTask? = nil) async throws {
+    watch.giveMouse()
+    let planner = Planner(brain: try await brain(), guide: .chat)
+    let screen = try await hands.look()
+    var exchanges: [Planner.Exchange] = []
+    while true {
+        let sent = planner.request(said, exchanges: exchanges, on: screen)
+        try sent.description.write(to: lastSent, atomically: true, encoding: .utf8)
+        print("  Asking \(planner.brain.name)...")
+        let start = ContinuousClock.now
+        let (reply, answer) = try await planner.ask(sent)
+        print("  Answered in \(seconds(since: start)). \(answer.tokensIn) tokens in, \(answer.tokensOut) out. To see all that was sent: ./friday sent\n")
+        if let why = signal.why { return print("✋ You stopped me: \(why). Nothing was sent.") }
+        switch reply {
+        case .cannot(let why): return print("I can't do that: \(why)")
+        case .need(let missing):
+            guard exchanges.count < 2, let more = question(missing) else { return print("Then I'll leave it. Nothing was sent.") }
+            exchanges.append(.init(question: missing, answer: more))
+        case .plan(let plan):
+            print("The plan:")
+            for line in plan.lines { print("    \(line.step)") }
+            print("")
+            // What you answered counts as your words too. The AI's question doesn't.
+            let yours = ([said] + exchanges.map(\.answer)).joined(separator: "\n")
+            watch.takeMouse()
+            guard case .done = await run(plan, permit: Permit(yourWords: yours, plan: plan, app: "Chat")), var tasks else { return }
+            guard let task = tasks.learn(said, plan: plan, app: "Chat", replacing: old) else {
+                return print("Not saved: this one needs the AI to choose the words each time.")
+            }
+            do {
+                try save(tasks)
+                print("Saved: \(task.words)\nNext time I can do this without AI. To see or delete it: ./friday tasks")
+            } catch { print("It worked, but I couldn't save it: \(error)") }
+            return
+        }
+    }
 }
 
 func look() async {
@@ -209,6 +292,18 @@ if command == "allow" {
 }
 if command == "brain" {
     await chooseBrain()
+    exit(0)
+}
+if command == "tasks" {
+    showTasks()
+    exit(0)
+}
+if command == "forget" {
+    forgetTask()
+    exit(0)
+}
+if command == "update" {
+    await updatePracticeApp()
     exit(0)
 }
 if command == "sent" {

@@ -3,10 +3,13 @@
 set -eu
 cd "$(dirname "$0")"
 case "${1:-}" in
-  allow | do | sent | brain | look | whatsapp | notes | esc | message | send | ten | --build-only) ;;
+  allow | do | tasks | forget | update | sent | brain | look | whatsapp | notes | esc | message | send | ten | --build-only) ;;
   *)
     echo "  ./friday allow      ask the Mac to let Friday read and press (once)"
     echo "  ./friday do \"tell Maya I'll be late\"    say it in your own words"
+    echo "  ./friday tasks      show what Friday can repeat without AI"
+    echo "  ./friday forget 1   delete a saved task; forget all deletes them all"
+    echo "  ./friday update     pretend the practice app got an update; again to undo"
     echo "  ./friday sent       show exactly what was last sent to the AI"
     echo "  ./friday brain      show which AI is used; brain key or brain claude to change it"
     echo "  ./friday look       show how Friday sees the practice window"
