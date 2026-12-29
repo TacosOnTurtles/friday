@@ -113,7 +113,9 @@ It gets its own plan first. The parts from steps 1, 2, 4 and 5 should carry over
 - [ ] **Try Kokoro on a real iPhone early.** The makers of FluidAudio say they have not checked that themselves. Apple's voice is the fallback.
 - [ ] **Start with a button or Siri.** iPhone apps can't start the microphone from the background, so "Hey Friday" can't always be listening there.
 - [ ] **Claude usage section.** The Mac reads the numbers and sends them to the phone. The phone shows them with their age.
-- [ ] **Your Claude subscription, through the Mac.** The phone sends the request, and the Mac asks Claude Code. The Mac must be on. Without the Mac, the phone needs an API key.
+- [ ] **Your Claude subscription, on the phone alone.** Friday runs a shortcut, the shortcut uses the Claude app's "Ask Claude" action, and the answer comes back to Friday. It counts toward your plan. *Try this first on a real phone: each half is documented, but the two together are untested.*
+- [ ] **Your Claude subscription, through the Mac.** The phone sends the request, and the Mac asks Claude Code. Needed for pictures or for picking the model. The Mac must be on.
+- [ ] **An API key** as the last choice, when neither of those fits.
 - [ ] **No Claude login inside Friday,** on any device. Anthropic does not allow other apps to offer it or to keep its login keys.
 
 ### Where the Claude usage numbers come from
