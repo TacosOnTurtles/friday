@@ -1,0 +1,19 @@
+# Friday
+
+A voice assistant for the Mac. You say what you want, and Friday does it in your apps.
+
+**Status: just started. Nothing works yet.**
+
+## How it should work
+
+1. You say what you want.
+2. If Friday has done it before, it repeats the saved steps, with no AI.
+3. If it's new, an AI model writes the whole plan once.
+4. Friday carries out the plan on your Mac and checks every step.
+5. It asks you before it sends, deletes or pays for anything.
+
+The design, the test results behind it and the build order are in [docs/PLAN.md](docs/PLAN.md).
+
+## Credit
+
+Some of these ideas come from studying [Freefall](https://github.com/walidboulanouar/freefall) (MIT license). There is no Freefall code here. If any is added later, its license notice comes with it.
