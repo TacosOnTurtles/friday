@@ -121,12 +121,18 @@ guard isAllowed() else {
     print("Friday can't read or press anything yet. First run: ./friday allow")
     exit(1)
 }
-if command != "look", !watch.start() {
+if command != "look", AppCount.App(rawValue: command) == nil, !watch.start() {
     print("I can't see the Esc key, so you couldn't stop me. I won't start.")
     exit(1)
 }
 switch command {
 case "look": await look()
+case "whatsapp", "notes":
+    do {
+        guard let app = AppCount.App(rawValue: command) else { break }
+        print("Counting what is in the \(command) window. Nothing is pressed, and only numbers are shown.\n")
+        print(try AppCount.of(app))
+    } catch { print("I couldn't read it: \(error)") }
 case "esc":
     // Does nothing but wait, so there is no rush.
     watch.giveMouse()

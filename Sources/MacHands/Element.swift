@@ -82,3 +82,32 @@ struct Element: Hashable {
 
     struct NothingPressed: Error {}
 }
+
+extension Element {
+    private static let basics = [
+        "AXRole", "AXSubrole", "AXTitle", "AXDescription", "AXPlaceholderValue", "AXHelp", "AXFocused", "AXChildren", "AXVisibleRows",
+    ]
+
+    /// This thing and everything in it. `left` is how many more things may be read.
+    func node(_ left: inout Int) throws -> Node<Element> {
+        left -= 1
+        guard left > 0 else { throw Element.Failed(description: "the window has too many things in it") }
+        let values = try values(Self.basics)
+        func words(_ name: String) -> String { values[name] as? String ?? "" }
+        var node = Node(handle: self, role: words("AXRole"))
+        node.subrole = words("AXSubrole")
+        node.title = words("AXTitle")
+        node.label = words("AXDescription")
+        node.placeholder = words("AXPlaceholderValue")
+        node.help = words("AXHelp")
+        node.focused = values["AXFocused"] as? Bool ?? false
+        // What is in a password box isn't even asked for.
+        if WindowReader.rolesWithWords.contains(node.role), node.subrole != "AXSecureTextField" {
+            node.value = try value("AXValue") as? String
+        }
+        // A list says which of its rows can be seen. The rest are off the screen.
+        let children = (values["AXVisibleRows"] ?? values["AXChildren"]) as? [AnyObject] ?? []
+        node.children = try children.compactMap(Element.init).map { try $0.node(&left) }
+        return node
+    }
+}

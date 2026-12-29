@@ -80,7 +80,7 @@ public final class AppHands {
     public func read() throws -> Screen {
         try stop.check()
         var left = 3000
-        let found = WindowReader.read(try node(window(), &left))
+        let found = WindowReader.read(try window().node(&left))
         shown = [:]
         return Screen(try found.map { found in
             var item = found.item
@@ -105,32 +105,6 @@ public final class AppHands {
         return windows[0]
     }
 
-    private static let basics = [
-        "AXRole", "AXSubrole", "AXTitle", "AXDescription", "AXPlaceholderValue", "AXHelp", "AXFocused", "AXChildren", "AXVisibleRows",
-    ]
-
-    private func node(_ element: Element, _ left: inout Int) throws -> Node<Element> {
-        left -= 1
-        guard left > 0 else { throw Element.Failed(description: "the window has too many things in it") }
-        let values = try element.values(Self.basics)
-        func words(_ name: String) -> String { values[name] as? String ?? "" }
-        var node = Node(handle: element, role: words("AXRole"))
-        node.subrole = words("AXSubrole")
-        node.title = words("AXTitle")
-        node.label = words("AXDescription")
-        node.placeholder = words("AXPlaceholderValue")
-        node.help = words("AXHelp")
-        node.focused = values["AXFocused"] as? Bool ?? false
-        // What is in a password box isn't even asked for.
-        if WindowReader.rolesWithWords.contains(node.role), node.subrole != "AXSecureTextField" {
-            node.value = try element.value("AXValue") as? String
-        }
-        // A list says which of its rows can be seen. The rest are off the screen.
-        let children = (values["AXVisibleRows"] ?? values["AXChildren"]) as? [AnyObject] ?? []
-        node.children = try children.compactMap(Element.init).map { try self.node($0, &left) }
-        return node
-    }
-
     // MARK: Pressing
 
     public func pressNow(_ id: Int) throws {
@@ -147,7 +121,7 @@ public final class AppHands {
     private func stillThere(_ id: Int) throws -> (Element, Item) {
         guard let (element, item) = shown[id] else { throw NothingDone("it's no longer on the screen") }
         var left = 200
-        let now = (try? node(element, &left)).map(WindowReader.read)?.first?.item
+        let now = (try? element.node(&left)).map(WindowReader.read)?.first?.item
         guard let now, now.kind == item.kind, now.name == item.name else {
             throw NothingDone("it changed just before I touched it")
         }

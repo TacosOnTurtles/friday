@@ -1,12 +1,14 @@
 #!/bin/sh
-# Builds, signs and starts Friday. It can reach the practice window only.
+# Builds, signs and starts Friday. It can press and type in the practice window only.
 set -eu
 cd "$(dirname "$0")"
 case "${1:-}" in
-  allow | look | esc | message | send | ten | --build-only) ;;
+  allow | look | whatsapp | notes | esc | message | send | ten | --build-only) ;;
   *)
     echo "  ./friday allow      ask the Mac to let Friday read and press (once)"
     echo "  ./friday look       show how Friday sees the practice window"
+    echo "  ./friday whatsapp   count what is in WhatsApp's window; presses nothing"
+    echo "  ./friday notes      the same for Notes"
     echo "  ./friday esc        test the stop: wait for you to press Esc twice"
     echo "  ./friday message    type a message to Maya, without sending"
     echo "  ./friday send       the same, then ask you, then send"
