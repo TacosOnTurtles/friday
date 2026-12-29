@@ -12,6 +12,7 @@ setvbuf(stdout, nil, _IOLBF, 0)
 let words = Array(CommandLine.arguments.dropFirst())
 // Opened like any other app, it is one. With words after it, it is the Terminal program below.
 if words.isEmpty { runApp() }
+if words.first == "try", words.count > 2 { runApp((Array(words.dropFirst(2)), URL(filePath: words[1]))) }
 if words == ["speak"] { await KokoroHelper.serve() }
 guard words.count >= 5, let shell = pid_t(words[0]) else {
     print("Start Friday with ./friday")

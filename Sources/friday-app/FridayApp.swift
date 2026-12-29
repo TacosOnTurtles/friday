@@ -17,13 +17,16 @@ typealias Choices = FridayUI.Settings
 final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopoverDelegate {
     private let store = Store()
     private var settingsFile: URL { store.folder.appending(path: "settings.json") }
-    private let model: AppModel
+    let model: AppModel
+    /// For trying it out without anybody there.
+    var script: (requests: [String], pictures: URL)?
+    var isWorking: Bool { work != nil }
     private let talk = Conversation()
     private let kokoro = KokoroHelper(program: Bundle.main.executableURL!, arguments: ["speak"])
     private let keys = HotKeys()
     private let chime = Chime()
     private lazy var bar = StarBar(onStop: { [weak self] in self?.stop("you pressed Stop") }, onAnswer: { [weak self] in self?.answer($0) })
-    private var window: NSWindow?
+    private(set) var window: NSWindow?
     private var item: NSStatusItem?
     private let popover = NSPopover()
 
@@ -65,6 +68,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         // At login it only waits in the menu bar.
         if !model.isSetUp || !launchedAtLogin { open(.home) }
         if UserDefaults.standard.bool(forKey: "hasSpeech"), ParakeetEars.isHere { model.speechReady = 1 }
+        if let script { tryOut(script.requests, pictures: script.pictures) }
     }
 
     private var launchedAtLogin: Bool {
@@ -671,10 +675,11 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
     }
 }
 
-@MainActor func runApp() -> Never {
+@MainActor func runApp(_ script: (requests: [String], pictures: URL)? = nil) -> Never {
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)
     let friday = FridayApp()
+    friday.script = script
     app.delegate = friday
     withExtendedLifetime(friday) { app.run() }
     exit(0)
