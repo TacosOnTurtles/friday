@@ -9,6 +9,9 @@ let package = Package(
     ],
     targets: [
         .target(name: "FridayCore"),
+        // Made-up apps to practise on. Never part of Friday itself.
+        .target(name: "PretendApps", dependencies: ["FridayCore"]),
         .testTarget(name: "FridayCoreTests", dependencies: ["FridayCore"]),
+        .testTarget(name: "PretendAppsTests", dependencies: ["PretendApps"]),
     ]
 )

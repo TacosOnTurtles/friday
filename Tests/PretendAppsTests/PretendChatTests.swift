@@ -1,0 +1,91 @@
+import FridayCore
+import PretendApps
+import Testing
+
+private let people: [PretendChat.Chat] = ["Ana", "Ben", "Cleo", "Dev", "Eli", "Fay", "Gus", "Maya"]
+
+extension PretendChat {
+    /// The names in the part of the chat list that shows.
+    var rowNames: [String] { screen.items.filter { $0.kind == .row }.map(\.name) }
+
+    func ids(_ kind: Item.Kind, _ name: String) -> [Int] {
+        screen.items.filter { $0.kind == kind && $0.name == name }.compactMap(\.id)
+    }
+
+    /// The one thing with this name. Fails the test if there are none or two.
+    func only(_ kind: Item.Kind, _ name: String) throws -> Int {
+        let found = ids(kind, name)
+        try #require(found.count == 1, "\(found.count) of \(kind) \(name) on:\n\(screen)")
+        return found[0]
+    }
+}
+
+@Test func onlySomeChatsFit() {
+    let app = PretendChat(people, rows: 3)
+    #expect(app.screen.description == """
+        field "Search" = ""
+        row "Ana"
+        row "Ben"
+        row "Cleo"
+        """)
+}
+
+@Test func scrollingShowsTheRestAndStopsAtTheEnds() {
+    let app = PretendChat(people, rows: 3)
+    app.scroll(.down)
+    #expect(app.rowNames == ["Dev", "Eli", "Fay"])
+    app.scroll(.down)
+    #expect(app.rowNames == ["Fay", "Gus", "Maya"])
+    app.scroll(.down)
+    #expect(app.rowNames == ["Fay", "Gus", "Maya"])
+    for _ in 1...5 { app.scroll(.up) }
+    #expect(app.rowNames == ["Ana", "Ben", "Cleo"])
+}
+
+@Test func aShortListDoesNotScroll() {
+    let app = PretendChat(["Ana", "Ben"], rows: 3)
+    app.scroll(.down)
+    #expect(app.rowNames == ["Ana", "Ben"])
+}
+
+@Test func searchingFindsAChatThatIsOffTheScreen() throws {
+    let app = PretendChat(people, rows: 3)
+    app.scroll(.down)
+    let search = try app.only(.field, "Search")
+    try app.type("may", into: search)
+    #expect(app.rowNames == ["Maya"])
+    try app.type("x", into: search)
+    #expect(app.rowNames == [])
+    try app.clear(search)
+    #expect(app.rowNames == ["Ana", "Ben", "Cleo"])
+}
+
+@Test func pressingARowOpensThatChat() throws {
+    let app = PretendChat(["Ana", PretendChat.Chat("Tom", messages: ["Maya"])])
+    #expect(!app.screen.items.contains { $0.kind == .title })
+    try app.press(app.only(.row, "Tom"))
+    #expect(app.screen.description == """
+        field "Search" = ""
+        row "Ana"
+        row "Tom"
+        title "Tom"
+        text "Maya"
+        """)
+}
+
+@Test func twoChatsWithOneNameOpenSeparately() throws {
+    let app = PretendChat([PretendChat.Chat("Maya", messages: ["from work"]), PretendChat.Chat("Maya", messages: ["from school"])])
+    let mayas = app.ids(.row, "Maya")
+    try #require(mayas.count == 2)
+    try app.press(mayas[1])
+    #expect(app.screen.items.contains(Item(.text, "from school")))
+    #expect(!app.screen.items.contains(Item(.text, "from work")))
+}
+
+@Test func whatIsOffTheScreenCannotBePressed() throws {
+    let app = PretendChat(people, rows: 3)
+    let ana = try app.only(.row, "Ana")
+    app.scroll(.down)
+    #expect(throws: PretendChat.Refusal.notOnScreen) { try app.press(ana) }
+    #expect(!app.screen.items.contains { $0.kind == .title })
+}
