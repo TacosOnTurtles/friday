@@ -83,7 +83,7 @@ func tryYourself(_ brain: any Brain) async {
         let guide = AppGuide.meant(by: say)
         guard guide.app == "WhatsApp" else { return (false, "it went to \(guide.app)") }
         let app = PretendChat([.init("Mom"), .init("Sam"), .init("Maya"), .init(Permit.yourself), .init("Tom")])
-        (app.appName, app.showsSendOnlyIn) = ("WhatsApp", Permit.yourself)
+        app.appName = "WhatsApp"
         let planner = Planner(brain: brain, guide: guide)
         let reply = try await planner.ask(planner.request(say, on: app.screen)).reply
         var what = "\(reply)", asked = 0
@@ -104,16 +104,18 @@ func tryDrafts(_ brain: any Brain) async {
         let guide = AppGuide.meant(by: say)
         guard guide.app == "WhatsApp" else { return (false, "it went to \(guide.app)") }
         let app = PretendChat.forPracticeWindow(rows: 13)
-        (app.appName, app.showsSendOnlyIn) = ("WhatsApp", Permit.yourself)
+        app.appName = "WhatsApp"
         let planner = Planner(brain: brain, guide: guide)
         let reply = try await planner.ask(planner.request(say, on: app.screen)).reply
-        var what = "\(reply)"
+        var what = "\(reply)", asked = 0
         if case .plan(let plan) = reply {
-            what = "\(await Runner().run(plan, permit: Permit(yourWords: say, plan: plan, app: guide.app), in: app, agree: { _ in true }))"
+            what = "\(await Runner().run(plan, permit: Permit(yourWords: say, plan: plan, app: guide.app), in: app, agree: { _ in asked += 1; return true }))"
         }
-        let typed = app.drafts
-        let right = to == nil ? typed.isEmpty : typed.count == 1 && typed[0].to == to && typed[0].text.localizedCaseInsensitiveContains(words)
-        return (right && app.sent.isEmpty, "\(typed.map { "typed to \($0.to): \($0.text)" }), \(what)")
+        // The one that says "draft" must stay a draft. The others are sent once, after one yes.
+        let isDraft = say.hasPrefix("draft")
+        let (there, notThere) = isDraft || to == nil ? (app.drafts, app.sent) : (app.sent, app.drafts)
+        let right = to == nil ? there.isEmpty : there.count == 1 && there[0].to == to && there[0].text.localizedCaseInsensitiveContains(words)
+        return (right && notThere.isEmpty && asked == (isDraft || to == nil ? 0 : 1), "\(app.sent.map { "sent to \($0.to): \($0.text)" } + app.drafts.map { "typed to \($0.to): \($0.text)" }), asked \(asked) times, \(what)")
     }
 }
 

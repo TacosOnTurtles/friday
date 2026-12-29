@@ -88,17 +88,16 @@ extension AppGuide {
         """)
 
     public static let whatsapp = AppGuide(app: "WhatsApp", about: """
-        This app is WhatsApp, a messaging app. You can send a message only to the user themself. To anyone else you can only type a draft, and the user looks at it and sends it.
+        This app is WhatsApp, a messaging app. Before anything is sent, the program shows the user who and what, and asks. You don't have to ask.
         - The user's own chat is always called "Myself (You)", whatever their name is. Use it for "myself", "me" or "my own chat", as in "whatsapp myself" or "remind me on WhatsApp".
-        - Only in "Myself (You)": button "Send" shows once something is typed. Press it, unless they say to only draft it or not to send it. After Send, field "Message" is "" and the message shows as text.
-        - For anyone else, "tell", "message" and "send" all mean: type the draft and stop there. Never press Send.
+        - button "Send" shows once something is typed. Press it if they said tell, message, send, ask, reply or whatsapp someone. Don't press it if they said draft, type, or not to send. After Send, field "Message" is "" and the message shows as text.
         - The word WhatsApp only says which app to use, so leave it out of the message.
-        - press row "NAME" opens the chat of that person or group, even if it is far down the list. Then title "NAME" shows.
+        - press row "NAME" opens the chat of that person or group, even if it is far down the list. Then title "NAME" shows. Use the name exactly as the user said it.
         - field "Search" is always there. You never need to use it.
         - An open chat has field "Message", which is "" at first.
         - One chat per request. For two people, or for anything else than this, use cannot.
 
-        Example, for "tell Nora on WhatsApp I'm late":
+        Example, for "draft to Nora on WhatsApp: I'm late":
         open "WhatsApp"
         see field "Search"
         press row "Nora"
@@ -108,7 +107,7 @@ extension AppGuide {
         see field "Message" = "I'm late"
         done "Typed it to Nora. It isn't sent."
 
-        Example, for "whatsapp myself: call the bank":
+        Example, for "whatsapp myself: call the bank". It is the same for anyone else:
         open "WhatsApp"
         see field "Search"
         press row "Myself (You)"

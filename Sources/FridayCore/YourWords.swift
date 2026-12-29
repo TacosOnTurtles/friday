@@ -4,10 +4,10 @@ extension Permit {
     /// What Friday calls the chat with yourself, so that nobody has to give the AI your name.
     public static let yourself = "Myself (You)"
 
-    /// Apps where Friday may send only to yourself, whatever you say. To others it types a draft.
-    static let onlyToYourself = ["WhatsApp"]
+    /// Apps with real people in them. There a message goes to one person at a time, and Return is never pressed.
+    static let strict = ["WhatsApp"]
 
-    static func sendsOnlyToYourself(in app: String?) -> Bool { onlyToYourself.contains { sameName($0, app ?? "") } }
+    static func isStrict(_ app: String?) -> Bool { strict.contains { sameName($0, app ?? "") } }
 
     public init(yourWords words: String, plan: Plan, app: String) {
         // Only people you named yourself. A name the AI got anywhere else is left out.
@@ -18,9 +18,11 @@ extension Permit {
             }
         }
         var actions: Set<Action> = [.press, .type]
-        if Self.sendsOnlyToYourself(in: app) {
-            // "WhatsApp myself: buy milk" has no word for sending, but it means that. Friday asks first anyway.
-            if !people.isEmpty, people.allSatisfy({ sameName($0, Self.yourself) }), !SendingWords.forbid(words) { actions.insert(.risky(.send)) }
+        if Self.isStrict(app) {
+            // "WhatsApp Maya: I'm late" has no word for sending, but it means that. Friday asks first anyway.
+            if people.count == 1, !SendingWords.forbid(words),
+                sameName(people[0], Self.yourself) || SendingWords.ask(for: words) || Words(words).hold("whatsapp " + folded(people[0]))
+            { actions.insert(.risky(.send)) }
         } else if SendingWords.ask(for: words) { actions.insert(.risky(.send)) }
         self.init(app: app, people: people, actions: actions)
     }

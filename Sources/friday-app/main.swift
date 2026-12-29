@@ -110,7 +110,9 @@ func run(_ plan: Plan, permit: Permit, in place: Place = .practice, quiet: Bool 
         return await Runner().run(plan, permit: permit, in: hands) { question in
             watch.giveMouse()
             defer { watch.takeMouse() }
-            return ask(question)
+            let yes = ask(question)
+            if yes { hands.approve(question) }
+            return yes
         } report: { line, proof in
             if !quiet { print("  ✓ \(line.number). \(line.step)\n       \(proof)") }
         }
