@@ -28,8 +28,16 @@ public final class Conversation {
     public var nothing: () -> Void = {}
     public var level: (Double) -> Void = { _ in }
     public var trouble: (String) -> Void = { _ in }
-    /// Hears sentences without the name while Friday works, so that "stop" is enough. True: it was for Friday.
-    public var overheard: (String) -> Bool = { _ in false }
+    /// What a sentence without the name means right now.
+    public enum Overheard {
+        case nothing
+        /// Anybody's "stop" counts.
+        case handled
+        /// It is for Friday, if it is your voice.
+        case yours(() -> Void)
+    }
+    /// Hears sentences without the name, and when each began.
+    public var overheard: (String, Date) -> Overheard = { _, _ in .nothing }
 
     private let room = Microphone()
     private let listener = Listener()
@@ -117,6 +125,7 @@ public final class Conversation {
     }
 
     private var isHearing = false
+    private var hearingSince = Date.distantPast
 
     private func finishWait(_ sound: [Float]?) {
         guard let one = waiting else { return }
@@ -215,10 +224,10 @@ public final class Conversation {
         do {
             for heard in try await listener.add(samples) {
                 switch heard {
-                case .began: isHearing = true
+                case .began: (isHearing, hearingSince) = (true, .now)
                 case .sentence(let sound):
                     isHearing = false
-                    if waiting != nil { finishWait(sound) } else if isAwake { await wake(sound) }
+                    if waiting != nil { finishWait(sound) } else if isAwake { await wake(sound, since: hearingSince) }
                 }
             }
         } catch {
@@ -227,13 +236,20 @@ public final class Conversation {
         }
     }
 
-    private func wake(_ sound: [Float]) async {
-        // A sentence without the name is forgotten here.
+    private func wake(_ sound: [Float], since: Date) async {
         let words = await understand(sound, quietly: true)
-        guard isAwake, !overheard(words), let request = WakeWord.request(in: words) else { return }
+        guard isAwake else { return }
+        let meant = overheard(words, since), request = WakeWord.request(in: words)
+        if case .handled = meant { return }
+        if case .nothing = meant, request == nil {
+            // A sentence that isn't for Friday is forgotten here.
+            return
+        }
         if let mine {
             guard let voice = try? await print.numbers(of: sound), VoicePrint.likeness(voice, mine) >= VoicePrint.same else { return }
         }
+        if case .yours(let go) = meant { return go() }
+        guard let request else { return }
         began()
         if !request.isEmpty { return asked(request) }
         // Only called: the request comes next. This loop must keep hearing, so somebody else waits.

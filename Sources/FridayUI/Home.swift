@@ -31,6 +31,10 @@ struct Home: View {
             }
             .frame(maxWidth: 460)
             .padding(.top, 18)
+            if let next = model.waiting.first {
+                Label("Then: \(next)" + (model.waiting.count > 1 ? ", and \(model.waiting.count - 1) more" : ""), systemImage: "text.line.last.and.arrowtriangle.forward")
+                    .font(.system(size: 12.5)).foregroundStyle(theme.quiet).lineLimit(1).frame(maxWidth: 420).padding(.top, 12)
+            }
             Spacer(minLength: 12)
             if isAtRest { recent.frame(maxWidth: 500).padding(.bottom, 14) }
             box.frame(maxWidth: 500).padding(.bottom, 20)
@@ -75,9 +79,9 @@ struct Home: View {
                     .frame(width: 28, height: 28).background(theme.glow.opacity(0.15), in: .circle).contentShape(.circle)
             }
             .buttonStyle(.plain).accessibilityLabel("Talk to Friday").help("Talk")
-            TextField("", text: $draft, prompt: Text(model.missing == nil ? "Ask or tell Friday anything" : "Your answer").foregroundStyle(theme.faint))
+            TextField("", text: $draft, prompt: Text(model.missing != nil ? "Your answer" : model.isBusy ? "What should come next?" : "Ask or tell Friday anything").foregroundStyle(theme.faint))
                 .textFieldStyle(.plain).font(.system(size: 13.5)).focused($typing).onSubmit(send)
-            if model.missing != nil, !draft.isEmpty { go }
+            if model.isBusy || model.missing != nil, !draft.isEmpty { go }
             if model.isBusy {
                 Button(action: model.act.stop) { Label("Stop", systemImage: "stop.fill") }.buttonStyle(SoftButton(tone: theme.bad))
             } else if draft.isEmpty {
