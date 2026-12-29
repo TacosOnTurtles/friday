@@ -478,8 +478,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
             window = new
         }
         if isUnseen {
-            window?.alphaValue = 0
-            window?.ignoresMouseEvents = true
+            window?.setFrameOrigin(NSPoint(x: -20000, y: -20000))
             window?.orderBack(nil)
             return checkPermissions()
         }
