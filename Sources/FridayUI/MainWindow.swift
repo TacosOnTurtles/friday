@@ -68,6 +68,7 @@ public struct MainWindow: View {
 
 private struct Sidebar: View {
     @Environment(\.theme) private var theme
+    @Environment(\.isWide) private var isWide
     let model: AppModel
 
     var body: some View {
@@ -82,7 +83,7 @@ private struct Sidebar: View {
         // Room for the window's three buttons.
         .padding(.top, model.isFullScreen ? 14 : 44)
         .padding(.bottom, 11)
-        .frame(width: 180)
+        .frame(width: isWide ? 224 : 180)
         .floating(16, isSide: true)
         .padding(8)
     }
@@ -96,7 +97,7 @@ private struct Sidebar: View {
         let listens = model.settings.heyFriday && model.permissions[.microphone] == true
         return HStack(spacing: 6) {
             Star().fill(listens ? theme.glow : theme.faint).frame(width: 10, height: 10)
-            Text(listens ? "Listening for \u{201C}Hey Friday\u{201D}" : "Not listening").font(.system(size: 10.5)).foregroundStyle(theme.quiet).lineLimit(1)
+            Text(listens ? "Listening for \u{201C}Hey Friday\u{201D}" : "Not listening").font(.system(size: isWide ? 12 : 10.5)).foregroundStyle(theme.quiet).lineLimit(1)
         }
         .padding(.leading, 9)
         .accessibilityElement(children: .combine)
@@ -105,6 +106,7 @@ private struct Sidebar: View {
 
 private struct SidebarItem: View {
     @Environment(\.theme) private var theme
+    @Environment(\.isWide) private var isWide
     let page: Page
     let isHere: Bool
     let needsYou: Bool
@@ -115,16 +117,16 @@ private struct SidebarItem: View {
         Button(action: go) {
             HStack(spacing: 8) {
                 Group {
-                    if page == .home { Star().frame(width: 13, height: 13) } else { Image(systemName: page.icon).font(.system(size: 12, weight: .medium)) }
+                    if page == .home { Star().frame(width: isWide ? 15 : 13, height: isWide ? 15 : 13) } else { Image(systemName: page.icon).font(.system(size: isWide ? 14 : 12, weight: .medium)) }
                 }
                 .frame(width: 18)
                 .foregroundStyle(isHere ? theme.pickedIcon : over ? theme.glow : theme.quiet)
-                Text(page.name).font(.system(size: 12.5, weight: isHere ? .semibold : .medium)).foregroundStyle(isHere ? theme.onPicked : theme.words.opacity(over ? 1 : 0.85))
+                Text(page.name).font(.system(size: isWide ? 14 : 12.5, weight: isHere ? .semibold : .medium)).foregroundStyle(isHere ? theme.onPicked : theme.words.opacity(over ? 1 : 0.85))
                 Spacer(minLength: 0)
                 if needsYou { Circle().fill(theme.warn).frame(width: 7, height: 7).accessibilityLabel("Needs you") }
             }
             .padding(.horizontal, 8)
-            .frame(height: 26)
+            .frame(height: isWide ? 32 : 26)
             .background(isHere ? theme.picked : over ? theme.hover : .clear, in: .rect(cornerRadius: 8, style: .continuous))
             .contentShape(.rect)
         }
