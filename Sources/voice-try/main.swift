@@ -2,6 +2,8 @@ import Foundation
 import FridayCore
 import Voice
 
+if CommandLine.arguments.contains("stream") { exit(try await tryStream() ? 0 : 1) }
+
 // Kokoro says each sentence, and Parakeet writes down what it hears. Nothing is played.
 let mouth = KokoroMouth(), ears = ParakeetEars()
 var clock = ContinuousClock.now
