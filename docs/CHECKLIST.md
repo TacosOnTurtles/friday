@@ -1,6 +1,6 @@
 # Checklist
 
-**Next: 3.8, a look at your real apps, touching nothing.** You pick the apps. Friday works in the practice window: it typed Maya's message 10 times out of 10, sent once after a yes, and stopped when the mouse moved. Esc twice on a real keyboard was seen with `./friday esc`. It can't reach any other app. All of step 3 is written fresh, with no Freefall parts.
+**Next: finish 3.8 with Notes** (`./friday notes`, with a Notes window open). WhatsApp is counted; see below. Friday works in the practice window: it typed Maya's message 10 times out of 10, sent once after a yes, and stopped when the mouse moved. Esc twice on a real keyboard was seen with `./friday esc`. It can't reach any other app. All of step 3 is written fresh, with no Freefall parts.
 
 How we use this list:
 
@@ -54,6 +54,11 @@ A *permit* is the list of what one task may touch: the app, the person, the acti
 - [x] **3.6 Stop at any moment ◆.** *Done when: pressing Esc twice, or taking the mouse, stops it.*
 - [x] **3.7 Same plans, real window.** *Done when: step 1's plans pass 10 times in a row.*
 - [ ] **3.8 Look at your real apps, touch nothing.** You pick the apps. We save counts and times only, no names or messages. *Done when: we know how fast each can be read, and how many buttons have names.*
+
+**What WhatsApp showed (one window, one moment).** 71 things, read in about 70 to 150 ms. 23 of 25 buttons have names, so step 7 needn't move up for WhatsApp. Two things to solve before Friday can use it:
+
+- It has no rows. Its chats come through as some other sort of thing, so Friday must learn what a WhatsApp chat looks like.
+- It shows no search box until, perhaps, Search is pressed. Not checked, because nothing was pressed.
 
 **Stop and decide here.** If your real apps have few names, step 7 moves up.
 
