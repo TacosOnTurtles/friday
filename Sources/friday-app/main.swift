@@ -131,6 +131,11 @@ case "whatsapp", "notes":
     do {
         guard let app = AppCount.App(rawValue: command) else { break }
         print("Counting what is in the \(command) window. Nothing is pressed, and only numbers are shown.\n")
+        // Its window may be closed or on another desktop. You bring it up; Friday doesn't.
+        if (try? AppCount.of(app)) == nil {
+            print("I can't see its window. Click \(command) in the Dock now. I'll wait up to 30 seconds.\n")
+            for _ in 0..<60 where (try? AppCount.of(app)) == nil { usleep(500_000) }
+        }
         print(try AppCount.of(app))
     } catch { print("I couldn't read it: \(error)") }
 case "esc":
