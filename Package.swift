@@ -14,7 +14,7 @@ let package = Package(
         .executableTarget(name: "practice", dependencies: ["FridayCore", "PretendApps"]),
         // Reads and presses real windows. Mac only.
         .target(name: "MacHands", dependencies: ["FridayCore"]),
-        .executableTarget(name: "practice-window", dependencies: ["FridayCore", "PretendApps"]),
+        .executableTarget(name: "practice-window", dependencies: ["FridayCore", "MacHands", "PretendApps"]),
         .testTarget(name: "FridayCoreTests", dependencies: ["FridayCore", "PretendApps"], exclude: ["FreefallCases"]),
         .testTarget(name: "MacHandsTests", dependencies: ["FridayCore", "MacHands"]),
         .testTarget(name: "PretendAppsTests", dependencies: ["FridayCore", "PretendApps"]),

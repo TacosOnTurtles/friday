@@ -33,8 +33,9 @@ func makeMenu() -> NSMenu {
     return bar
 }
 
-let app = NSApplication.shared
 let words = CommandLine.arguments
+if words.count == 3, words[1] == "--check-hands" { checkHands(plans: words[2]) }
+let app = NSApplication.shared
 if words.count == 3, words[1] == "--check" {
     // Never shows on the screen. Saves a picture before and after.
     let chat = ChatWindow()

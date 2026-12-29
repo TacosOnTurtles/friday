@@ -18,6 +18,7 @@ final class ChatWindow: NSObject, NSTableViewDataSource, NSTableViewDelegate, NS
     private let send = NSButton(title: "Send", target: nil, action: nil)
     private let count = NSTextField(labelWithString: "")
     private var rows: [Item] = []
+    private var openRow: Int?
     private var isUpdating = false
 
     override init() {
@@ -105,9 +106,13 @@ final class ChatWindow: NSObject, NSTableViewDataSource, NSTableViewDelegate, NS
         if newRows != rows {
             rows = newRows
             table.reloadData()
+            // Keep the open chat marked, wherever it is now.
+            let place = rows.firstIndex { $0.id == openRow }
+            table.selectRowIndexes(place.map { [$0] } ?? [], byExtendingSelection: false)
         }
         let title = items.first { $0.kind == .title }?.name
-        heading.stringValue = title ?? "Pick a chat"
+        heading.stringValue = title ?? ""
+        heading.isHidden = title == nil
         messages.arrangedSubviews.forEach { $0.removeFromSuperview() }
         for text in items where text.kind == .text {
             messages.addArrangedSubview(NSTextField(labelWithString: text.name))
@@ -138,6 +143,7 @@ final class ChatWindow: NSObject, NSTableViewDataSource, NSTableViewDelegate, NS
 
     func tableViewSelectionDidChange(_ notification: Notification) {
         guard !isUpdating, rows.indices.contains(table.selectedRow), let id = rows[table.selectedRow].id else { return }
+        openRow = id
         try? chat.press(id)
         show()
     }
@@ -185,6 +191,9 @@ final class ChatWindow: NSObject, NSTableViewDataSource, NSTableViewDelegate, NS
         check(rows.map(\.name) == ["Alex", "Alex"], "search should show two people called Alex")
         return wrong
     }
+
+    var sent: [PretendChat.Sent] { chat.sent }
+    var names: Set<String> { Set(rows.map(\.name)) }
 
     func savePicture(to path: String) throws {
         guard let view = window.contentView else { return }
