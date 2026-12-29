@@ -21,6 +21,8 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
     /// For trying it out without anybody there.
     var script: (requests: [String], pictures: URL)?
     var isWorking: Bool { work != nil }
+    /// While somebody else uses the Mac: nothing on the screen, and the keyboard stays theirs.
+    var isUnseen: Bool { script?.requests.first == "unseen" }
     private let talk = Conversation()
     private let kokoro = KokoroHelper(program: Bundle.main.executableURL!, arguments: ["speak"])
     private let keys = HotKeys()
@@ -64,7 +66,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         load()
         if UserDefaults.standard.bool(forKey: "hasSpeech"), ParakeetEars.isHere { model.speechReady = 1 }
         apply(from: nil)
-        makeItem()
+        if !isUnseen { makeItem() }
         model.isSetUp = UserDefaults.standard.bool(forKey: "isSetUp")
         // At login it only waits in the menu bar.
         if !model.isSetUp || !launchedAtLogin { open(.home) }
@@ -163,7 +165,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         bar.isAtTop = new.barPlace == .top
         bar.isShared = new.showsWhenSharing
         bar.model.usual = new.star.light
-        if old == nil || old?.talkKey != new.talkKey || old?.openKey != new.openKey { setKeys() }
+        if !isUnseen, old == nil || old?.talkKey != new.talkKey || old?.openKey != new.openKey { setKeys() }
         if let old, old.startsAtLogin != new.startsAtLogin {
             do { new.startsAtLogin ? try SMAppService.mainApp.register() : try SMAppService.mainApp.unregister() } catch { model.settings.startsAtLogin = old.startsAtLogin }
         }
@@ -474,6 +476,12 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
             new.delegate = self
             new.appearance = popover.appearance
             window = new
+        }
+        if isUnseen {
+            window?.alphaValue = 0
+            window?.ignoresMouseEvents = true
+            window?.orderBack(nil)
+            return checkPermissions()
         }
         // In the Dock only while its window is open.
         NSApp.setActivationPolicy(.regular)

@@ -15,7 +15,7 @@ extension FridayApp {
             }
             try? await Task.sleep(for: .seconds(1.5))
             snap("start")
-            for (place, words) in requests.enumerated() {
+            for (place, words) in requests.enumerated() where words != "unseen" {
                 if words == "say" {
                     let began = Date()
                     model.act.testVoice(model.settings.voice)
