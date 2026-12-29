@@ -68,6 +68,10 @@ public struct ClaudeCode: Brain {
         process.standardOutput = out
         process.standardError = FileHandle.nullDevice
 
+        // Not `waitUntilExit`: on a thread like this one it can wait forever for a program that is already gone.
+        let (ended, end) = AsyncStream.makeStream(of: Void.self)
+        process.terminationHandler = { _ in end.finish() }
+
         return try await withTaskCancellationHandler {
             try process.run()
             let timer = Task {
@@ -80,7 +84,7 @@ public struct ClaudeCode: Brain {
             let data = await withCheckedContinuation { done in
                 DispatchQueue.global().async { done.resume(returning: out.fileHandleForReading.readDataToEndOfFile()) }
             }
-            process.waitUntilExit()
+            for await _ in ended {}
             try Task.checkCancellation()
             if process.terminationReason == .uncaughtSignal { throw BrainTrouble("Claude took too long to answer") }
             return data
