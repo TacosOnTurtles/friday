@@ -15,22 +15,35 @@
 
 ## Build order
 
-Each step works and has tests before the next one starts.
+**Mac first.** Each step works and has tests before the next one starts.
 
-1. **Runner and checker** on a pretend chat window. No AI, no real app.
-2. **Permit**, and asking before send, delete or pay.
-3. **Planner**: an AI model writes the plan.
-4. **Memory**: repeat a saved task, also when the chat has moved off the screen.
-5. **Real Mac apps**, starting with one that can do no harm.
-6. **Voice and the small bar on screen.**
+| Step | What gets built | Done when |
+|---|---|---|
+| 1. Runner and checker | A pretend chat window inside the tests. No AI, no real app | A written plan opens the right chat, also when it moved or needs a search, types a message, and proves each step. It stops and says why if two chats match or a check fails |
+| 2. Permit | The list of what a task may touch, and asking before send, delete or pay | Anything not on the list is refused. Freefall's risky screens all ask, and its everyday lines don't |
+| 3. Real hands, safe place | The same runner on a practice app we own, through the Mac's Accessibility. Then a look, without touching, at your real apps | Step 1's plans pass in the practice app. We know how fast real apps can be read, and whether their buttons have names |
+| 4. Planner | One AI call writes the whole plan | It writes working plans for the practice app from plain requests |
+| 5. Memory | A task done before runs with no AI | A repeat works after the chat has moved off the screen, and we have timed it |
+| 6. First real apps | One that can do no harm, then a chat app with drafts only, then sending, which always asks | The same task works 10 times out of 10 in each app |
+| 7. Helper | When the runner is stuck, an AI looks at a picture, under the same permit | It gets past a button with no name, and can do nothing the permit forbids |
+| 8. Voice and star bar | "Hey Friday", the Kokoro voice, and the small bar | You can say a task, hear the answer, and stop it at any moment |
 
-No real app is touched before step 2 is done.
+Nothing real is pressed before step 2 is done. Step 3 only looks at real apps.
 
-## The plan language (first draft)
+**Why step 3 moved up.** The tests so far used button names written by hand. If real apps don't name their buttons, the planner has nothing to work with. It is better to learn that before building the planner.
 
+**After the Mac: iPhone.** Friday should also work on iPhone. The plan reader, checker, permit and memory are kept free of Mac-only code so an iPhone version can reuse them.
+
+What comes from Freefall, and what doesn't, is in [FREEFALL.md](FREEFALL.md).
+
+## The plan language (second draft)
+
+    open "App"
     press ROLE "name"
     maybe press ROLE "name"
     type FIELD "name" "text"
+    key "Return"
+    ask "question"
     confirm "what will happen"
     done "summary"
 
@@ -39,6 +52,15 @@ Checks:
     see ROLE "words in the name"
     see ROLE "words in the name" = "value"
     gone ROLE "words in the name"
+
+What the study of Freefall changed:
+
+- **Every step that changes something is followed by its check.** The runner waits for the check to come true, up to a time limit. There is no "wait 2 seconds".
+- **Scrolling and searching are the runner's job.** The plan names the chat, and the runner looks on screen, then scrolls, then searches.
+- **Two matches always stop.** The runner asks which one, and never picks.
+- **The parts that change are blanks**, such as the person and the message, so a saved plan works for someone else.
+- **The whole plan is read and checked before the first step runs.**
+- **Typed text may not contain a Tab or a new line.** Either one can jump to another field or send early.
 
 ## What was measured
 
@@ -61,6 +83,7 @@ Small tests in December 2026, on made-up screens with pretend clicks. They show 
 
 ## Already decided
 
+- The Mac version comes first. iPhone comes after it.
 - The name is Friday. "Hey Friday" and "hello Friday" both wake it.
 - Nothing stays on the screen when it is idle.
 - The look is a small glowing star bar. No hologram and no big orb.
@@ -69,7 +92,8 @@ Small tests in December 2026, on made-up screens with pretend clicks. They show 
 
 ## Still open
 
-- **Language:** all Swift, or a Swift app with a Python brain.
-- **Safety rules:** write our own, or bring over Freefall's tested ones with its license notice. Must be settled in step 2.
+- **Language:** all Swift is recommended. Freefall needs about 5,000 lines only to join Swift and Python, and an iPhone version could reuse Swift code. Needed before step 1.
+- **Freefall's parts:** the study recommends copying a few small ones with their license notice, and moving its safety test cases over as lists. Step 1 needs none of it. Settle it before step 2.
+- **Kokoro without Python:** FluidAudio says it can, but nobody has tried it here. Try it before step 8.
 - **License:** none yet, so nobody else may reuse this code. Choose one before the repository goes public.
 - **Public name:** other companies use "Friday" for AI and software. Fine for now; check again before a company or paid product uses it.
