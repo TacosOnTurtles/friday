@@ -75,6 +75,10 @@ guard let key = ProcessInfo.processInfo.environment["ANTHROPIC_API_KEY"] else {
 let brain = ClaudeAPI(key: key)
 var numbers = words.compactMap(Int.init).filter(cases.indices.map { $0 + 1 }.contains)
 if numbers.isEmpty { numbers = cases.indices.map { $0 + 1 } }
+if words.contains("sums") {
+    await trySums(brain)
+    exit(0)
+}
 print("Using \(brain.name), \(plannerModel)\n")
 
 var outcomes: [Outcome] = []
