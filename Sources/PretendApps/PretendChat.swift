@@ -11,11 +11,14 @@ public final class PretendChat {
     public struct Chat: ExpressibleByStringLiteral, Sendable {
         let name: String
         var messages: [String]
+        /// Not in the list, like an archived chat. Only search finds it.
+        let onlyInSearch: Bool
         fileprivate(set) var id = 0
         /// What is typed but not sent. Each chat keeps its own.
         fileprivate(set) var draft = ""
 
-        public init(_ name: String, messages: [String] = []) {
+        public init(_ name: String, messages: [String] = [], onlyInSearch: Bool = false) {
+            self.onlyInSearch = onlyInSearch
             self.name = name
             self.messages = messages
         }
@@ -34,8 +37,6 @@ public final class PretendChat {
             self.text = text
         }
     }
-
-    public enum Direction { case up, down }
 
     public enum Refusal: Error, Equatable {
         case notOnScreen
@@ -93,7 +94,7 @@ public final class PretendChat {
     }
 
     private var found: [Chat] {
-        filter.isEmpty ? chats : chats.filter { $0.name.localizedCaseInsensitiveContains(filter) }
+        filter.isEmpty ? chats.filter { !$0.onlyInSearch } : chats.filter { $0.name.localizedCaseInsensitiveContains(filter) }
     }
 
     // MARK: Time
@@ -115,7 +116,7 @@ public final class PretendChat {
     // MARK: What you can do to it
 
     /// Moves the chat list by one windowful. At either end it stays put.
-    public func scroll(_ direction: Direction) {
+    public func scroll(_ direction: ScrollDirection) {
         let last = max(0, found.count - rows)
         firstRow = min(max(0, firstRow + (direction == .down ? rows : -rows)), last)
     }

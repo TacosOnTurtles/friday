@@ -32,5 +32,7 @@ final class TrickyApp: TargetApp {
         }
     }
 
+    func clear(_ id: Int) {}
+    func scroll(_ direction: ScrollDirection) {}
     func wait(_ time: Duration) { now += time }
 }

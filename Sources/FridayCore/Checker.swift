@@ -59,11 +59,6 @@ func sameName(_ a: String, _ b: String) -> Bool {
 
 /// Whether `name` holds `wanted` as whole words, ignoring capitals and accents.
 func mightBe(_ name: String, _ wanted: String) -> Bool {
-    func folded(_ text: String) -> String {
-        visible(text)
-            .folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
-            .split(whereSeparator: \.isWhitespace).joined(separator: " ")
-    }
     func endsWord(_ next: Character?) -> Bool { next.map { !$0.isLetter && !$0.isNumber } ?? true }
 
     let name = folded(name)
@@ -76,6 +71,13 @@ func mightBe(_ name: String, _ wanted: String) -> Bool {
         start = name.index(after: range.lowerBound)
     }
     return false
+}
+
+/// For loose comparing only: no capitals, no accents, single spaces.
+func folded(_ text: String) -> String {
+    visible(text)
+        .folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
+        .split(whereSeparator: \.isWhitespace).joined(separator: " ")
 }
 
 private func visible(_ text: String) -> String {

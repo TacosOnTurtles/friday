@@ -31,6 +31,8 @@ private final class ScriptedApp: TargetApp {
 
     func press(_ id: Int) {}
     func type(_ text: String, into id: Int) {}
+    func clear(_ id: Int) {}
+    func scroll(_ direction: ScrollDirection) {}
     func wait(_ time: Duration) { now += time }
 }
 

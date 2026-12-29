@@ -1,3 +1,5 @@
+public enum ScrollDirection: Sendable { case up, down }
+
 /// The app Friday is working in. The pretend chat is one; real apps come later.
 public protocol TargetApp {
     /// What is on the screen now.
@@ -9,6 +11,10 @@ public protocol TargetApp {
 
     /// Adds text to the field with this `Item.id`, as a keyboard does.
     func type(_ text: String, into id: Int) async throws
+    func clear(_ id: Int) async throws
+
+    /// Moves the main list by about one windowful. At either end it stays put.
+    func scroll(_ direction: ScrollDirection) async throws
 
     /// Time since some fixed moment. A pretend app has made-up time.
     var now: Duration { get }
