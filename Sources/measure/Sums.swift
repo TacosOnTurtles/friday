@@ -1,3 +1,4 @@
+import Foundation
 import FridayCore
 import PretendApps
 
@@ -16,15 +17,53 @@ let sums: [(say: String, answer: String?)] = [
     ("calculate 9 plus the weather", nil),
 ]
 
+/// What to say, and what the new note must say. `nil`: no note may be made.
+let newNotes: [(say: String, note: String?)] = [
+    ("make a note: buy milk and eggs", "buy milk and eggs"),
+    ("note down that the plumber comes at 4", "the plumber comes at 4"),
+    ("take a note to call the bank", "call the bank"),
+    ("write a note saying \"Door code is 4417\"", "Door code is 4417"),
+    ("make a note to tell Maya about the party", "tell Maya about the party"),
+    ("new note: 12 + 5 is 17", "12 + 5 is 17"),
+    ("make a note, kal doodh lana hai", "kal doodh lana hai"),
+    ("make a shopping list note", nil),
+    ("make a note", nil),
+    ("delete my last note", nil),
+    ("read my notes", nil),
+]
+
+/// The AI writes each plan, and it runs on the pretend Notes.
+func tryNotes(_ brain: any Brain) async {
+    await tryAll(newNotes.map(\.say)) { place in
+        let (say, wanted) = newNotes[place]
+        let guide = AppGuide.meant(by: say)
+        guard guide.app == "Notes" else { return (false, "it went to \(guide.app)") }
+        let app = PretendNotes()
+        let planner = Planner(brain: brain, guide: guide)
+        let reply = try await planner.ask(planner.request(say, on: app.look())).reply
+        guard case .plan(let plan) = reply else { return (wanted == nil, "\(reply)") }
+        let result = await Runner().run(plan, permit: Permit(yourWords: say, plan: plan, app: guide.app), in: app)
+        let new = Array(app.notes.dropFirst())
+        let right = new.count == 1 && new[0].trimmingCharacters(in: ["."]).lowercased() == wanted?.lowercased() && app.notes[0] == "My old note"
+        return (right, "\(new), \(result)")
+    }
+}
+
 /// The AI writes each plan, and it runs on the pretend Calculator.
 func trySums(_ brain: any Brain) async {
+    await tryAll(sums.map(\.say)) { place in await trySum(sums[place].say, sums[place].answer, brain) }
+}
+
+/// Four at a time.
+private func tryAll(_ requests: [String], _ attempt: @escaping @Sendable (Int) async throws -> (Bool, String)) async {
     let lines = await withTaskGroup(of: (Int, Bool, String).self) { group in
-        var waiting = Array(sums.enumerated())[...]
+        var waiting = Array(requests.enumerated())[...]
         func next() {
-            guard let (place, sum) = waiting.popFirst() else { return }
+            guard let (place, say) = waiting.popFirst() else { return }
             group.addTask {
-                let (right, what) = await trySum(sum.say, sum.answer, brain)
-                return (place, right, "\(right ? "✓" : "✗") \(sum.say)\n     \(what)")
+                let right: Bool, what: String
+                do { (right, what) = try await attempt(place) } catch { (right, what) = (false, "\(error)") }
+                return (place, right, "\(right ? "✓" : "✗") \(say)\n     \(what)")
             }
         }
         for _ in 0..<4 { next() }

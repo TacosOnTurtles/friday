@@ -1,4 +1,5 @@
 import ApplicationServices
+import Foundation
 
 /// One thing in a real window: a thin cover over the Mac's Accessibility calls.
 struct Element: Hashable {
@@ -88,6 +89,35 @@ extension Element {
         "AXRole", "AXSubrole", "AXTitle", "AXDescription", "AXPlaceholderValue", "AXHelp", "AXFocused", "AXChildren", "AXVisibleRows",
     ]
 
+    /// The words it holds. `nil` if it gives no answer, which isn't the same as empty.
+    ///
+    /// Notes doesn't give its text the usual way. Then the number of letters is asked:
+    /// a plain 0 is an answer, and with more, the text is asked for by its length.
+    func words() throws -> String? {
+        let value = try value("AXValue")
+        if let text = value as? String { return text }
+        if let text = value as? NSAttributedString { return text.string }
+        guard let count = try self.value("AXNumberOfCharacters") as? Int else { return nil }
+        if count == 0 { return "" }
+        var all = CFRange(location: 0, length: count)
+        var found: CFTypeRef?
+        guard let range = AXValueCreate(.cfRange, &all),
+            AXUIElementCopyParameterizedAttributeValue(ref, "AXStringForRange" as CFString, range, &found) == .success,
+            let text = found as? String, text.utf16.count == count
+        else { return nil }
+        return text
+    }
+
+    /// What sort of answers it gives about its words, without the words.
+    func aboutItsWords() -> String {
+        func sort(_ name: String) -> String {
+            guard let value = try? value(name) else { return "no answer" }
+            return CFCopyTypeIDDescription(CFGetTypeID(value)) as String
+        }
+        let count = (try? value("AXNumberOfCharacters") as? Int).map(String.init) ?? "no answer"
+        return "AXValue: \(sort("AXValue")), letters: \(count), focused: \(sort("AXFocused")), read: \((try? words())?.count.description ?? "nothing")"
+    }
+
     /// This thing and everything in it. `left` is how many more things may be read.
     func node(_ left: inout Int) throws -> Node<Element> {
         left -= 1
@@ -103,7 +133,7 @@ extension Element {
         node.focused = values["AXFocused"] as? Bool ?? false
         // What is in a password box isn't even asked for.
         if WindowReader.rolesWithWords.contains(node.role), node.subrole != "AXSecureTextField" {
-            node.value = try value("AXValue") as? String
+            node.value = try self.words()
         }
         // A list says which of its rows can be seen. The rest are off the screen.
         let children = (values["AXVisibleRows"] ?? values["AXChildren"]) as? [AnyObject] ?? []

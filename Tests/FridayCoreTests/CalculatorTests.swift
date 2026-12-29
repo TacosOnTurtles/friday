@@ -55,7 +55,10 @@ func aDeadButtonNeverGivesAnAnswer(button: String) async throws {
     for words in ["what is 48 times 12", "tell me what 5 plus 3 is", "12 / 4", "twenty minus three", "calculate 15% of 80", "open the calculator"] {
         #expect(AppGuide.meant(by: words).app == "Calculator", "\(words)")
     }
-    for words in ["tell Maya 5 plus 3 is 8", "open Maya's chat", "send Tom 12/4", "tell Maya I'll be there at 6", "type hi to Maya"] {
+    for words in ["make a note: buy milk", "note down 5 plus 3", "please write a quick note to tell Maya hi", "note that the bus is at 6", "delete my last note", "new note, 12 / 4", "make a shopping list note"] {
+        #expect(AppGuide.meant(by: words).app == "Notes", "\(words)")
+    }
+    for words in ["send Maya a note saying hi", "write Maya a note saying hi", "tell Maya to make a note", "tell Maya 5 plus 3 is 8", "open Maya's chat", "send Tom 12/4", "tell Maya I'll be there at 6", "type hi to Maya"] {
         #expect(AppGuide.meant(by: words).app == "Chat", "\(words)")
     }
 }

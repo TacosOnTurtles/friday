@@ -74,6 +74,10 @@ if words.contains("sums") {
     await trySums(brain)
     exit(0)
 }
+if words.contains("notes") {
+    await tryNotes(brain)
+    exit(0)
+}
 print("Using \(brain.name), \(plannerModel)\n")
 
 var outcomes: [Outcome] = []

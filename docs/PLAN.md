@@ -29,6 +29,8 @@
 | 8. Voice and star bar | "Hey Friday", the Kokoro voice, and the small bar | You can say a task, hear the answer, and stop it at any moment |
 | 9. Your own keys | More choices for the brain, the voice and live talk | Every key can be added, tested and removed, and Friday still works with none of them |
 
+**The star bar's demo comes early,** right after Notes in step 6, so that its look can be judged while there is time to change it. The rest of step 8 stays where it is.
+
 Nothing real is pressed before step 2 is done. Step 3 only looks at real apps.
 
 **Why step 3 moved up.** The tests so far used button names written by hand. If real apps don't name their buttons, the planner has nothing to work with. It is better to learn that before building the planner.
