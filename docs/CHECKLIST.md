@@ -1,6 +1,6 @@
 # Checklist
 
-**Next: 1.6.** Done so far: the project with its test command, how a screen is described, the pretend chat window, the plan reader, and the checker. Friday can't do anything yet.
+**Next: 1.7.** Done so far: the project with its test command, how a screen is described, the pretend chat window, the plan reader, the checker, and pressing by name. Friday can't do anything yet.
 
 How we use this list:
 
@@ -18,9 +18,9 @@ No AI, no real app. The *runner* follows a written plan. The *checker* proves ea
 - [x] **1.3 The pretend chat window.** A chat list longer than the window, a search box, a message box. It can also misbehave: be slow, or ignore a press. *Done when: tests can scroll it, search it and open a chat.*
 - [x] **1.4 Plan reader.** Turns the written plan into steps. *Done when: a bad line, a step with no check, or a Tab in typed text is refused before anything runs.*
 - [x] **1.5 Checker.** "See this", "this is gone", "this says that". It waits for slow screens, up to a limit. *Done when: it never says yes on a wrong screen in the tests.*
-- [ ] **1.6 Press by name.** *Done when: it presses the one match, and with two matches it stops and names both.*
+- [x] **1.6 Press by name.** *Done when: it presses the one match, and with two matches it stops and names both.*
 - [ ] **1.7 Type and read back.** *Done when: it proves the text is in the box, and refuses if the wrong chat is open.*
-- [ ] **1.8 Find what is off the screen.** Look, then scroll, then search. *Done when: it finds a chat that moved, and stops at the end of the list if the chat isn't there.*
+- [ ] **1.8 Find what is off the screen.** Look, then scroll, then search. *Done when: it finds a chat that moved, and stops at the end of the list if the chat isn't there. It also notices a second Maya who is off the screen, which 1.6 can't see.*
 - [ ] **1.9 Stop and say why.** *Done when: every stop names the step, the reason, and whether something may already have happened.*
 - [ ] **1.10 The whole task.** Open Maya's chat and type a message. *Done when: it works with the chat on screen, moved, scrolled away and only found by search, and stops with two Mayas, a dead button and the wrong chat.*
 - [ ] **1.11 Watch it run.** A command that runs a plan and prints each step and its proof. *Done when: you have run it yourself.*
