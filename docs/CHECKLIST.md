@@ -162,7 +162,7 @@ Each one must work 10 times out of 10 before the next.
 - [x] **8.9 What Friday itself spends.** Tasks, tokens and cost of its own AI calls, kept apart from 8.8. *Built.*
 
 - [ ] **8.11 Answers to plain questions.** "How are you?" or "why is the sky blue?" gets an answer, not "In which app?". *15 of 15 real questions handled well. Waits for you to try it by voice.*
-- [ ] **8.12 Pick your own models.** Download, use and remove what hears and speaks on the Mac. *Built.*
+- [ ] **8.12 Pick your own models.** Download, use and remove what hears and speaks on the Mac. *Built. Parakeet Ultra, Phonon and Supertonic 3 were each downloaded and tried: 12 of 12 spoken sentences could be understood, German and Spanish too. Hindi speaks, but nobody has judged it yet. Removing one is not tried.*
 
 ## Step 9. Your own keys, for more choices
 
