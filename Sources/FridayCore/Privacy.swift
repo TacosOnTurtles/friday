@@ -17,7 +17,9 @@ public struct Privacy: Sendable {
         guard plain.contains(where: \.isLetter), name.count <= 80 else { return false }
         if ownNames.contains(plain) || mightBe(said, name) { return true }
         let words = Words(name).list
-        return !words.isEmpty && words.allSatisfy(Self.controlWords.contains)
+        // A small number only tells two alike things apart, such as "Timer 2".
+        let real = words.filter { !($0.count <= 2 && $0.allSatisfy(\.isNumber)) }
+        return !real.isEmpty && real.allSatisfy(Self.controlWords.contains)
     }
 
     /// Everything of the screen that the AI is told. Hidden things are only counted, and
@@ -30,7 +32,7 @@ public struct Privacy: Sendable {
             var line = "\(item.kind.rawValue) \(quoted(item.name))"
             switch item.kind {
             case .checkbox: if let value = item.value, ["on", "off"].contains(value) { line += " (\(value))" }
-            case .field: if let value = item.value { line += value.isEmpty ? " (empty)" : " (has words in it)" }
+            case .field: line += item.value.map { $0.isEmpty ? " (empty)" : " (has words in it)" } ?? " (can't be used)"
             case .text, .title, .button, .row, .link, .tab, .menuitem, .display, .password: break
             }
             if item.focused { line += " (has the cursor)" }

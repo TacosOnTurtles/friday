@@ -186,9 +186,16 @@ private struct Plain<App: TargetApp>: TargetApp {
     let app: App
 
     func look() async throws -> Screen {
-        Screen(try await app.look().items.map { item in
+        var count: [String: Int] = [:]
+        return Screen(try await app.look().items.map { item in
             var item = item
             if item.kind == .title { item.kind = .text }
+            // Forms often have boxes with the same name. The second one becomes "Name (2)".
+            if item.kind == .field {
+                let before = count[folded(item.name), default: 0]
+                count[folded(item.name)] = before + 1
+                if before > 0 { item.name = item.name.split(separator: " ").joined(separator: " ") + " (\(before + 1))" }
+            }
             return item
         })
     }

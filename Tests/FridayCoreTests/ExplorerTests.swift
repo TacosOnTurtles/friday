@@ -71,7 +71,7 @@ private let addMilk = [
 
 @Test func onlyControlNamesAndYourWordsAreShown() {
     let privacy = Privacy(ownNames: ["Show Completed", "Hello %@"], said: "in Notes, open Priya's list")
-    for name in ["New Note", "Show Completed", "Priya", "Save", "Dark mode", "Sort by date"] { #expect(privacy.mayShow(name), "\(name)") }
+    for name in ["New Note", "Show Completed", "Priya", "Save", "Dark mode", "Sort by date", "Unnamed box 1", "Timer (2)"] { #expect(privacy.mayShow(name), "\(name)") }
     for name in ["Maya", "Meeting with Tom", "Hello Tom", "Dr. Mehta", "4417", "", "New Note from Sam", "🎂"] { #expect(!privacy.mayShow(name), "\(name)") }
 }
 
