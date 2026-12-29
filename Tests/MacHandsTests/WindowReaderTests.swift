@@ -84,3 +84,44 @@ private func notes(_ boxes: Int = 1, value: String? = "") -> Node<Int> {
     #expect(WindowReader.read(node("AXButton")).isEmpty)
     #expect(list(node("AXButton", [node("AXStaticText", value: "Pin")])) == #"button "Pin""#)
 }
+
+/// Laid out as the real WhatsApp was on 30 December 2026, with made-up people.
+private func whatsApp(box value: String? = nil, bar: [String] = ["ChatBar_VoiceMessageButton"]) -> Node<Int> {
+    func thing(_ role: String, _ label: String, id: String = "", help: String = "", _ children: [Node<Int>] = []) -> Node<Int> {
+        var it = node(role, children)
+        (it.label, it.identifier, it.help) = (label, id, help)
+        return it
+    }
+    var search = thing("AXStaticText", "Search")
+    search.subrole = "AXSearchField"
+    var open = thing("AXStaticText", "\u{200E}Maya", help: "Opens the chat")
+    open.value = "Secret message"
+    var box = thing("AXTextArea", "Compose message", id: "ChatBar_ComposerTextView")
+    box.value = value
+    return node("AXWindow", "WhatsApp", [node("AXGroup", [
+        thing("AXHeading", "Chats"), search,
+        thing("AXGroup", "List of chats", id: "ChatListView_TableView", [
+            open, thing("AXButton", "Tom, 2 unread messages", help: "Opens the chat"), thing("AXButton", "Smith, Ana, pinned", help: "Opens the chat"),
+            thing("AXGroup", "", [thing("AXButton", "Secret advert")]),
+        ]),
+        thing("AXButton", "Maya", id: "NavigationBar_HeaderViewButton"),
+        thing("AXGroup", "Secret list", id: "ChatMessagesTableView", [thing("AXStaticText", "Secret words", help: "Secret help")]),
+        box,
+    ] + bar.map { thing("AXButton", "Send", id: $0) })])
+}
+
+@Test func whatsAppShowsOnlyChatsTheTitleAndTheBox() {
+    func shown(_ window: Node<Int>) -> [Item] { WindowReader.read(WhatsAppWindow.onlyWhatIsNeeded(window)).map(\.item) }
+    let rest = [Item(.row, "Maya"), Item(.row, "Tom"), Item(.row, "Smith, Ana"), Item(.field, "Search"), Item(.title, "Maya")]
+    #expect(shown(whatsApp()) == rest + [Item(.field, "Message", value: "")])
+    #expect(shown(whatsApp(box: "Hi", bar: ["ChatBar_SendButton"])) == rest + [Item(.field, "Message", value: "Hi")])
+    // No answer, and no microphone to say that it is empty.
+    #expect(shown(whatsApp(bar: ["ChatBar_SendButton"])) == rest + [Item(.field, "Message", value: nil)])
+    #expect(shown(whatsApp(bar: [])) == rest + [Item(.field, "Message", value: nil)])
+}
+
+@Test func onlyWhatWhatsAppAddsIsTakenOffAName() {
+    #expect(WhatsAppWindow.name("Maya, muted, 12 unread messages") == "Maya")
+    #expect(WhatsAppWindow.name("Class of 2009, 2010") == "Class of 2009, 2010")
+    #expect(WhatsAppWindow.name("Maya, typing something") == "Maya, typing something")
+}

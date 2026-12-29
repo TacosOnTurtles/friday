@@ -81,6 +81,9 @@ struct Element: Hashable {
         guard result == .success else { throw Failed(description: "the app gave an error (\(result.rawValue))") }
     }
 
+    /// For actions that may have nothing left to do, such as scrolling at the end.
+    func perform(_ action: String) { AXUIElementPerformAction(ref, action as CFString) }
+
     struct NothingPressed: Error {}
 }
 
@@ -116,6 +119,25 @@ extension Element {
         }
         let count = (try? value("AXNumberOfCharacters") as? Int).map(String.init) ?? "no answer"
         return "AXValue: \(sort("AXValue")), letters: \(count), focused: \(sort("AXFocused")), read: \((try? words())?.count.description ?? "nothing")"
+    }
+
+    /// Every sort of answer this box has, without any words: names of answers, their sorts, and how long texts are.
+    func aboutItsAnswers() -> String {
+        var names: CFArray?, asked: CFArray?
+        AXUIElementCopyAttributeNames(ref, &names)
+        AXUIElementCopyParameterizedAttributeNames(ref, &asked)
+        let answers = (names as? [String] ?? []).sorted().map { name -> String in
+            var out: CFTypeRef?
+            let result = AXUIElementCopyAttributeValue(ref, name as CFString, &out)
+            guard result == .success, let out else { return "\(name): error \(result.rawValue)" }
+            if let text = out as? String { return "\(name): \(text.utf16.count) letters" }
+            if let text = out as? NSAttributedString { return "\(name): \(text.length) letters, styled" }
+            if let number = out as? NSNumber { return "\(name): \(number)" }
+            return "\(name): \(CFCopyTypeIDDescription(CFGetTypeID(out)) as String)"
+        }
+        var can = DarwinBoolean(false)
+        AXUIElementIsAttributeSettable(ref, "AXFocused" as CFString, &can)
+        return "  " + answers.joined(separator: "\n  ") + "\n  can be asked for: \((asked as? [String] ?? []).sorted().joined(separator: ", "))\n  focus can be set: \(can.boolValue)"
     }
 
     /// Where it is and what can be done with it, for finding out how an app is built.

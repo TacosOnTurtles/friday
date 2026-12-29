@@ -139,7 +139,7 @@ public final class AppHands {
         })
     }
 
-    private func window() throws -> Element {
+    func window() throws -> Element {
         guard let pid else { throw Element.Failed(description: "no app is open yet") }
         let app = Element.app(pid)
         if let window = try app.element("AXFocusedWindow") ?? app.element("AXMainWindow") { return window }
@@ -154,7 +154,7 @@ public final class AppHands {
         let (element, item) = try stillThere(id)
         if draftsOnly, item.kind != .row { throw NothingDone("in this app I only open chats and type drafts") }
         try stop.check()
-        if item.kind == .row {
+        if item.kind == .row, !draftsOnly {
             try element.set("AXSelected", kCFBooleanTrue)
         } else {
             do { try element.press() } catch is Element.NothingPressed { throw NothingDone("it can't be pressed") }
@@ -219,7 +219,7 @@ public final class AppHands {
     }
 
     /// Asked before every few letters: is the right app in front, and is the cursor in the right box?
-    private func mayType(in field: Element) throws {
+    func mayType(in field: Element) throws {
         try stop.check()
         guard isInFront() else { throw NothingDone("the app isn't in front any more") }
         guard try field.value("AXFocused") as? Bool == true else { throw NothingDone("the cursor isn't in the box") }
@@ -250,7 +250,7 @@ public final class AppHands {
     }
 
     /// Goes to this one app only, even if another comes to the front in that moment.
-    private func send(key: CGKeyCode, words: String? = nil) throws {
+    func send(key: CGKeyCode, words: String? = nil) throws {
         guard let pid else { throw NothingDone("no app is open yet") }
         for down in [true, false] {
             guard let event = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: down) else {
@@ -272,6 +272,10 @@ public final class AppHands {
     /// Moves a little less than one windowful, so that no row is skipped.
     public func scrollNow(_ direction: ScrollDirection) throws {
         try stop.check()
+        if draftsOnly {
+            guard let list = try find(WhatsAppWindow.list, in: window()) else { return }
+            return list.perform(direction == .down ? "AXScrollDownByPage" : "AXScrollUpByPage")
+        }
         guard let area = try scrollArea(in: window(), depth: 0) else { return }
         let list = try area.elements("AXContents")?.first ?? area.elements("AXChildren")?.first
         guard let bar = try area.element("AXVerticalScrollBar"), let at = try bar.value("AXValue") as? Double,
@@ -280,6 +284,16 @@ public final class AppHands {
         let step = part * 0.8 / (whole - part)
         let to = min(1, max(0, at + (direction == .down ? step : -step)))
         if to != at { try bar.set("AXValue", to as NSNumber) }
+    }
+
+    /// The one thing with this name from the app's maker.
+    func find(_ identifier: String, in element: Element, depth: Int = 0) throws -> Element? {
+        guard depth < 30 else { return nil }
+        if try element.value("AXIdentifier") as? String == identifier { return element }
+        for child in try element.elements("AXChildren") ?? [] {
+            if let found = try find(identifier, in: child, depth: depth + 1) { return found }
+        }
+        return nil
     }
 
     /// The first part of the window that scrolls and has rows in it.
