@@ -7,16 +7,26 @@ struct Home: View {
     @Environment(\.theme) private var theme
     @Environment(\.accessibilityReduceMotion) private var calm
     let model: AppModel
+    @Environment(\.controlActiveState) private var window
     @State private var draft = ""
     @FocusState private var typing: Bool
 
     private var isAtRest: Bool { !model.isBusy && model.missing == nil && model.steps.isEmpty && model.answer == nil }
 
+    private var starSize: Double { isAtRest ? 246 : 132 }
+
     var body: some View {
         VStack(spacing: 0) {
-            Spacer(minLength: 24).frame(maxHeight: isAtRest ? 52 : 26)
-            LivingStar(model.bar == .hidden ? .listening("") : model.bar, light: theme.light, voice: model.voice, size: isAtRest ? 164 : 96)
-                .background { if !theme.isNight { NightPatch(size: isAtRest ? 108 : 70) } }
+            Spacer(minLength: 20).frame(maxHeight: isAtRest ? 48 : 26)
+            Button { model.burst += 1 } label: {
+                LivingStar(model.bar == .hidden ? .listening("") : model.bar, light: theme.light, voice: model.voice, size: starSize, burst: model.burst)
+                    .background { if !theme.isNight { NightPatch(size: isAtRest ? 150 : 88) } }
+                    .contentShape(.circle.inset(by: starSize * 0.22))
+            }
+            .buttonStyle(.plain).accessibilityHidden(true)
+            .onGeometryChange(for: CGPoint.self) { let box = $0.frame(in: .named("window")); return CGPoint(x: box.midX, y: box.midY) } action: { model.starPlace = $0; model.starSize = starSize }
+            // The light may lie behind the words.
+            .padding(.vertical, -starSize * 0.13)
             if let answer = model.answer, !model.isBusy { Answer(said: model.said, words: answer) { model.answer = nil } } else {
             Text(headline).font(isAtRest ? .display : .system(size: 16.5, weight: .semibold)).tracking(isAtRest ? -0.7 : -0.3)
                 .multilineTextAlignment(.center).lineLimit(2)
@@ -45,6 +55,17 @@ struct Home: View {
         .animation(calm ? nil : .spring(duration: 0.34, bounce: 0), value: model.steps)
         .animation(calm ? nil : .spring(duration: 0.34, bounce: 0), value: model.question)
         .onAppear { typing = true }
+        .onDisappear { model.starPlace = nil }
+        // It flares up when you open it, now and then, and when something is done.
+        .task(id: window == .inactive) {
+            guard window != .inactive, !calm else { return }
+            try? await Task.sleep(for: .seconds(0.5))
+            while !Task.isCancelled {
+                if !model.isBusy { model.burst += 1 }
+                try? await Task.sleep(for: .seconds(11))
+            }
+        }
+        .onChange(of: model.bar) { if case .done = model.bar { model.burst += 1 } }
     }
 
     private var headline: String {

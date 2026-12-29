@@ -15,6 +15,10 @@ public struct Settings: Codable, Equatable, Sendable {
     public var look = Look.auto
     public var palette = Palette.midnight
     public var glass = false
+    public enum Snow: String, Codable, CaseIterable, Sendable { case winter, always, never }
+    public var snow = Snow.winter
+    /// Sparks from the star drift through the window.
+    public var sparks = true
     public var barPlace = Place.bottom
     public var startsAtLogin = false
     public var sounds = true
@@ -305,6 +309,10 @@ public final class AppModel {
     public var answer: String?
     /// What you asked for while it worked. It comes next.
     public var waiting: [String] = []
+    /// Where the star is in the window, and how often it has flared up.
+    var starPlace: CGPoint?
+    var starSize = 246.0
+    public var burst = 0
 
     public var history: [Entry] = []
     public var learned: [Learned] = []

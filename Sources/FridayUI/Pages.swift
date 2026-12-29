@@ -229,6 +229,10 @@ struct GeneralPage: View {
                     }
                 }
             }
+            Part("Star and sky") {
+                SwitchRow("Sparks through the window", "They fly off the star. With Reduce motion on in System Settings, nothing moves.", isOn: $model.settings.sparks)
+                Row("Snow", "In winter it comes by itself, from December to February.") { Choice(options: [(Settings.Snow.winter, "In winter"), (.always, "Always"), (.never, "Never")], value: $model.settings.snow) }
+            }
             Part("Star bar") {
                 HStack(spacing: 14) {
                     ForEach(Settings.Place.allCases, id: \.self) { place in ScreenCard(place: place, isOn: model.settings.barPlace == place) { model.settings.barPlace = place } }
