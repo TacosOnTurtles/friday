@@ -53,6 +53,12 @@ func tryModels(in folder: String) async throws -> Bool {
             print("    said:  \(words)\n    Ultra: \(a)\n    Redux: \(b)   (\(String(format: "%.1f", Double(samples.count) / 16000)) s)")
             good = good && a.lowercased().contains(words.contains("Notiz") ? "notiz" : words.contains("nota") ? "nota" : "note")
         }
+        if voice == .supertonic {
+            // Parakeet has no Hindi, so the Mac's own ears check that.
+            let words = "नमस्ते, आपका नोट लिख दिया गया है और अलार्म सात बजे का है।"
+            let sound = try await timed("Hindi") { try await helper.say(words, voice: "F1", speed: 1) }
+            do { print("    said:  \(words)\n    Apple: \(try await AppleEars(language: "hi-IN").words(in: resampled(sound.samples, from: sound.rate, to: 16000)))") } catch { print("    Apple couldn't listen: \(error)") }
+        }
         await helper.end()
     }
     return good
