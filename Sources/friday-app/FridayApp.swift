@@ -27,7 +27,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
     private let kokoro = KokoroHelper(program: Bundle.main.executableURL!, arguments: ["speak"])
     private let keys = HotKeys()
     private let chime = Chime()
-    private lazy var bar = StarBar(onStop: { [weak self] in self?.stop("you pressed Stop") }, onAnswer: { [weak self] in self?.answer($0) })
+    private lazy var bar = StarBar(onStop: { [weak self] in self?.stop("you pressed Stop") }, onAnswer: { [weak self] in self?.pressed($0) })
     private(set) var window: NSWindow?
     private var item: NSStatusItem?
     private let popover = NSPopover()
@@ -40,6 +40,8 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
     private var askNumber = 0
     /// You spoke, so Friday may speak back.
     private var bySpeech = false
+    /// Questions and answers of the last minutes. They are never written down here.
+    private var talked: [(date: Date, exchange: Planner.Exchange)] = []
     private var hiding: Task<Void, Never>?
     private var watching: Timer?
     private var elevenVoices: [VoiceAPI.Voice] = []
@@ -280,6 +282,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         popover.performClose(nil)
         model.said = said
         model.steps = []
+        model.answer = nil
         model.next = "Getting ready"
         show(.thinking(said))
         let stop = StopSignal(), settings = model.settings, began = Date()
@@ -288,6 +291,8 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         engine.blocked = Set(settings.blockedApps.keys)
         engine.learns = settings.learns
         engine.mouseStops = settings.mouseStops
+        talked.removeAll { $0.date.timeIntervalSinceNow < -600 }
+        engine.before = talked.suffix(4).map(\.exchange)
         engine.answered = { name, answer in Task { @MainActor in self.count(answer, from: name) } }
         // The app lives as long as Friday runs.
         let you = Engine.You(
@@ -325,12 +330,16 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         reply(nil)
         model.next = nil
         let (ending, words, usedAI): (Entry.Ending, String, Bool) = switch outcome {
-        case .done(let words, let usedAI): (.done, words, usedAI)
+        case .done(let words, let usedAI), .answered(let words, let usedAI): (.done, words, usedAI)
         case .cannot(let why): (.cannot, why, true)
         case .stopped(let why): (.stopped, why, true)
         case .unanswered(let what): (.unanswered, what, true)
         }
-        show(ending == .done ? .done(words) : .stopped(words))
+        if case .answered = outcome {
+            model.answer = words
+            talked.append((Date(), .init(question: said, answer: words)))
+        }
+        show(ending == .done ? .done(words) : .stopped(ending == .unanswered ? "I got no answer, so I left it" : words))
         if model.settings.sounds { chime.play(ending == .done ? .done : .stop) }
         model.lastSent = try? String(contentsOf: store.lastSent, encoding: .utf8)
         refreshLearned()
@@ -340,8 +349,10 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         }
         let speaks = shouldSpeak
         Task {
+            // Long enough to read it: about three words a second.
+            let reading = Double(words.split(separator: " ").count) / 3
             if speaks { await talk.say(words) }
-            hideSoon(after: speaks ? 0.6 : ending == .done ? 2.2 : 5)
+            hideSoon(after: speaks ? 1 : ending == .done ? max(2.2, 1.5 + reading) : max(5, 1.5 + reading))
         }
     }
 
@@ -406,6 +417,13 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         return agreed
     }
 
+    /// The two buttons in the star bar.
+    private func pressed(_ agreed: Bool) {
+        if yes != nil { return answer(agreed) }
+        guard words != nil else { return }
+        agreed ? open(.home) : stop("you pressed Cancel")
+    }
+
     private func answer(_ agreed: Bool) {
         guard let go = yes else { return }
         yes = nil
@@ -424,7 +442,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
             if !Task.isCancelled { heard == nil ? open(.home) : reply(heard) }
         }
         let limit = Task {
-            try? await Task.sleep(for: .seconds(90))
+            try? await Task.sleep(for: .seconds(45))
             if !Task.isCancelled { reply(nil) }
         }
         let said = await withCheckedContinuation { go in work == nil ? go.resume(returning: nil) : (words = go) }
@@ -438,6 +456,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
 
     private func reply(_ said: String?) {
         guard let go = words else { return }
+        if let said, WakeWord.isNeverMind(said) { return stop("you said never mind") }
         words = nil
         go.resume(returning: said)
     }
@@ -457,6 +476,8 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         hiding?.cancel()
         hiding = Task {
             try? await Task.sleep(for: .seconds(seconds))
+            // While you point at it, you are still reading.
+            while !Task.isCancelled, bar.model.pointed { try? await Task.sleep(for: .seconds(0.5)) }
             guard !Task.isCancelled, work == nil else { return }
             bar.show(.hidden)
             // The window keeps the result a little longer.

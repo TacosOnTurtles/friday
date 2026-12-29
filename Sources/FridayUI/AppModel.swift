@@ -199,6 +199,8 @@ public final class AppModel {
     public var question: Question?
     /// Something is missing, and Friday wants it in words.
     public var missing: String?
+    /// The answer to your last question. It stays until you ask something else.
+    public var answer: String?
 
     public var history: [Entry] = []
     public var learned: [Learned] = []
@@ -220,6 +222,9 @@ public final class AppModel {
     public var speechTrouble: String?
 
     public init(_ settings: Settings = Settings()) { self.settings = settings }
+
+    /// Whether what you type now can be taken: a new request, or what Friday asked for.
+    var canType: Bool { !isBusy || missing != nil }
 
     var isBusy: Bool {
         switch bar {

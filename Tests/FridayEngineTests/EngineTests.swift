@@ -39,3 +39,18 @@ private let apps = ["Clock", "Reminders", "Calendar", "Calculator", "Notes", "Wh
     let mode = try FileManager.default.attributesOfItem(atPath: store.folder.appending(path: "history.json").path)[.posixPermissions] as? Int
     #expect(mode == 0o600)
 }
+
+@Test func anAppTheAINamesMustBeHere() {
+    #expect(Engine.called("voice memos", among: apps)?.name == "Voice Memos")
+    #expect(Engine.called("Apple Notes", among: apps)?.name == "Notes")
+    #expect(Engine.called("Spotify", among: apps) == nil && Engine.called("", among: apps) == nil)
+}
+
+@Test func smallTalkIsAnsweredAtOnce() async {
+    let store = Store(URL.temporaryDirectory.appending(path: "friday-test-\(UUID().uuidString)"))
+    defer { try? FileManager.default.removeItem(at: store.folder) }
+    var engine = Engine { fatalError("no AI for this") }
+    engine.store = store
+    let result = await engine.perform("How are you?", stop: StopSignal(), with: .init(tell: { _ in }, agree: { _ in false }, answer: { _ in nil }))
+    #expect(result.outcome == .answered("I'm good, thanks. What can I do for you?", usedAI: false))
+}

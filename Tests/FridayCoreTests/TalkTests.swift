@@ -1,0 +1,44 @@
+import Foundation
+import Testing
+
+@testable import FridayCore
+
+@Test func smallTalkNeedsNoAI() {
+    for said in ["How are you?", "hey Friday, how are you doing today", "Hello", "Hey Friday", "thanks!", "Thank you very much", "What's up?", "what can you do for me"] {
+        #expect(SmallTalk.reply(to: said) != nil, "\(said)")
+    }
+    for said in ["hello in French", "how are you made", "tell Maya hello", "what is a black hole", "help me with my homework", "", "…"] {
+        #expect(SmallTalk.reply(to: said) == nil, "\(said)")
+    }
+}
+
+@Test func theRouterTellsAnswersFromTasks() {
+    #expect(Router.read("app \"Music\"") == .app("Music"))
+    #expect(Router.read("  need \"In which app?\"\n") == .need("In which app?"))
+    #expect(Router.read("Paris is the capital of **France**.") == .answer("Paris is the capital of France."))
+    #expect(Router.read("An app \"Music\" is nice.") == .answer("An app \"Music\" is nice."))
+    #expect(Router.read("") == .answer("I don't have an answer to that"))
+}
+
+@Test func theRouterSendsOnlyYourWordsTheDateAndTheLastMinutes() {
+    struct Never: Brain {
+        let name = "x"
+        func answer(system: String, prompt: String) async throws -> BrainAnswer { BrainAnswer(text: "", tokensIn: 0, tokensOut: 0) }
+    }
+    let sent = Router(brain: Never()).request("and in \"French\"?", before: [.init(question: "say hello in Spanish", answer: "Hola")], now: Date(timeIntervalSince1970: 0), zone: .gmt)
+    #expect(sent.prompt == """
+        It is Thursday 1 January 1970, 00:00.
+
+        Earlier in this talk:
+        The user said: "say hello in Spanish"
+        You answered: "Hola"
+
+        The user said: "and in \\"French\\"?"
+
+        """)
+}
+
+@Test func youCanChangeYourMind() {
+    for said in ["Never mind.", "cancel", "oh, forget it", "stop please"] { #expect(WakeWord.isNeverMind(said), "\(said)") }
+    for said in ["no", "WhatsApp", "tell her to stop", "cancel my meeting"] { #expect(!WakeWord.isNeverMind(said), "\(said)") }
+}

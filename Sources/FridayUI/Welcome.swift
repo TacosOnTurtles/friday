@@ -110,7 +110,7 @@ public struct MenuPanel: View {
             }
             HStack(spacing: 8) {
                 TextField("", text: $draft, prompt: Text(model.missing ?? "Ask Friday to do something").foregroundStyle(theme.faint)).textFieldStyle(.plain).font(.system(size: 14)).focused($typing).onSubmit {
-                    guard !draft.isEmpty, !model.isBusy else { return }
+                    guard !draft.isEmpty, model.canType else { return }
                     model.missing == nil ? model.act.ask(draft) : model.act.reply(draft)
                     draft = ""
                 }

@@ -587,7 +587,7 @@ struct PrivacyPage: View {
         Scroller(name: "Privacy") {
             Card(padding: 20) {
                 VStack(alignment: .leading, spacing: 16) {
-                    side("Goes to \(brain?.name ?? "the AI")", "arrow.up.right", theme.warn, ["Your words", "Names of an app's own buttons and boxes"] + (model.permissions[.screen] == true ? ["One picture of a window when it is stuck, with private things covered"] : []))
+                    side("Goes to \(brain?.name ?? "the AI")", "arrow.up.right", theme.warn, ["Your words, and the date", "Names of an app's own buttons and boxes", "For a question: what you two said in the last 10 minutes"] + (model.permissions[.screen] == true ? ["One picture of a window when it is stuck, with private things covered"] : []))
                     Hairline().padding(.leading, -16)
                     side("Stays on this Mac", "lock.fill", theme.good, ["Your voice", "Names of people, notes and lists that you didn't say", "What is typed in a box", "Passwords"])
                 }

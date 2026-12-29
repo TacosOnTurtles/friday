@@ -10,19 +10,21 @@ struct Home: View {
     @State private var draft = ""
     @FocusState private var typing: Bool
 
-    private var isAtRest: Bool { !model.isBusy && model.missing == nil && model.steps.isEmpty }
+    private var isAtRest: Bool { !model.isBusy && model.missing == nil && model.steps.isEmpty && model.answer == nil }
 
     var body: some View {
         VStack(spacing: 0) {
             Spacer(minLength: 24).frame(maxHeight: isAtRest ? 52 : 26)
             LivingStar(model.bar == .hidden ? .listening("") : model.bar, light: theme.light, voice: model.voice, size: isAtRest ? 164 : 96)
                 .background { if !theme.isNight { NightPatch(size: isAtRest ? 108 : 70) } }
+            if let answer = model.answer, !model.isBusy { Answer(said: model.said, words: answer) { model.answer = nil } } else {
             Text(headline).font(isAtRest ? .display : .system(size: 16.5, weight: .semibold)).tracking(isAtRest ? -0.7 : -0.3)
                 .multilineTextAlignment(.center).lineLimit(2)
                 .contentTransition(.opacity)
                 .padding(.top, isAtRest ? -8 : 6)
                 .padding(.horizontal, 40)
             if let note { Text(note).font(.system(size: 12.5)).foregroundStyle(theme.quiet).padding(.top, 6) }
+            }
             VStack(spacing: 18) {
                 if let question = model.question { Asking(question: question, seconds: model.settings.answerSeconds, answer: model.act.answer) }
                 if !model.steps.isEmpty || model.next != nil { Steps(done: model.steps, next: model.isBusy && model.question == nil ? model.next : nil) }
@@ -73,8 +75,9 @@ struct Home: View {
                     .frame(width: 28, height: 28).background(theme.glow.opacity(0.15), in: .circle).contentShape(.circle)
             }
             .buttonStyle(.plain).accessibilityLabel("Talk to Friday").help("Talk")
-            TextField("", text: $draft, prompt: Text(model.missing == nil ? "Ask Friday to do something" : "Your answer").foregroundStyle(theme.faint))
+            TextField("", text: $draft, prompt: Text(model.missing == nil ? "Ask or tell Friday anything" : "Your answer").foregroundStyle(theme.faint))
                 .textFieldStyle(.plain).font(.system(size: 13.5)).focused($typing).onSubmit(send)
+            if model.missing != nil, !draft.isEmpty { go }
             if model.isBusy {
                 Button(action: model.act.stop) { Label("Stop", systemImage: "stop.fill") }.buttonStyle(SoftButton(tone: theme.bad))
             } else if draft.isEmpty {
@@ -82,8 +85,7 @@ struct Home: View {
                     .padding(.horizontal, 7).frame(height: 20).background(theme.hover, in: .rect(cornerRadius: 7, style: .continuous)).padding(.trailing, 6)
                     .help("Hold these keys anywhere and talk")
             } else {
-                Button(action: send) { Image(systemName: "arrow.up").font(.system(size: 12, weight: .bold)).frame(width: 12) }
-                    .buttonStyle(GlowButton(small: true)).accessibilityLabel("Go")
+                go
             }
         }
         .padding(.horizontal, 7)
@@ -92,9 +94,14 @@ struct Home: View {
         .overlay { Capsule().strokeBorder(theme.glow.opacity(typing && !draft.isEmpty ? 0.55 : 0), lineWidth: 1) }
     }
 
+    private var go: some View {
+        Button(action: send) { Image(systemName: "arrow.up").font(.system(size: 12, weight: .bold)).frame(width: 12) }
+            .buttonStyle(GlowButton(small: true)).accessibilityLabel("Go")
+    }
+
     private func send() {
         let words = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !words.isEmpty, !model.isBusy else { return }
+        guard !words.isEmpty, model.canType else { return }
         draft = ""
         if model.missing != nil { model.act.reply(words) } else { model.act.ask(words) }
     }
@@ -105,13 +112,39 @@ struct Home: View {
     private var recent: some View {
         var seen: Set<String> = []
         let last = model.history.reversed().filter { $0.ending == .done && seen.insert($0.said.lowercased()).inserted }.prefix(3).map(\.said)
-        let shown = last.count == 3 ? Array(last) : Array((last + ["What is 48 times 12", "Make a note: call the bank", "Open Calendar"].filter { !last.contains($0) }).prefix(3))
+        let shown = last.count == 3 ? Array(last) : Array((last + ["What is 48 times 12", "Make a note: call the bank", "Why is the sky blue?"].filter { !last.contains($0) }).prefix(3))
         return VStack(alignment: .leading, spacing: 8) {
             Text(last.isEmpty ? "Try one of these" : "Again?").font(.system(size: 12.5, weight: .medium)).foregroundStyle(theme.faint).padding(.leading, 6)
             HStack(spacing: 10) {
                 ForEach(shown, id: \.self) { words in Again(words: words) { model.act.ask(words) } }
             }
         }
+    }
+}
+
+/// What you asked, and the whole answer, to read and to copy.
+private struct Answer: View {
+    @Environment(\.theme) private var theme
+    let said: String, words: String
+    let close: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(said).font(.system(size: 12.5)).foregroundStyle(theme.quiet).lineLimit(2)
+            ScrollView {
+                Text(words).font(.system(size: 14.5)).lineSpacing(3).textSelection(.enabled).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .scrollBounceBehavior(.basedOnSize).frame(maxHeight: 220).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                Spacer()
+                Button("Copy") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(words, forType: .string)
+                }.buttonStyle(SoftButton())
+                Button("Done", action: close).buttonStyle(SoftButton())
+            }
+        }
+        .padding(16).frame(maxWidth: 460).sheet(theme, 16).padding(.top, 12)
     }
 }
 

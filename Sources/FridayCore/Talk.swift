@@ -1,0 +1,91 @@
+import Foundation
+
+/// Greetings and thanks, answered at once and without AI.
+public enum SmallTalk {
+    /// `nil` for anything that isn't plainly small talk.
+    public static func reply(to said: String) -> String? {
+        var words = Words(said).list
+        let extra: Set = ["friday", "there", "please", "so", "and", "well", "ok", "okay", "today", "now", "buddy", "my", "friend", "very", "much", "doing"]
+        words.removeAll(where: extra.contains)
+        // "Hey, how are you" is about the second half.
+        while words.count > 1, ["hi", "hey", "hello"].contains(words[0]) { words.removeFirst() }
+        let plain = words.joined(separator: " ")
+        if said.contains(where: \.isLetter), plain.isEmpty { return replies["hi"] }
+        return replies[plain]
+    }
+
+    private static let replies: [String: String] = {
+        let all: [([String], String)] = [
+            (["hi", "hey", "hello", "good morning", "good afternoon", "good evening", "morning", "namaste", "yo"], "Hi! What can I do for you?"),
+            (["how are you", "how are u", "how is it going", "how s it going", "how do you do", "are you ok", "what s up", "whats up", "sup", "how have you been"], "I'm good, thanks. What can I do for you?"),
+            (["thanks", "thank you", "thank u", "thx", "thanks a lot", "thank you so", "great thanks", "cool thanks", "perfect thanks"], "You're welcome."),
+            (["who are you", "what are you", "what is your name", "what s your name", "whats your name", "who is this"], "I'm Friday. I do things on this Mac for you, and I answer questions."),
+            (["what can you do", "what can you do for me", "what do you do", "how can you help", "how can you help me", "help", "help me"],
+             "I can use the apps on this Mac for you, like Notes, Reminders and WhatsApp. I can work out sums and answer questions too. I always ask before I send anything."),
+            (["are you there", "can you hear me", "do you hear me"], "Yes, I'm here."),
+            (["bye", "goodbye", "good bye", "see you", "see you later"], "See you!"),
+            (["good night", "goodnight"], "Good night!"),
+        ]
+        return Dictionary(uniqueKeysWithValues: all.flatMap { pair in pair.0.map { ($0, pair.1) } })
+    }()
+}
+
+/// For words that name no app: is it a question to answer, or a task for one of your apps? The AI is asked once.
+public struct Router: Sendable {
+    public enum Route: Equatable, Sendable {
+        case answer(String)
+        /// Friday still checks that this app is here and allowed.
+        case app(String)
+        case need(String)
+    }
+
+    public let brain: any Brain
+    public init(brain: any Brain) { self.brain = brain }
+
+    /// Your words, the date, and what you and Friday said in the last minutes. Not your list of apps, and nothing from the screen.
+    public func request(_ said: String, exchanges: [Planner.Exchange] = [], before: [Planner.Exchange] = [], now: Date = Date(), zone: TimeZone = .current) -> Planner.Sent {
+        let clock = DateFormatter()
+        clock.locale = Locale(identifier: "en_US_POSIX")
+        clock.timeZone = zone
+        clock.dateFormat = "EEEE d MMMM yyyy, HH:mm"
+        var prompt = "It is \(clock.string(from: now)).\n"
+        if !before.isEmpty {
+            prompt += "\nEarlier in this talk:\n"
+            for one in before { prompt += "The user said: \(quoted(one.question))\nYou answered: \(quoted(one.answer))\n" }
+            prompt += "\n"
+        }
+        prompt += "The user said: \(quoted(said))\n"
+        for one in exchanges { prompt += "You asked: \(quoted(one.question))\nThe user answered: \(quoted(one.answer))\n" }
+        return Planner.Sent(system: Self.instructions, prompt: prompt)
+    }
+
+    public func ask(_ sent: Planner.Sent) async throws -> (route: Route, answer: BrainAnswer) {
+        let answer = try await brain.answer(system: sent.system, prompt: sent.prompt)
+        return (Self.read(answer.text), answer)
+    }
+
+    static func read(_ text: String) -> Route {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !text.contains(where: \.isNewline) {
+            if let name = Plan.oneQuote(after: "app", in: text) { return .app(name) }
+            if let question = Plan.oneQuote(after: "need", in: text) { return .need(question) }
+        }
+        // It is read out loud and shown as plain text.
+        let plain = text.replacing("**", with: "").replacing("`", with: "")
+        return .answer(plain.isEmpty ? "I don't have an answer to that" : String(plain.prefix(1500)))
+    }
+
+    static let instructions = """
+        You are Friday, a friendly voice assistant on the user's Mac. The user said something without naming an app. Decide which of these three it is, and reply with exactly one of them:
+
+        1. A question or small talk you can answer yourself: reply with only the answer. It is read out loud, so use plain sentences: no lists, no headings, no Markdown, no links. One or two short sentences, or up to five if they ask you to explain or write something. Use the user's language.
+        2. Something to do in an app on the Mac: reply with one line, app "NAME", with the app's usual English name on a Mac. For example: app "Music". A reminder is app "Reminders", an event is app "Calendar", a note is app "Notes", a setting of the Mac is app "System Settings".
+        3. Something to do, but one thing is missing that you can't know: reply with one line, need "QUESTION". If they want to send a message and didn't say in which app, reply need "In which app?".
+
+        Rules:
+        - You can't do anything yourself. Never say that you did something or will do it.
+        - You can't look anything up. For the weather, news, prices or scores, say that you can't look that up, and offer to open an app where they can see it.
+        - You don't know what is on the screen, in their files, messages or calendar. Never guess about them.
+        - If you aren't sure of a fact, say so.
+        """
+}

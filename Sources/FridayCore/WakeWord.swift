@@ -15,6 +15,11 @@ public enum WakeWord {
         return words.dropFirst(2).joined(separator: " ").trimming { ",.!?-– ".contains($0) }.capitalizedFirst
     }
 
+    /// You changed your mind while Friday waits for an answer.
+    public static func isNeverMind(_ heard: String) -> Bool {
+        ["never mind", "nevermind", "cancel", "stop", "forget it", "forget about it", "cancel that", "cancel it", "leave it"].contains(Words(heard).list.filter { !["friday", "please", "oh", "no", "just"].contains($0) }.joined(separator: " "))
+    }
+
     /// Only a clear yes or no, for answering a question out loud. Anything else is `nil`, and is asked again.
     public static func answer(in heard: String) -> Bool? {
         let words = heard.lowercased().split { !$0.isLetter && $0 != "'" }.map(String.init)
