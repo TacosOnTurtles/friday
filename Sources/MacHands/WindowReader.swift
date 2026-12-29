@@ -33,7 +33,8 @@ enum WindowReader {
         if name.isEmpty, kind != .field, kind != .password { return node.children.flatMap(read) }
         // What is in a password box is never read.
         // A box that gives no answer stays `nil`: that isn't the same as empty.
-        let value = kind == .field || kind == .display ? node.value : nil
+        var value = kind == .field || kind == .display ? node.value : nil
+        if kind == .checkbox { value = ["1": "on", "0": "off"][node.value ?? ""] }
         return [Found(item: Item(kind, name, value: value, focused: node.focused), handle: node.handle)]
     }
 

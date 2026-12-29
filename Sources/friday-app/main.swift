@@ -122,6 +122,7 @@ func run(_ plan: Plan, permit: Permit, in place: Place = .practice, quiet: Bool 
     switch result {
     case .done(let summary):
         if !quiet { print("\nDone: \(summary)") }
+    case .paused: break
     case .refused(let why): print("✗ Refused. The plan never started:\n\(why)")
     case .stopped(let stop):
         if let why = signal.why { print("\n✋ You stopped me: \(why).") }

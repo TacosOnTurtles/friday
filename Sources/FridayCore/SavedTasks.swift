@@ -67,7 +67,7 @@ extension Stop {
             switch line.step {
             case .press(let target), .maybePress(let target): target.kind != .row
             case .key: true
-            case .open, .type, .check, .read, .ask, .done: false
+            case .open, .type, .check, .read, .ask, .done, .look: false
             }
         }
     }
@@ -104,7 +104,7 @@ extension Step {
         case .press(let target), .check(.see(let target, _)): target.kind == .button || target.kind == .field ? target : nil
         case .type(let field, _): Target(.field, field)
         case .read(let display): Target(.display, display)
-        case .open, .maybePress, .key, .ask, .done, .check(.gone): nil
+        case .open, .maybePress, .key, .ask, .done, .look, .check(.gone): nil
         }
     }
 }

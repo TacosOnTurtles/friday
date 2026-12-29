@@ -43,6 +43,8 @@ public enum Step: Equatable, Sendable {
     case read(display: String)
     case ask(String)
     case done(String)
+    /// Stop here and look at the new screen. Only in an app nobody prepared.
+    case look(String)
     case check(Check)
 }
 
@@ -60,7 +62,7 @@ extension Step {
     var changesSomething: Bool {
         switch self {
         case .open, .press, .maybePress, .type, .key: true
-        case .read, .ask, .done, .check: false
+        case .read, .ask, .done, .check, .look: false
         }
     }
 }
@@ -80,6 +82,7 @@ extension Step: CustomStringConvertible {
         case .key(let key): "key \(quoted(key.rawValue))"
         case .read(let display): "read display \(quoted(display))"
         case .ask(let question): "ask \(quoted(question))"
+        case .look(let what): "look \(quoted(what))"
         case .done(let summary): "done \(quoted(summary))"
         case .check(let check): check.description
         }

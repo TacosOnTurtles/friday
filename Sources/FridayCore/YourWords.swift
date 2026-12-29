@@ -31,7 +31,7 @@ extension Step {
         switch self {
         case .press(let target), .maybePress(let target), .check(.see(let target, _)), .check(.gone(let target)):
             target.kind == .row || target.kind == .title ? [target.name] : []
-        case .open, .type, .key, .read, .ask, .done: []
+        case .open, .type, .key, .read, .ask, .done, .look: []
         }
     }
 }

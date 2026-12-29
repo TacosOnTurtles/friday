@@ -36,6 +36,7 @@ do {
 
     switch result {
     case .done(let summary): print("\nDone: \(summary)")
+    case .paused: break
     case .refused(let why): print("✗ Refused. The plan never started:\n\(why)")
     case .stopped(let stop): print("\n✗ \(stop)")
     }

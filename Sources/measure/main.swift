@@ -38,6 +38,7 @@ struct Outcome: Sendable {
             let result = await Runner().run(plan, permit: Permit(yourWords: say, plan: plan, app: "Chat"), in: app, agree: { _ in true })
             switch result {
             case .done(let done): what = "done: \(done)"
+            case .paused: what = "paused"
             case .refused(let why): what = "refused: \(why)"
             case .stopped(let stop): what = "stopped: \(stop.why)"
             }
@@ -81,6 +82,10 @@ if words.contains("sums") {
 }
 if words.contains("yourself") {
     await tryYourself(brain)
+    exit(0)
+}
+if words.contains("strange") {
+    await tryStrange(brain)
     exit(0)
 }
 if words.contains("drafts") {

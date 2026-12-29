@@ -42,14 +42,14 @@ enum NeverTouch {
 
 extension Permit {
     /// Everything in the plan that this permit doesn't allow. A plan starts only if this is empty.
-    public func problems(with plan: Plan) -> [PlanRefused.Problem] {
+    public func problems(with plan: Plan, alreadyOpen: Bool = false) -> [PlanRefused.Problem] {
         var problems: [PlanRefused.Problem] = []
-        var opened = false
+        var opened = alreadyOpen
         var place: String?
         for line in plan.lines {
             func no(_ why: String) { problems.append(.init(line: line.number, reason: why)) }
             switch line.step {
-            case .read, .ask, .done: continue
+            case .read, .ask, .done, .look: continue
             case .open(let name):
                 opened = true
                 place = nil
@@ -68,7 +68,7 @@ extension Permit {
                 // Return can send. Elsewhere the screen decides, just before the press.
                 if key == .enter, Self.sendsOnlyToYourself(in: app) { no("the permit doesn't allow Return here, because it could send") }
             case .check(let check): place = check.place(after: place)
-            case .open, .read, .ask, .done: break
+            case .open, .read, .ask, .done, .look: break
             }
         }
         return problems

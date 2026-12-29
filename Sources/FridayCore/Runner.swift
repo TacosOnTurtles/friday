@@ -12,6 +12,8 @@ public struct Stop: Equatable, Sendable {
 
 public enum RunResult: Equatable, Sendable {
     case done(String)
+    /// It did all its steps, and a new screen is up that needs new ones.
+    case paused(String)
     /// The permit doesn't allow this plan, so it never started.
     case refused(PlanRefused)
     case stopped(Stop)
@@ -24,6 +26,10 @@ public struct Runner: Sendable {
     /// How long to wait for something that is only sometimes there.
     public var maybeLimit: Duration = .seconds(1)
 
+    /// Whether a change that only a new look can prove must show at once. In a repeat, the list to open
+    /// may be open already, and the next steps still have to find everything they need.
+    var mustChange = true
+
     public init(limit: Duration = .seconds(5), pause: Duration = .milliseconds(200)) {
         self.limit = limit
         self.pause = pause
@@ -33,11 +39,11 @@ public struct Runner: Sendable {
     ///
     /// `agree` asks you a question; no answer must come back as no. `report` hears about each finished step.
     public func run(
-        _ plan: Plan, permit: Permit, in app: some TargetApp,
+        _ plan: Plan, permit: Permit, alreadyOpen: Bool = false, in app: some TargetApp,
         agree: (Question) async -> Bool = { _ in false },
         report: (Plan.Line, String) -> Void = { _, _ in }
     ) async -> RunResult {
-        let problems = permit.problems(with: plan)
+        let problems = permit.problems(with: plan, alreadyOpen: alreadyOpen)
         guard problems.isEmpty else { return .refused(PlanRefused(problems: problems)) }
         return await follow(plan, permit: permit, in: app, agree: agree, report: report)
     }
@@ -53,6 +59,8 @@ public struct Runner: Sendable {
         var unproven: Plan.Line?
         var risk: Risk?
         var answer = ""
+        /// The screen just before a change that only a new look can prove.
+        var before: Look?
 
         for (index, line) in plan.lines.enumerated() {
             func stop(_ why: String) -> RunResult {
@@ -64,6 +72,19 @@ public struct Runner: Sendable {
                 case .done(let summary):
                     report(line, "every check passed")
                     return .done(summary.replacing(Plan.answer, with: answer))
+                case .look(let what):
+                    if let before, let change = unproven {
+                        let changed = try await Patience(limit: mustChange ? limit : maybeLimit, pause: pause).keepTrying(in: app) {
+                            let now = try await app.carefulLook()
+                            if case .screen = now, now != before { return .settled(true) }
+                            return .notYet(false)
+                        }
+                        guard changed || !mustChange else { return stop("nothing changed on the screen after \(change.step)") }
+                        proven.append(change)
+                        unproven = nil
+                    }
+                    report(line, "a new screen")
+                    return .paused(what)
                 case .read(let display):
                     switch try await Checker(limit: limit, pause: pause).read(display, in: app) {
                     case .no(let why): return stop(why)
@@ -86,6 +107,7 @@ public struct Runner: Sendable {
                         unproven = nil
                     }
                 case .open, .press, .maybePress, .type, .key:
+                    if case .look = plan.lines[index + 1].step { before = try await app.carefulLook() }
                     // Set first, so that being stopped halfway counts as "may have happened".
                     unproven = line
                     risk = nil
@@ -174,7 +196,7 @@ public struct Runner: Sendable {
                 return .stopped("pressing the key went wrong: \(error)", mayHaveHappened: !(error is NothingDone))
             }
             return .acted("pressed")
-        case .read, .ask, .done, .check:
+        case .read, .ask, .done, .check, .look:
             return .stopped("this step changes nothing", mayHaveHappened: false)
         }
     }
@@ -218,7 +240,7 @@ extension Step {
         switch self {
         case .open: true
         case .press(let target), .maybePress(let target): target.kind == .row
-        case .type, .key, .read, .ask, .done, .check: false
+        case .type, .key, .read, .ask, .done, .check, .look: false
         }
     }
 }

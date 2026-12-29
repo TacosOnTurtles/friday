@@ -217,7 +217,7 @@ public struct Planner: Sendable {
         return (try Self.read(answer.text), answer)
     }
 
-    static func read(_ text: String) throws -> Reply {
+    static func read(_ text: String, mayLook: Bool = false) throws -> Reply {
         var lines = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         // Some answers come wrapped as code.
         if lines.count > 2, lines[0].hasPrefix("```"), lines[lines.count - 1] == "```" { lines = Array(lines.dropFirst().dropLast()) }
@@ -225,7 +225,7 @@ public struct Planner: Sendable {
             if let question = Plan.oneQuote(after: "need", in: lines[0]) { return .need(question) }
             if let why = Plan.oneQuote(after: "cannot", in: lines[0]) { return .cannot(why) }
         }
-        return .plan(try Plan(reading: lines.joined(separator: "\n")))
+        return .plan(try Plan(reading: lines.joined(separator: "\n"), mayLook: mayLook))
     }
 
     static let instructions = """

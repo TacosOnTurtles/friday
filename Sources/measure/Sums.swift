@@ -123,7 +123,7 @@ func trySums(_ brain: any Brain) async {
 }
 
 /// Four at a time.
-private func tryAll(_ requests: [String], _ attempt: @escaping @Sendable (Int) async throws -> (Bool, String)) async {
+func tryAll(_ requests: [String], _ attempt: @escaping @Sendable (Int) async throws -> (Bool, String)) async {
     let lines = await withTaskGroup(of: (Int, Bool, String).self) { group in
         var waiting = Array(requests.enumerated())[...]
         func next() {

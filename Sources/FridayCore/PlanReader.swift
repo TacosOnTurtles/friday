@@ -21,7 +21,9 @@ extension Plan {
     ///
     /// Every step that changes something must have a check right after it, and
     /// the last line must be `done`, so a plan that was cut off never runs.
-    public init(reading text: String) throws {
+    ///
+    /// With `mayLook`, it may also end with `look`, for more steps once the new screen is known.
+    public init(reading text: String, mayLook: Bool = false) throws {
         // `nil` marks a line that couldn't be read.
         var read: [(number: Int, step: Step?)] = []
         var problems: [PlanRefused.Problem] = []
@@ -34,7 +36,7 @@ extension Plan {
                 problems.append(.init(line: place + 1, reason: error.reason))
             }
         }
-        problems += brokenRules(read)
+        problems += brokenRules(read, mayLook: mayLook)
         guard problems.isEmpty else { throw PlanRefused(problems: problems.sorted { $0.line < $1.line }) }
         self.lines = read.compactMap { line in line.step.map { Line(number: line.number, step: $0) } }
     }
@@ -50,7 +52,7 @@ extension Plan {
     }
 }
 
-private func brokenRules(_ lines: [(number: Int, step: Step?)]) -> [PlanRefused.Problem] {
+private func brokenRules(_ lines: [(number: Int, step: Step?)], mayLook: Bool) -> [PlanRefused.Problem] {
     guard let last = lines.last else { return [.init(line: 1, reason: "the plan is empty")] }
     var problems: [PlanRefused.Problem] = []
     for (place, line) in lines.enumerated() {
@@ -59,13 +61,18 @@ private func brokenRules(_ lines: [(number: Int, step: Step?)]) -> [PlanRefused.
         let isLast = place == lines.count - 1
         if step.changesSomething {
             let next = isLast ? Step.done("") : lines[place + 1].step
-            if let next, !next.isCheck {
+            var looks = false
+            if case .look = next { looks = mayLook }
+            if let next, !next.isCheck, !looks {
                 problems.append(.init(line: line.number, reason: "this step has no check after it; add a see or gone line"))
             }
         }
         if case .type(_, let text) = step, text.unicodeScalars.contains(where: isControl) {
             problems.append(.init(
                 line: line.number, reason: "typed text can't hold a Tab, a new line or another control character"))
+        }
+        if case .look = step, !mayLook || !isLast {
+            problems.append(.init(line: line.number, reason: mayLook ? "look must be the last line" : "look can't be used here"))
         }
         if case .done = step, !isLast {
             problems.append(.init(line: line.number, reason: "done must be the last line"))
@@ -78,7 +85,11 @@ private func brokenRules(_ lines: [(number: Int, step: Step?)]) -> [PlanRefused.
         if reads, !summary.contains(Plan.answer) { problems.append(.init(line: last.number, reason: "done must say ANSWER where the read value goes")) }
     }
     if let step = last.step {
-        if case .done = step {} else { problems.append(.init(line: last.number, reason: "the plan must end with done")) }
+        switch step {
+        case .done: break
+        case .look where mayLook: break
+        default: problems.append(.init(line: last.number, reason: mayLook ? "the plan must end with look or done" : "the plan must end with done"))
+        }
     }
     return problems
 }
@@ -124,6 +135,8 @@ private func readStep(_ line: Substring) throws(BadLine) -> Step {
         return .read(display: shown.name)
     case (.word("ask"), let rest):
         return .ask(try filled(try onlyQuote(rest, form: #"ask "question""#)))
+    case (.word("look"), let rest):
+        return .look(try filled(try onlyQuote(rest, form: #"look "what you expect""#)))
     case (.word("done"), let rest):
         return .done(try filled(try onlyQuote(rest, form: #"done "summary""#)))
     case (.word("see"), let rest):

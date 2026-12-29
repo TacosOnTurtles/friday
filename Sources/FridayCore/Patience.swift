@@ -28,7 +28,7 @@ struct Patience: Sendable {
 }
 
 /// The screen, or why it can't be used. An empty screen can't: the app is probably still loading.
-enum Look {
+enum Look: Equatable {
     case screen(Screen)
     case unreadable(String)
 }
