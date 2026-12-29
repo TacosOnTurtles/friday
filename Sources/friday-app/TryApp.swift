@@ -1,0 +1,70 @@
+import AppKit
+import FridayUI
+import StarUI
+
+/// Runs the real app by itself and takes pictures of its own window, for testing while nobody is there.
+/// It says yes only to a message in the chat with yourself.
+extension FridayApp {
+    func tryOut(_ requests: [String], pictures: URL) {
+        Task {
+            model.isSetUp = true
+            func snap(_ name: String) {
+                guard let view = window?.contentView, let map = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+                view.cacheDisplay(in: view.bounds, to: map)
+                try? map.representation(using: .png, properties: [:])?.write(to: pictures.appending(path: "real-\(name).png"))
+            }
+            try? await Task.sleep(for: .seconds(1.5))
+            snap("start")
+            for (place, words) in requests.enumerated() {
+                if words == "say" {
+                    let began = Date()
+                    model.act.testVoice(model.settings.voice)
+                    while model.playing != nil { try? await Task.sleep(for: .milliseconds(100)) }
+                    print("spoke in \(Date().timeIntervalSince(began)) s, trouble: \(model.speechTrouble ?? "none")")
+                    continue
+                }
+                if words == "speech" {
+                    let began = Date()
+                    model.act.getSpeech()
+                    while let part = model.speechReady, part < 1 { try? await Task.sleep(for: .milliseconds(200)) }
+                    print("ears and voice in \(Int(Date().timeIntervalSince(began))) s, trouble: \(model.speechTrouble ?? "none")")
+                    continue
+                }
+                if let page = Page(rawValue: words) {
+                    model.page = page
+                    try? await Task.sleep(for: .seconds(0.8))
+                    snap(words)
+                    continue
+                }
+                let count = model.history.count
+                model.act.ask(words)
+                var seen = BarState.hidden, isAsked = false
+                while isWorking {
+                    if model.bar != seen {
+                        seen = model.bar
+                        print("  \(seen)")
+                        snap("\(place)-working")
+                    }
+                    if let question = model.question, !isAsked {
+                        isAsked = true
+                        try? await Task.sleep(for: .seconds(1))
+                        snap("\(place)-asking")
+                        let isMine = question.who?.hasSuffix("(You)") == true
+                        print("  asked: \(question.who ?? "") | \(question.what ?? question.description) → \(isMine ? "yes" : "no")")
+                        model.act.answer(isMine)
+                    }
+                    if let missing = model.missing {
+                        print("  missing: \(missing)")
+                        model.act.stop()
+                    }
+                    try? await Task.sleep(for: .milliseconds(60))
+                }
+                try? await Task.sleep(for: .seconds(0.7))
+                snap("\(place)-end")
+                if model.history.count > count, let last = model.history.last { print("\(last.ending) in \(last.seconds.formatted(.number.precision(.fractionLength(1)))) s\(last.usedAI ? "" : ", no AI"): \(last.said) → \(last.words)") } else { print("nothing happened: \(model.bar)") }
+                try? await Task.sleep(for: .seconds(1))
+            }
+            NSApp.terminate(nil)
+        }
+    }
+}
