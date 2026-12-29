@@ -114,6 +114,7 @@ Each one must work 10 times out of 10 before the next.
   **What it showed.** An app on another desktop can't be read until it is brought up. Calculator doesn't name its displays, so Friday has a small part made just for its window. Each new app may need one. Sums aren't saved for repeating yet.
 
 - [ ] **6.1b Notes, new notes only.** Friday makes a new note and types in it. It never opens, changes or deletes a note you already have. *Done when: 10 of 10 new notes hold exactly the right words.*
+- [ ] **6.1c See the star bar early.** A moving demo at real size, right after Notes (this is 8.5, moved up). A demo only: it isn't connected to Friday until you like it. *Done when: you say it looks better than Freefall's.*
 - [ ] **6.2 A chat app, drafts only.** The permit blocks sending.
 - [ ] **6.3 Send to yourself.** It asks first.
 - [ ] **6.4 Send to someone else.** It asks first, and shows who and what.
@@ -133,7 +134,7 @@ Each one must work 10 times out of 10 before the next.
 - [ ] **8.2 Speech to text,** on the Mac. Compare Apple's built-in one with Parakeet, the one used today. Same rule: it must also run on an iPhone.
 - [ ] **8.3 "Hey Friday" and "hello Friday".** Talk about the day Friday is ignored.
 - [ ] **8.4 It doesn't hear itself.**
-- [ ] **8.5 Star bar.** You see a moving demo at real size before it is built in.
+- [ ] **8.5 Star bar.** The demo from 6.1c, connected to Friday.
 - [ ] **8.6 Setup and settings screens.** Proposed first, with the star in every empty screen. *Done when: you say it looks better than Freefall, side by side.*
 - [ ] **8.10 App icon.** The star, at every size from the menu bar to the Dock. *Done when: you have picked one of a few versions.*
 - [ ] **8.7 Only my voice.**
