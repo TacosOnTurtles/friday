@@ -4,6 +4,7 @@ import SwiftUI
 /// Friday's one window: places on the left, and what you picked on the right.
 public struct MainWindow: View {
     @Bindable var model: AppModel
+    @State private var isWide = false
     @Environment(\.colorScheme) private var system
     @Environment(\.accessibilityReduceMotion) private var calm
     @Environment(\.accessibilityReduceTransparency) private var solid
@@ -29,6 +30,8 @@ public struct MainWindow: View {
         .animation(calm ? nil : .easeOut(duration: 0.3), value: model.isSetUp)
         .frame(minWidth: 720, minHeight: 500)
         .background { if theme.isGlass { Behind() } else { theme.ground } }
+        .onGeometryChange(for: Bool.self) { $0.size.width >= 1180 } action: { isWide = $0 }
+        .environment(\.isWide, isWide)
         .environment(\.theme, theme)
         .environment(\.colorScheme, theme.isNight ? .dark : .light)
         .foregroundStyle(theme.words)
@@ -65,6 +68,7 @@ public struct MainWindow: View {
 
 private struct Sidebar: View {
     @Environment(\.theme) private var theme
+    @Environment(\.isWide) private var isWide
     let model: AppModel
 
     var body: some View {
@@ -77,9 +81,9 @@ private struct Sidebar: View {
         }
         .padding(.horizontal, 8)
         // Room for the window's three buttons.
-        .padding(.top, 44)
+        .padding(.top, model.isFullScreen ? 14 : 44)
         .padding(.bottom, 11)
-        .frame(width: 180)
+        .frame(width: isWide ? 224 : 180)
         .floating(16, isSide: true)
         .padding(8)
     }
@@ -93,7 +97,7 @@ private struct Sidebar: View {
         let listens = model.settings.heyFriday && model.permissions[.microphone] == true
         return HStack(spacing: 6) {
             Star().fill(listens ? theme.glow : theme.faint).frame(width: 10, height: 10)
-            Text(listens ? "Listening for \u{201C}Hey Friday\u{201D}" : "Not listening").font(.system(size: 10.5)).foregroundStyle(theme.quiet).lineLimit(1)
+            Text(listens ? "Listening for \u{201C}Hey Friday\u{201D}" : "Not listening").font(.system(size: isWide ? 12 : 10.5)).foregroundStyle(theme.quiet).lineLimit(1)
         }
         .padding(.leading, 9)
         .accessibilityElement(children: .combine)
@@ -102,6 +106,7 @@ private struct Sidebar: View {
 
 private struct SidebarItem: View {
     @Environment(\.theme) private var theme
+    @Environment(\.isWide) private var isWide
     let page: Page
     let isHere: Bool
     let needsYou: Bool
@@ -112,16 +117,16 @@ private struct SidebarItem: View {
         Button(action: go) {
             HStack(spacing: 8) {
                 Group {
-                    if page == .home { Star().frame(width: 13, height: 13) } else { Image(systemName: page.icon).font(.system(size: 12, weight: .medium)) }
+                    if page == .home { Star().frame(width: isWide ? 15 : 13, height: isWide ? 15 : 13) } else { Image(systemName: page.icon).font(.system(size: isWide ? 14 : 12, weight: .medium)) }
                 }
                 .frame(width: 18)
                 .foregroundStyle(isHere ? theme.pickedIcon : over ? theme.glow : theme.quiet)
-                Text(page.name).font(.system(size: 12.5, weight: isHere ? .semibold : .medium)).foregroundStyle(isHere ? theme.onPicked : theme.words.opacity(over ? 1 : 0.85))
+                Text(page.name).font(.system(size: isWide ? 14 : 12.5, weight: isHere ? .semibold : .medium)).foregroundStyle(isHere ? theme.onPicked : theme.words.opacity(over ? 1 : 0.85))
                 Spacer(minLength: 0)
                 if needsYou { Circle().fill(theme.warn).frame(width: 7, height: 7).accessibilityLabel("Needs you") }
             }
             .padding(.horizontal, 8)
-            .frame(height: 26)
+            .frame(height: isWide ? 32 : 26)
             .background(isHere ? theme.picked : over ? theme.hover : .clear, in: .rect(cornerRadius: 8, style: .continuous))
             .contentShape(.rect)
         }
@@ -135,6 +140,7 @@ private struct SidebarItem: View {
 /// A page with a name and rows of cards. Its name fades away as you scroll.
 struct Scroller<Content: View>: View {
     @Environment(\.theme) private var theme
+    @Environment(\.isWide) private var isWide
     let name: String
     var about: String?
     @ViewBuilder var content: Content
@@ -143,13 +149,13 @@ struct Scroller<Content: View>: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(name).font(.pageTitle).tracking(-0.4).accessibilityAddTraits(.isHeader)
-                    if let about { Text(about).font(.system(size: 12.5)).foregroundStyle(theme.quiet).fixedSize(horizontal: false, vertical: true) }
+                    Text(name).font(isWide ? .system(size: 28, weight: .semibold) : .pageTitle).tracking(-0.4).accessibilityAddTraits(.isHeader)
+                    if let about { Text(about).font(.system(size: isWide ? 14 : 12.5)).foregroundStyle(theme.quiet).fixedSize(horizontal: false, vertical: true) }
                 }
                 .padding(.leading, 4)
-                content
+                Columns(count: isWide ? 2 : 1) { content }
             }
-            .frame(maxWidth: 560)
+            .frame(maxWidth: isWide ? 1060 : 560)
             .padding(.horizontal, 26)
             .padding(.top, 38)
             .padding(.bottom, 30)

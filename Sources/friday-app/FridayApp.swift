@@ -622,9 +622,6 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
             new.titleVisibility = .hidden
             new.titlebarAppearsTransparent = true
             new.isReleasedWhenClosed = false
-            // Gives the window the wide corners of today's Mac apps.
-            new.toolbar = NSToolbar()
-            new.toolbarStyle = .unified
             new.isMovableByWindowBackground = true
             new.contentView = NSHostingView(rootView: MainWindow(model))
             new.contentMinSize = NSSize(width: 720, height: 500)
@@ -633,6 +630,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
             new.delegate = self
             new.appearance = popover.appearance
             window = new
+            addToolbar()
             setGlass()
         }
         if isUnseen {
@@ -657,6 +655,24 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
     /// Going to another app, the star bar takes over.
     func windowDidResignKey(_ notification: Notification) { if work != nil { bar.show(model.bar) } }
     func windowDidBecomeKey(_ notification: Notification) { if model.page == .home, model.question == nil { bar.show(.hidden) } }
+
+    // In full screen the Mac draws the empty toolbar as a grey strip on top of the page.
+    func windowWillEnterFullScreen(_ notification: Notification) {
+        window?.toolbar = nil
+        model.isFullScreen = true
+    }
+    func windowWillExitFullScreen(_ notification: Notification) { model.isFullScreen = false }
+    func windowDidExitFullScreen(_ notification: Notification) { addToolbar() }
+    func windowDidFailToEnterFullScreen(_ window: NSWindow) {
+        model.isFullScreen = false
+        addToolbar()
+    }
+
+    /// Gives the window the wide corners of today's Mac apps.
+    private func addToolbar() {
+        window?.toolbar = NSToolbar()
+        window?.toolbarStyle = .unified
+    }
 
     func windowWillClose(_ notification: Notification) {
         watching?.invalidate()

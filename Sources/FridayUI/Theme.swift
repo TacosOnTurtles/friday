@@ -150,6 +150,15 @@ extension EnvironmentValues {
 
 // MARK: Type
 
+extension EnvironmentValues {
+    /// A big window or the whole screen: things may be bigger and stand side by side.
+    var isWide: Bool {
+        get { self[WideKey.self] }
+        set { self[WideKey.self] = newValue }
+    }
+}
+private struct WideKey: EnvironmentKey { static let defaultValue = false }
+
 extension Font {
     static let display = Font.system(size: 24, weight: .semibold)
     static let pageTitle = Font.system(size: 19, weight: .semibold)
@@ -261,6 +270,7 @@ struct Part<Content: View>: View {
             }
             if let note { Text(note).font(.note).foregroundStyle(theme.faint).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4) }
         }
+        .layoutValue(key: Columns.IsCard.self, value: true)
     }
 }
 

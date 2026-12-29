@@ -294,6 +294,8 @@ public final class AppModel {
     public var act = Actions()
 
     public var page = Page.home
+    /// The window has the whole screen, and no buttons of its own at the top.
+    public var isFullScreen = false
     public var isSetUp = true
     /// The same state as the star bar.
     public var bar = BarState.hidden

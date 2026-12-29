@@ -80,7 +80,7 @@ final class FarWindow: NSWindow {
 var waiting: [(name: String, window: NSWindow)] = []
 
 @MainActor func place(_ view: some View, _ name: String, _ size: CGSize = CGSize(width: 800, height: 560), night: Bool) {
-    let spot = NSRect(x: -30000 - Double(waiting.count) * 1300, y: 0, width: size.width, height: size.height)
+    let spot = NSRect(x: -30000 - Double(waiting.count) * 2000, y: 0, width: size.width, height: size.height)
     // A made-up desktop behind it, for the glass to show.
     let desk = FarWindow(contentRect: spot.insetBy(dx: -40, dy: -40), styleMask: [.borderless], backing: .buffered, defer: false)
     desk.contentView = NSHostingView(rootView: MeshGradient(width: 3, height: 3, points: [[0, 0], [0.5, 0], [1, 0], [0, 0.5], [0.4, 0.6], [1, 0.4], [0, 1], [0.6, 1], [1, 1]], colors: [
@@ -179,6 +179,17 @@ if only.first == "icon" {
     // At 512 points twice as sharp: 1024 pixels.
     shoot(IconArt().scaleEffect(0.5).frame(width: 512, height: 512), "icon", CGSize(width: 512, height: 512), night: true)
     exit(0)
+}
+// As big as a whole screen, in full screen.
+if only.first == "full" {
+    app.setActivationPolicy(.accessory)
+    Watched.always = true
+    for page in [Page.home, .learned, .general, .voice, .usage, .activity] {
+        let model = made(true, page == .learned ? .indigo : .midnight, glass: page == .learned)
+        (model.page, model.isFullScreen) = (page, true)
+        place(MainWindow(model), "full-\(page.rawValue)", CGSize(width: 1710, height: 1070), night: true)
+    }
+    takeAll()
 }
 let size = CGSize(width: 800, height: 560)
 for night in [true, false] {
