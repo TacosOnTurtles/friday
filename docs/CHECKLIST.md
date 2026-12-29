@@ -1,6 +1,6 @@
 # Checklist
 
-**Next: press Esc twice while Friday works (3.6)**, with `./friday ten`. Then 3.8, a look at your real apps. Friday works in the practice window from outside: it typed Maya's message 10 times out of 10, sent once after a yes, and stopped when the mouse moved. It can't reach any other app. All of step 3 is written fresh, with no Freefall parts.
+**Next: 3.8, a look at your real apps, touching nothing.** You pick the apps. Friday works in the practice window: it typed Maya's message 10 times out of 10, sent once after a yes, and stopped when the mouse moved. Esc twice on a real keyboard was seen with `./friday esc`. It can't reach any other app. All of step 3 is written fresh, with no Freefall parts.
 
 How we use this list:
 
@@ -51,7 +51,7 @@ A *permit* is the list of what one task may touch: the app, the person, the acti
 - [x] **3.3 Read a real window ◆.** *Done when: the practice app comes out as the same plain list as in 1.2.*
 - [x] **3.4 Press and type for real ◆.** *Done when: it checks the right app is in front just before typing.*
 - [x] **3.5 Scroll and search for real.** *Done when: it finds a chat far down the practice list.*
-- [ ] **3.6 Stop at any moment ◆.** *Done when: pressing Esc twice, or taking the mouse, stops it.*
+- [x] **3.6 Stop at any moment ◆.** *Done when: pressing Esc twice, or taking the mouse, stops it.*
 - [x] **3.7 Same plans, real window.** *Done when: step 1's plans pass 10 times in a row.*
 - [ ] **3.8 Look at your real apps, touch nothing.** You pick the apps. We save counts and times only, no names or messages. *Done when: we know how fast each can be read, and how many buttons have names.*
 
