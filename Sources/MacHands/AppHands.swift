@@ -3,13 +3,14 @@ import Carbon.HIToolbox
 import FridayCore
 
 /// An app that Friday's hands may touch. There is no way to make another one from
-/// outside this file, so for now the practice window is the only app they can reach.
+/// outside this file, so the ones listed here are the only apps they can reach.
 public struct AllowedApp: Sendable {
     /// What a plan calls it.
     let name: String
     let bundleID: String
 
     public static let practice = AllowedApp(name: "Chat", bundleID: "dev.friday.practice")
+    public static let calculator = AllowedApp(name: "Calculator", bundleID: "com.apple.calculator")
 
     private init(name: String, bundleID: String) {
         self.name = name
@@ -76,6 +77,24 @@ public final class AppHands {
     }
 
     // MARK: Looking
+
+    /// Everything in the app's window, for finding out how a new app is built.
+    /// The app is started behind the others if it isn't open. Nothing is pressed.
+    public static func describe(_ app: AllowedApp, at url: URL) async throws -> String {
+        let how = NSWorkspace.OpenConfiguration()
+        how.activates = false
+        let running = try await NSWorkspace.shared.openApplication(at: url, configuration: how)
+        guard running.bundleIdentifier == app.bundleID else { throw NothingDone("another app opened instead") }
+        for _ in 0..<30 {
+            if let window = try? Element.app(running.processIdentifier).elements("AXWindows")?.first {
+                try await Task.sleep(for: .milliseconds(500))
+                var left = 3000
+                return try window.node(&left).outline()
+            }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        throw NothingDone("it showed no window")
+    }
 
     public func read() throws -> Screen {
         try stop.check()

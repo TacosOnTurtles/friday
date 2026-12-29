@@ -1,4 +1,4 @@
-// Friday with real hands, in the practice window only.
+// Friday with real hands, in the practice window and Calculator only.
 // Start it with ./friday, so that the Mac asks about Friday and not about the Terminal.
 
 import AppKit
@@ -22,6 +22,23 @@ let rest = Array(words.dropFirst(4))
 Thread.detachNewThread {
     while kill(shell, 0) == 0 { usleep(100_000) }
     exit(1)
+}
+
+/// An app Friday can work in, and where it is.
+struct Place: Sendable {
+    let app: AllowedApp
+    let url: URL
+    var name: String { guide.app }
+    let guide: AppGuide
+
+    static let practice = Place(app: .practice, url: practiceApp, guide: .chat)
+    static let calculator = Place(app: .calculator, url: URL(filePath: "/System/Applications/Calculator.app"), guide: .calculator)
+
+    static func meant(by words: String) -> Place {
+        AppGuide.meant(by: words).app == calculator.name ? .calculator : .practice
+    }
+
+    func hands(_ stop: StopSignal) -> AppHands { AppHands(app, at: url, stop: stop) }
 }
 
 func isAllowed(ask: Bool = false) -> Bool {
@@ -81,10 +98,10 @@ func run(_ name: String, quiet: Bool = false) async -> Bool {
     return false
 }
 
-/// Runs a plan in the practice window as it is.
-func run(_ plan: Plan, permit: Permit, quiet: Bool = false) async -> RunResult {
+/// Runs a plan in an app as it is.
+func run(_ plan: Plan, permit: Permit, in place: Place = .practice, quiet: Bool = false) async -> RunResult {
     let task = Task.detached { [permit] in
-        let hands = AppHands(.practice, at: practiceApp, stop: signal)
+        let hands = place.hands(signal)
         return await Runner().run(plan, permit: permit, in: hands) { question in
             watch.giveMouse()
             defer { watch.takeMouse() }
@@ -209,32 +226,33 @@ func doWhatYouSaid() async {
     watch.giveMouse()
     guard let said = rest.isEmpty ? question("What should I do?") : rest.joined(separator: " ") else { return print("Nothing to do.") }
     do {
-        let hands = AppHands(.practice, at: practiceApp, stop: signal)
-        try await hands.open("Chat")
+        let place = Place.meant(by: said)
+        let hands = place.hands(signal)
+        try await hands.open(place.name)
         var tasks: SavedTasks?
         do { tasks = try savedTasks() } catch { print("  I couldn't read the saved tasks, so I'll ask the AI. To start again: ./friday forget all") }
 
         if tasks?.list.isEmpty == false { print("  Looking... To stop me, move the mouse or press Esc twice.") }
         watch.takeMouse()
         let start = ContinuousClock.now
-        guard let known = try await tasks?.find(said, app: "Chat", in: hands) else { return try await askTheAI(said, hands, tasks) }
+        guard let known = try await tasks?.find(said, app: place.name, in: hands) else { return try await askTheAI(said, place, hands, tasks) }
         print("  I know this one: \(known.task.words)\n  Ready in \(seconds(since: start)), no AI used.\n")
-        guard case .stopped(let stop) = await run(known.plan, permit: known.permit), signal.why == nil else { return }
+        guard case .stopped(let stop) = await run(known.plan, permit: known.permit, in: place), signal.why == nil else { return }
         guard try await stop.becauseTheAppChanged(hands) else { return }
         guard try await stop.takeBackWhatWasTyped(for: known.permit, in: hands) else {
             return print("\nThe app has changed. I won't try again, because I can't tell what is in the message box now.")
         }
         print("\nThe app has changed since I saved this, and nothing was sent. I'll ask the AI once for a new plan.\n")
-        try await askTheAI(said, hands, tasks, replacing: known.task)
+        try await askTheAI(said, place, hands, tasks, replacing: known.task)
     } catch let why as PlanRefused { print("The AI's plan isn't one I can follow, so nothing was done:\n\(why)") } catch is CancellationError {
         print("✋ You stopped me: \(signal.why ?? "stopped"). Nothing was sent.")
     } catch { print("Nothing was sent: \(error)") }
 }
 
 /// Your words in, one plan out, then the plan is run as any other. If all of it worked, it is saved.
-func askTheAI(_ said: String, _ hands: AppHands, _ tasks: SavedTasks?, replacing old: SavedTask? = nil) async throws {
+func askTheAI(_ said: String, _ place: Place, _ hands: AppHands, _ tasks: SavedTasks?, replacing old: SavedTask? = nil) async throws {
     watch.giveMouse()
-    let planner = Planner(brain: try await brain(), guide: .chat)
+    let planner = Planner(brain: try await brain(), guide: place.guide)
     let screen = try await hands.look()
     var exchanges: [Planner.Exchange] = []
     while true {
@@ -257,8 +275,9 @@ func askTheAI(_ said: String, _ hands: AppHands, _ tasks: SavedTasks?, replacing
             // What you answered counts as your words too. The AI's question doesn't.
             let yours = ([said] + exchanges.map(\.answer)).joined(separator: "\n")
             watch.takeMouse()
-            guard case .done = await run(plan, permit: Permit(yourWords: yours, plan: plan, app: "Chat")), var tasks else { return }
-            guard let task = tasks.learn(said, plan: plan, app: "Chat", replacing: old) else {
+            guard case .done = await run(plan, permit: Permit(yourWords: yours, plan: plan, app: place.name), in: place), var tasks else { return }
+            guard let task = tasks.learn(said, plan: plan, app: place.name, replacing: old) else {
+                if place.name == Place.calculator.name { return }
                 return print("Not saved: this one needs the AI to choose the words each time.")
             }
             do {
@@ -268,6 +287,16 @@ func askTheAI(_ said: String, _ hands: AppHands, _ tasks: SavedTasks?, replacing
             return
         }
     }
+}
+
+/// Writes down how the real Calculator is built, without pressing or bringing it to the front.
+func lookAtCalculator() async {
+    do {
+        let about = try await AppHands.describe(.calculator, at: Place.calculator.url)
+        let file = lastSent.deletingLastPathComponent().appending(path: "calculator-window.txt")
+        try about.write(to: file, atomically: true, encoding: .utf8)
+        print(about)
+    } catch { print("I couldn't read it: \(error)") }
 }
 
 func look() async {
@@ -313,12 +342,13 @@ guard isAllowed() else {
     print("Friday can't read or press anything yet. First run: ./friday allow")
     exit(1)
 }
-if command != "look", AppCount.App(rawValue: command) == nil, !watch.start() {
+if command != "look", command != "calculator", AppCount.App(rawValue: command) == nil, !watch.start() {
     print("I can't see the Esc key, so you couldn't stop me. I won't start.")
     exit(1)
 }
 switch command {
 case "look": await look()
+case "calculator": await lookAtCalculator()
 case "do": await doWhatYouSaid()
 case "whatsapp", "notes":
     do {

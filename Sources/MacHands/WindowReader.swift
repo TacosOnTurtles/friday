@@ -76,3 +76,14 @@ enum WindowReader {
         return nil
     }
 }
+
+extension Node {
+    /// One line per thing, with what is in it further to the right.
+    func outline(depth: Int = 0) -> String {
+        var line = String(repeating: "  ", count: depth) + role
+        for (name, words) in [("subrole", subrole), ("title", title), ("label", label), ("value", value ?? ""), ("help", help)] where !words.isEmpty {
+            line += " \(name)=\(words.debugDescription)"
+        }
+        return ([line] + children.map { $0.outline(depth: depth + 1) }).joined(separator: "\n")
+    }
+}
