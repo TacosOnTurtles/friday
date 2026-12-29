@@ -78,6 +78,10 @@ public final class PretendChat {
     /// The name of a chat that opens instead of the one that is pressed.
     public var opensInstead: String?
 
+    /// What the message box and the Send button are called. An update can change that.
+    public var messageName = "Message"
+    public var sendName = "Send"
+
     public private(set) var now: Duration = .zero
     private var waiting: [(due: Duration, change: (PretendChat) -> Void)] = []
 
@@ -99,8 +103,8 @@ public final class PretendChat {
         if let chat = chats.first(where: { $0.id == openChat }) {
             items.append(Item(.title, chat.name))
             items += chat.messages.map { Item(.text, $0) }
-            items.append(Item(.field, "Message", value: chat.draft, id: Self.messageBox))
-            items.append(Item(.button, "Send", id: Self.sendButton))
+            items.append(Item(.field, messageName, value: chat.draft, id: Self.messageBox))
+            items.append(Item(.button, sendName, id: Self.sendButton))
         }
         return Screen(items)
     }

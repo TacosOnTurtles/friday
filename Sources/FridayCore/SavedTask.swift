@@ -146,7 +146,8 @@ extension SavedTask {
     /// would need other words than the ones you used.
     func fillings(for words: String) -> [Filling] {
         // "Tell Maya hi but don't send it" isn't "tell ‹who› ‹what›".
-        guard SendingWords.ask(for: words) == sends else { return [] }
+        // A message over several lines has to stay that way.
+        guard SendingWords.ask(for: words) == sends, !words.contains(where: \.isNewline) else { return [] }
         let said = Letters(words)
         return split(said).filter { filling in
             guard filling.who.split(separator: " ").count <= 5 else { return false }
@@ -204,8 +205,8 @@ struct Letters {
 
     /// Keeps a space at either end.
     init(spaced text: String) {
-        letters = text.map { "’‘".contains($0) ? "'" : $0 }
-        plain = letters.map { String($0).folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil) }
+        letters = Array(text)
+        plain = letters.map { ("’‘".contains($0) ? "'" : String($0)).folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil) }
     }
 
     func text(_ range: Range<Int>) -> String { String(letters[range]) }
@@ -234,6 +235,7 @@ enum Rewording {
     private static let anywhere: Set = [
         "she", "he", "they", "her", "him", "his", "hers", "them", "their", "theirs", "herself", "himself", "themselves",
         "then", "also", "too", "both", "everyone", "everybody", "send", "draft", "message", "tell", "reply", "forward", "delete", "open",
+        "whatsapp", "telegram", "slack", "signal", "imessage", "instagram", "email", "mail",
         "vo", "woh", "usko", "uska", "uski", "uske", "unko", "unka", "phir", "वो", "वह", "उसको", "उसका", "उसकी", "उनको", "फिर",
     ]
 

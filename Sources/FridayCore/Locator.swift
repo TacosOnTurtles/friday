@@ -41,6 +41,37 @@ public struct Locator: Sendable {
         do { try await emptySearch(in: app) } catch is GaveUp {}
     }
 
+    /// The names in the list that have this word in them, or every name if none has.
+    /// `nil` if the list couldn't be read to its end.
+    func names(with word: String, in app: some TargetApp) async throws -> [String]? {
+        do {
+            var found: [Item] = []
+            if try await searchNarrowed(to: Target(.row, word), in: app) { found = try await everyRow(in: app) }
+            try await emptySearch(in: app)
+            if found.isEmpty { found = try await everyRow(in: app) }
+            return found.map(\.name)
+        } catch is GaveUp {
+            try await clearSearch(in: app)
+            return nil
+        }
+    }
+
+    private func everyRow(in app: some TargetApp) async throws -> [Item] {
+        var windows = 0
+        func move(_ direction: ScrollDirection) async throws -> Bool {
+            windows += 1
+            guard windows <= mostWindows else { throw GaveUp(why: "the list is too long to check all of it") }
+            return try await scrolled(direction, in: app)
+        }
+        while try await move(.up) {}
+        windows = 0
+        var seen: [Item] = []
+        repeat {
+            for row in rows(try await screen(app)) where !seen.contains(where: { $0.id == row.id }) { seen.append(row) }
+        } while try await move(.down)
+        return seen
+    }
+
     private struct GaveUp: Error { let why: String }
 
     // MARK: Searching
