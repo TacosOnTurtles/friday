@@ -28,7 +28,7 @@ This opens a real window with made-up chats, for you to click in. Its Send butto
 
     ./friday do "tell Maya I'll be late"
 
-The first lists what Friday can do in that window with real hands, once you allow it. The second takes your own words: Claude writes the plan, and Friday runs it and asks before it sends. It can't press or type in any other app; in WhatsApp and Notes it can only count what is there. To stop it, press Esc twice or move the mouse.
+The first lists what Friday can do in that window with real hands, once you allow it. The second takes your own words, and needs your own Claude API key first (`./friday brain key`, kept in the Mac's Keychain): Claude writes the plan, and Friday runs it and asks before it sends. It can't press or type in any other app; in WhatsApp and Notes it can only count what is there. To stop it, press Esc twice or move the mouse.
 
 Once a request has worked, Friday saves its steps with blanks for the name and the message, and can repeat it for anyone without AI. The names and messages themselves aren't saved. `./friday tasks` shows what is saved, and `./friday forget 1` deletes one.
 
