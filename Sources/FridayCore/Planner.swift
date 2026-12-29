@@ -70,9 +70,42 @@ extension AppGuide {
         done "4 times 12 is ANSWER."
         """)
 
+    public static let notes = AppGuide(app: "Notes", about: """
+        This app is Notes, not a messaging app, so the rules and the example about people and messages don't apply. It only makes new notes. If the user wants to read, find, change or delete a note, use cannot.
+        - press button "New Note" opens a new, empty note. Then field "Note" is "".
+        - type field "Note" writes the whole note at once. Do it only once. It is one line of text, so put a list in one line with commas.
+        - Write what the user wants noted, in their words and language, without the part that asks for it. "Make a note to call the bank" is the note "Call the bank". If they gave exact words, use exactly those. Add nothing. Use straight quotes.
+        - If they don't say what to write, use need.
+
+        Example, for "make a note: water the plants on Friday":
+        open "Notes"
+        see button "New Note"
+        press button "New Note"
+        see field "Note" = ""
+        type field "Note" "Water the plants on Friday"
+        see field "Note" = "Water the plants on Friday"
+        done "Made a new note."
+        """)
+
+    /// "Make a note to tell Maya" is a note, so this is asked before looking for people or sums.
+    private static func isNote(_ said: Words) -> Bool {
+        var words = said.list[...]
+        while let first = words.first, ["please", "can", "could", "you", "hey", "friday", "just", "ok", "okay"].contains(first) { words.removeFirst() }
+        let start = words.prefix(6)
+        if start.starts(with: ["note", "down"]) || start.starts(with: ["note", "that"]) || start.starts(with: ["in", "notes"]) || start.starts(with: ["in", "my", "notes"]) { return true }
+        guard let verb = start.first, ["make", "create", "add", "write", "take", "start", "new", "open", "delete", "read", "find", "change", "show"].contains(verb) else { return false }
+        // Only small words may stand between, so "send Maya a note" stays a message.
+        for word in start.dropFirst() {
+            if word == "note" || word == "notes" { return true }
+            guard ["me", "a", "an", "another", "new", "quick", "the", "my", "last", "short", "down"].contains(word) else { return false }
+        }
+        return false
+    }
+
     /// Which app you mean. Plain code decides, so that no AI can pick another one.
     public static func meant(by words: String) -> AppGuide {
         let said = Words(words)
+        if isNote(said) { return .notes }
         if said.hold("calculator") { return .calculator }
         // "Tell me what 5 times 3 is" isn't a message to anybody.
         var rest = said.joined
