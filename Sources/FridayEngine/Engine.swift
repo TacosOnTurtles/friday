@@ -12,6 +12,8 @@ public struct Engine: Sendable {
         /// One finished step in plain words, and how many of the known steps are proven.
         case step(String, proven: Int, of: Int)
         case learned(String)
+        /// How it is being done. The last one counts.
+        case way(Approach)
     }
 
     public enum Outcome: Equatable, Sendable {
@@ -39,6 +41,8 @@ public struct Engine: Sendable {
     }
 
     public var brain: @Sendable () async throws -> any Brain
+    /// Asked first in an app nobody prepared, if you picked one. `brain` takes over when it fails.
+    public var live: (@Sendable () async throws -> (any LiveSteps)?)?
     public var store = Store()
     /// Your own list of apps that Friday must leave alone.
     public var blocked: Set<String> = []
@@ -182,6 +186,7 @@ public struct Engine: Sendable {
             let sent = router.request(said, exchanges: exchanges, before: before)
             try store.save(Data(sent.description.utf8), store.lastSent)
             you.tell(.thinking)
+            you.tell(.way(.once))
             let (route, answer) = try await router.ask(sent)
             answered(router.brain.name, answer)
             try Task.checkCancellation()
@@ -241,6 +246,7 @@ public struct Engine: Sendable {
         let tasks = place.repeats ? try? store.tasks() : nil
         var old: SavedTask?
         if let known = try await tasks?.find(said, app: name, in: hands) {
+            you.tell(.way(.memory))
             let result = await run(known.plan, known.permit, hands, with: you)
             guard case .stopped(let why) = result, stop.why == nil, try await why.becauseTheAppChanged(hands) else { return outcome(of: result, usedAI: false) }
             guard try await why.takeBackWhatWasTyped(for: known.permit, in: hands) else { return .stopped("\(name) has changed, and I can't tell what is in its box now") }
@@ -253,6 +259,7 @@ public struct Engine: Sendable {
             let sent = planner.request(said, exchanges: exchanges, on: screen)
             try store.save(Data(sent.description.utf8), store.lastSent)
             you.tell(.thinking)
+            you.tell(.way(.once))
             let (reply, answer) = try await planner.ask(sent)
             answered(planner.brain.name, answer)
             try Task.checkCancellation()
@@ -299,17 +306,35 @@ public struct Engine: Sendable {
     // MARK: Any other app
 
     private func explore(_ said: String, _ app: InstalledApp, _ allowed: AllowedApp, stop: StopSignal, with you: You) async throws -> Outcome {
-        let brain = try await brain()
+        guard let live = try await live?() else {
+            let brain = Counted(brain: try await brain(), answered: answered)
+            return try await explore(said, app, allowed, asking: brain, way: .steps, stop: stop, with: you)
+        }
+        let first = LiveFirst(live, backup: brain, answered: answered, took: { you.tell(.way($0)) })
+        do {
+            let outcome = try await explore(said, app, allowed, asking: first, way: nil, stop: stop, with: you)
+            await first.close()
+            return outcome
+        } catch {
+            await first.close()
+            throw error
+        }
+    }
+
+    /// `way`: `nil` if the brain says so itself.
+    private func explore(_ said: String, _ app: InstalledApp, _ allowed: AllowedApp, asking brain: any Brain, way: Approach?, stop: StopSignal, with you: You) async throws -> Outcome {
         let recipes = (try? store.recipes()) ?? Recipes()
         var said = said, log = ""
         for _ in 0..<3 {
-            var explorer = Explorer(brain: Counted(brain: brain, answered: answered), app: app.name, said: said, ownNames: app.ownNames())
-            explorer.mostTurns = 9
+            var explorer = Explorer(brain: brain, app: app.name, said: said, ownNames: app.ownNames())
+            // A live brain gives one or two steps at a time, so it is asked more often.
+            explorer.mostTurns = way == nil ? 20 : 9
             var proven = 0
             let result = await explorer.run(in: AppHands(allowed, at: app.url, stop: stop), knowing: recipes, sending: { sent in
                 log += sent.description + "\n"
                 try store.save(Data(log.utf8), store.lastSent)
                 you.tell(.thinking)
+                if let way { you.tell(.way(way)) }
             }, report: { line, _ in
                 guard let plain = line.step.plain else { return }
                 proven += 1
@@ -319,6 +344,7 @@ public struct Engine: Sendable {
             try Task.checkCancellation()
             switch result {
             case .done(let summary, let recipe, let usedAI):
+                if !usedAI { you.tell(.way(.memory)) }
                 if let recipe, learns {
                     var recipes = recipes
                     recipes.learn(recipe)

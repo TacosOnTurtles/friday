@@ -56,7 +56,7 @@ public final class Microphone {
 }
 
 /// Made outside of any actor, because the Mac calls it on its own sound thread.
-private func tap(_ convert: Converter, _ hear: @escaping @Sendable ([Float]) -> Void) -> AVAudioNodeTapBlock {
+func tap(_ convert: Converter, _ hear: @escaping @Sendable ([Float]) -> Void) -> AVAudioNodeTapBlock {
     { buffer, _ in
         let samples = convert(buffer)
         if !samples.isEmpty { hear(samples) }
@@ -64,11 +64,13 @@ private func tap(_ convert: Converter, _ hear: @escaping @Sendable ([Float]) -> 
 }
 
 /// Only ever used from the sound thread.
-private final class Converter: @unchecked Sendable {
+final class Converter: @unchecked Sendable {
     let converter: AVAudioConverter, to: AVAudioFormat
 
-    init?(_ from: AVAudioFormat, _ to: AVAudioFormat) {
+    /// `onlyFirst`: with echo removal there are many channels, and the first one is your voice.
+    init?(_ from: AVAudioFormat, _ to: AVAudioFormat, onlyFirst: Bool = false) {
         guard let converter = AVAudioConverter(from: from, to: to) else { return nil }
+        if onlyFirst, from.channelCount > 1 { converter.channelMap = [0] }
         (self.converter, self.to) = (converter, to)
     }
 

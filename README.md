@@ -4,7 +4,7 @@ A voice assistant for the Mac. You say what you want, and Friday does it in your
 
 **Status: early, and still being tested.** There is an app with a window, a menu bar star and a star bar. In tests so far, each real app was tried only a few times: Calculator, Notes, WhatsApp (sending only to yourself), Clock, Reminders, TextEdit, Calendar and Stickies worked. Other apps may or may not.
 
-Not tried for real yet: talking to it through a microphone, going on without its name, opening websites and quick keys by voice, starting a Claude Code session, sending to another person, and the OpenAI, Google, OpenRouter, ElevenLabs and Hugging Face keys. Live talk isn't built.
+Not tried for real yet: talking to it through a microphone, going on without its name, opening websites and quick keys by voice, starting a Claude Code session, sending to another person, and the OpenAI, Google, OpenRouter, ElevenLabs and Hugging Face keys. The live connection to OpenAI or Google, and live talk, were only tested against a made-up service: no real key and no microphone.
 
 ## How it should work
 

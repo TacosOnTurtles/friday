@@ -41,7 +41,8 @@ let package = Package(
         // Shows the bar with a made-up story. Not connected to Friday.
         .executableTarget(name: "star-demo", dependencies: ["StarUI"]),
         .testTarget(name: "FridayCoreTests", dependencies: ["FridayCore", "PretendApps"], exclude: ["FreefallCases"]),
-        .testTarget(name: "BrainsTests", dependencies: ["FridayCore", "Brains"]),
+        .testTarget(name: "BrainsTests", dependencies: ["FridayCore", "Brains", "PretendApps"]),
+        .testTarget(name: "VoiceTests", dependencies: ["Voice"]),
         .testTarget(name: "MacHandsTests", dependencies: ["FridayCore", "MacHands"]),
         .testTarget(name: "FridayUITests", dependencies: ["FridayUI"]),
         .testTarget(name: "StarUITests", dependencies: ["StarUI"]),

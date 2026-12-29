@@ -24,6 +24,11 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
     /// While somebody else uses the Mac: nothing on the screen, and the keyboard stays theirs.
     var isUnseen: Bool { script?.requests.first == "unseen" }
     private let talk = Conversation()
+    /// Talking live, while it lasts.
+    var live: LiveConversation?
+    let liveSound = LiveSound()
+    /// The live talk waits for how its task ends.
+    var liveResult: CheckedContinuation<String, Never>?
     private let voices = Dictionary(uniqueKeysWithValues: LocalVoice.allCases.map { ($0.rawValue, VoiceHelper($0, program: Bundle.main.executableURL!, arguments: ["speak"])) })
     private var talkingWith: String?
     private let keys = HotKeys()
@@ -51,6 +56,8 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
     private var askNumber = 0
     /// You spoke, so Friday may speak back.
     private var bySpeech = false
+    /// How the task that runs now is being done.
+    private var way: Approach?
     /// Questions and answers of the last minutes. They are never written down here.
     private var talked: [(date: Date, exchange: Planner.Exchange)] = []
     private var hiding: Task<Void, Never>?
@@ -98,6 +105,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
 
     func applicationWillTerminate(_ notification: Notification) {
         work?.stop.stop("Friday was closed")
+        live?.end()
         for voice in voices.values { Task { await voice.end() } }
     }
 
@@ -107,7 +115,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         model.planUse = store.planUse()
         refreshLearned()
         model.lastSent = try? String(contentsOf: store.lastSent, encoding: .utf8)
-        model.services = BrainChoice.all() + [
+        model.services = BrainChoice.all() + LiveChoice.all() + [
             Service(id: "elevenLabs", name: "ElevenLabs", about: "Lifelike voices, with your own key", job: .voice, sends: "What Friday says goes to ElevenLabs. Your own voice doesn't.", needsKey: true, hasKey: KeyStore.has("elevenLabs")),
             Service(id: "huggingFace", name: "Hugging Face", about: "Kokoro on a server, with your own key", job: .voice, sends: "What Friday says goes to Hugging Face and fal.ai. Your own voice doesn't.", needsKey: true, hasKey: KeyStore.has("huggingFace")),
         ]
@@ -284,7 +292,9 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
 
     /// Listens for its name only when it can hear and is allowed to.
     private func setAwake() {
-        guard model.settings.heyFriday, !isLocked else { return talk.isAwake = false }
+        if isLocked { live?.end() }
+        // One of them listens at a time.
+        guard model.settings.heyFriday, !isLocked, live == nil else { return talk.isAwake = false }
         if !Microphone.isAllowed { return allow(.microphone) }
         guard canHear else { return model.settings.ears == .parakeet ? getSpeech() : getModel(model.settings.ears.rawValue) }
         talk.isAwake = true
@@ -316,6 +326,8 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
             }
             return
         case .begin:
+            if work == nil, let live { live.end(); break }
+            if talkLive() { break }
             guard canListen() else { break }
             bySpeech = true
             talk.hold()
@@ -328,6 +340,8 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
             }
         case .finish: talk.release()
         case .drop: talk.dropHold()
+            // The key was part of a shortcut.
+            if let live, !live.isOpen { live.end() }
         }
         keys.watchesEsc = holding.isLocked
     }
@@ -345,6 +359,8 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
     }
 
     private func listenOnce() {
+        if let live, work == nil { return live.end() }
+        if work == nil, talkLive() { return }
         guard canListen(), work == nil || words != nil || yes != nil else { return }
         heardName()
         Task {
@@ -367,8 +383,80 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
             if WakeWord.answer(in: heard) == false { stop("you said stop") } else if let new = WakeWord.correction(in: heard) { correct(new) } else { start(heard, bySpeech: true) }
         } else {
             goneOn = 0
-            start(heard, bySpeech: true)
+            // What needs no AI, or is for an app it knows, is quicker without the live talk.
+            let isPlain = Quick.read(heard, apps: model.apps.map(\.name)) != nil || Engine.app(for: heard) != nil
+            if isPlain || !talkLive(heard) { start(heard, bySpeech: true) }
         }
+    }
+
+    // MARK: Talking live
+
+    /// Starts to talk over the open connection, if you turned that on. False: the usual way.
+    private func talkLive(_ first: String = "") -> Bool {
+        guard live == nil, work == nil, model.settings.talksLive, Microphone.isAllowed, let one = LiveChoice.talk(model.settings) else { return false }
+        goesOnUntil = nil
+        talk.hush()
+        hiding?.cancel()
+        live = one
+        setAwake()
+        bySpeech = true
+        model.speechTrouble = nil
+        talked.removeAll { $0.date.timeIntervalSinceNow < -600 }
+        one.play = { [liveSound] in liveSound.play($0) }
+        one.quiet = { [liveSound] in liveSound.quiet() }
+        one.isPlaying = { [liveSound] in liveSound.isPlaying }
+        one.ready = { [weak self] in self?.show(.listening("")) }
+        one.heard = { [weak self] in if self?.work == nil { self?.show(.listening($0)) } }
+        one.saying = { [weak self] in if self?.work == nil { self?.model.answer = $0; self?.show(.done($0)) } }
+        one.talked = { [weak self] in self?.talked.append((Date(), $0)) }
+        one.used = { [weak self] in self?.count($1, from: $0) }
+        one.work = { [weak self] in await self?.workLive($0) ?? "Friday was closed." }
+        if model.settings.sounds { chime.play(.listen) }
+        show(first.isEmpty ? .listening("") : .thinking(first))
+        let before = talked.suffix(4).map(\.exchange)
+        Task {
+            var why: String?
+            do {
+                try liveSound.open(rate: one.company.hears, lost: { Task { @MainActor in one.end() } }) { sound, loud in
+                    Task { @MainActor in self.hearLive(sound, loud) }
+                }
+                try await one.run(first: first, before: before)
+            } catch { why = "\(error)" }
+            let wasOpen = one.isOpen
+            one.end()
+            liveSound.close()
+            live = nil
+            model.voice = 0
+            bar.model.voice = 0
+            setAwake()
+            guard work == nil else { return }
+            guard let why else { return show(.hidden) }
+            model.speechTrouble = why
+            // It never opened, so what you asked is done the usual way.
+            if !wasOpen, !first.isEmpty { return start(first, bySpeech: true) }
+            show(.stopped(why))
+            hideSoon()
+        }
+        return true
+    }
+
+    private func hearLive(_ sound: Data, _ loud: Double) {
+        guard let live else { return }
+        if work == nil { model.voice = loud; bar.model.voice = loud }
+        // Without echo removal it would answer itself.
+        if liveSound.isPlaying, !liveSound.hearsItselfNot { return }
+        live.hear(sound, isLoud: loud > 0.35)
+    }
+
+    /// The live model only said that you want something. This does it, from your own words.
+    private func workLive(_ words: String) async -> String {
+        guard work == nil else { return "Friday is still busy with something else. Nothing was done." }
+        // "On it" may finish first.
+        for _ in 0..<30 where liveSound.isPlaying { try? await Task.sleep(for: .milliseconds(100)) }
+        guard work == nil, live != nil else { return "Nothing was done." }
+        start(words, bySpeech: true)
+        guard work != nil else { return "Nothing was done. Friday needs Accessibility in System Settings first." }
+        return await withCheckedContinuation { liveResult = $0 }
     }
 
     // MARK: Doing
@@ -397,6 +485,8 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         show(.thinking(said))
         let stop = StopSignal(), settings = model.settings, began = Date()
         var engine = Engine { try await BrainChoice.make(settings.brain, model: settings.models[settings.brain]) }
+        engine.live = LiveChoice.steps(settings)
+        way = nil
         engine.store = store
         engine.blocked = Set(settings.blockedApps.keys)
         engine.learns = settings.learns
@@ -432,6 +522,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
             model.next = proven < all ? "Next step" : "Checking"
             show(.working(words, proven: proven, of: all))
         case .learned: refreshLearned()
+        case .way(let one): way = one
         }
     }
 
@@ -459,8 +550,15 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         model.lastSent = try? String(contentsOf: store.lastSent, encoding: .utf8)
         refreshLearned()
         if model.settings.keepsHistory {
-            model.history = (model.history + [Entry(said: said, app: app, ending: ending, words: words, seconds: seconds, usedAI: usedAI)]).suffix(500)
+            model.history = (model.history + [Entry(said: said, app: app, ending: ending, words: words, seconds: seconds, usedAI: usedAI, way: way)]).suffix(500)
             try? store.save(model.history)
+        }
+        if let go = liveResult {
+            // The live talk says it.
+            liveResult = nil
+            go.resume(returning: ending == .done ? words : ending == .unanswered ? "Nothing was done, because this question got no answer: \(words)" : "It wasn't done: \(words)")
+            if !queue.isEmpty { let one = queue.removeFirst(); start(one.said, bySpeech: false) }
+            return
         }
         let speaks = shouldSpeak
         Task {
@@ -773,23 +871,32 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
     }
 
     /// A key is kept only if the company says it works.
+    /// The live connection and the brain of one company share a key.
     private func saveKey(_ key: String, for id: String) {
         guard let service = model.services.first(where: { $0.id == id }) else { return }
         set(.checking, for: id)
         Task {
             do {
-                try await KeyCheck.works(id, called: service.name, key: key)
-                try KeyStore.save(key, for: id)
+                try await KeyCheck.works(LiveChoice.keyName(id), called: service.name, key: key)
+                try KeyStore.save(key, for: LiveChoice.keyName(id))
+                refreshKeys()
                 set(.works, for: id)
                 // The first key you add is the one you want to use.
+                if service.job == .live { model.settings.live = id }
                 if service.job == .brain, model.services.first(where: { $0.id == model.settings.brain })?.isReady != true { model.settings.brain = id }
             } catch { set(.failed("\(error). It wasn't saved."), for: id) }
         }
     }
 
+    private func refreshKeys() {
+        for place in model.services.indices { model.services[place].hasKey = KeyStore.has(LiveChoice.keyName(model.services[place].id)) }
+    }
+
     private func removeKey(_ id: String) {
-        KeyStore.forget(id)
+        KeyStore.forget(LiveChoice.keyName(id))
+        refreshKeys()
         set(.none, for: id)
+        if model.services.first(where: { $0.id == model.settings.live })?.isReady != true { (model.settings.live, model.settings.talksLive) = ("off", false) }
         if model.settings.mouth.rawValue == id { model.settings.mouth = model.isHere("kokoro") ? .kokoro : .mac }
         if model.settings.brain == id, let other = model.services.first(where: { $0.job == .brain && $0.isReady }) { model.settings.brain = other.id }
     }

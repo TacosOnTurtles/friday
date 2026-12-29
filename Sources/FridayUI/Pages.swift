@@ -34,6 +34,19 @@ struct LearnedPage: View {
 
 // MARK: Activity
 
+extension Entry {
+    /// Which of the ways was used, in two words.
+    var shownWay: String {
+        guard usedAI else { return ", no AI" }
+        return switch way {
+        case .live: ", live"
+        case .steps: ", step by step"
+        case .once: ", asked once"
+        case .memory, nil: ""
+        }
+    }
+}
+
 struct ActivityPage: View {
     @Environment(\.theme) private var theme
     let model: AppModel
@@ -76,7 +89,7 @@ struct ActivityPage: View {
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 3) {
                 Text(entry.date.formatted(date: .omitted, time: .shortened)).font(.note).foregroundStyle(theme.quiet)
-                Text("\(entry.seconds.formatted(.number.precision(.fractionLength(1)))) s\(entry.usedAI ? "" : ", no AI")").font(.system(size: 11.5).monospacedDigit()).foregroundStyle(theme.faint)
+                Text("\(entry.seconds.formatted(.number.precision(.fractionLength(1)))) s\(entry.shownWay)").font(.system(size: 11.5).monospacedDigit()).foregroundStyle(theme.faint)
             }
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
@@ -356,7 +369,7 @@ struct VoicePage: View {
     @Bindable var model: AppModel
 
     var body: some View {
-        Scroller(name: "Voice", about: "Hearing and speaking happen on this Mac, unless you pick a voice service.") {
+        Scroller(name: "Voice", about: "Hearing and speaking happen on this Mac, unless you pick a voice service or live talk.") {
             Part("Hearing you") {
                 SwitchRow("Listen for \u{201C}Hey Friday\u{201D}", "\u{201C}Hello Friday\u{201D} works too. The day Friday is ignored. Off: the microphone opens only while you hold \(model.settings.talkKey.text).", isOn: $model.settings.heyFriday)
                 if model.settings.heyFriday { SwitchRow("Keep listening after an answer", "For 10 seconds you can go on without its name: \u{201C}and tomorrow?\u{201D} Say \u{201C}thanks\u{201D} to end it. It works after spoken requests.", isOn: $model.settings.talksOn) }
@@ -514,6 +527,15 @@ struct BrainPage: View {
     var body: some View {
         Scroller(name: "Brain and keys", about: "The brain writes the plan. It never presses anything itself: Friday does, and checks each step.") {
             ServiceList(name: "Brain", services: model.services.filter { $0.job == .brain }, picked: model.settings.brain, model: model) { model.settings.brain = $0 }
+            ServiceList(name: "Live connection, for apps Friday doesn't know", services: model.services.filter { $0.job == .live }, picked: model.settings.live, model: model) { id in
+                model.settings.live = id
+                if id == "off" { model.settings.talksLive = false }
+            }
+            if let live = model.live {
+                Part("Live talk", note: "Friday still does every task itself, from your own words, and asks before it sends.") {
+                    SwitchRow("Talk live, and talk over it", "After \u{201C}Hey Friday\u{201D} or \(model.settings.talkKey.text), your voice goes to \(live.name.replacingOccurrences(of: " live", with: "")) until you say thanks or are quiet for 20 seconds. You pay them while it is open.", isOn: $model.settings.talksLive)
+                }
+            }
             ServiceList(name: "Voice services", services: model.services.filter { $0.job == .voice }, picked: model.settings.mouth.rawValue, model: model) { id in
                 if let mouth = Settings.Mouth(rawValue: id) { model.settings.mouth = mouth }
             }
@@ -703,8 +725,12 @@ struct PrivacyPage: View {
             Card(padding: 20) {
                 VStack(alignment: .leading, spacing: 16) {
                     side("Goes to \(brain?.name ?? "the AI")", "arrow.up.right", theme.warn, ["Your words, and the date", "Names of an app's own buttons and boxes", "What you two said in the last 10 minutes"] + (model.permissions[.screen] == true ? ["One picture of a window when it is stuck, with private things covered"] : []))
+                    if let live = model.live {
+                        Hairline().padding(.leading, -16)
+                        side("Goes to \(live.name)", "arrow.up.right", theme.warn, ["The same as above, in an app Friday doesn't know"] + (model.settings.talksLive ? ["Your voice, while you talk live", "What you two said in the last 10 minutes", "How each task ended"] : []))
+                    }
                     Hairline().padding(.leading, -16)
-                    side("Stays on this Mac", "lock.fill", theme.good, ["Your voice", "Names of people, notes and lists that you didn't say", "What is typed in a box", "Passwords", "How full your memory, battery and disk are"])
+                    side("Stays on this Mac", "lock.fill", theme.good, (model.settings.talksLive && model.live != nil ? [] : ["Your voice"]) + ["Names of people, notes and lists that you didn't say", "What is typed in a box", "Passwords", "How full your memory, battery and disk are"])
                 }
             }
             Part("Last request", note: model.lastSent == nil ? nil : "Nothing else was sent with it.") {
