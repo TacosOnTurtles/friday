@@ -24,13 +24,19 @@ public struct Star: Shape {
 }
 
 /// The colour of the star's light.
-struct Light: Equatable {
-    var r, g, b: Double
+public struct Light: Equatable, Sendable {
+    public var r, g, b: Double
 
-    static let ice = Light(r: 0.55, g: 0.80, b: 1.00)
-    static let amber = Light(r: 1.00, g: 0.76, b: 0.38)
-    static let mint = Light(r: 0.42, g: 0.95, b: 0.70)
-    static let coral = Light(r: 1.00, g: 0.47, b: 0.42)
+    public init(r: Double, g: Double, b: Double) { (self.r, self.g, self.b) = (r, g, b) }
 
-    func color(_ alpha: Double) -> Color { Color(.sRGB, red: r, green: g, blue: b, opacity: min(1, max(0, alpha))) }
+    public static let ice = Light(r: 0.55, g: 0.80, b: 1.00)
+    public static let amber = Light(r: 1.00, g: 0.76, b: 0.38)
+    public static let mint = Light(r: 0.42, g: 0.95, b: 0.70)
+    public static let coral = Light(r: 1.00, g: 0.47, b: 0.42)
+
+    public static let violet = Light(r: 0.72, g: 0.66, b: 1.00)
+    public static let rose = Light(r: 1.00, g: 0.62, b: 0.78)
+    public static let silver = Light(r: 0.86, g: 0.89, b: 0.95)
+
+    public func color(_ alpha: Double) -> Color { Color(.sRGB, red: r, green: g, blue: b, opacity: min(1, max(0, alpha))) }
 }
