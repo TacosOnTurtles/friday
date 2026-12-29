@@ -127,10 +127,10 @@ extension EnvironmentValues {
 // MARK: Type
 
 extension Font {
-    static let display = Font.system(size: 30, weight: .semibold)
-    static let pageTitle = Font.system(size: 24, weight: .semibold)
-    static let rowTitle = Font.system(size: 13.5, weight: .medium)
-    static let note = Font.system(size: 12)
+    static let display = Font.system(size: 24, weight: .semibold)
+    static let pageTitle = Font.system(size: 19, weight: .semibold)
+    static let rowTitle = Font.system(size: 13, weight: .medium)
+    static let note = Font.system(size: 11.5)
     static let label = Font.system(size: 11, weight: .semibold)
 }
 
@@ -194,7 +194,7 @@ extension View {
     func floating(_ radius: Double) -> some View { modifier(Floating(radius: radius)) }
 
     /// A quiet sheet that carries rows.
-    func sheet(_ theme: Theme, _ radius: Double = 16) -> some View {
+    func sheet(_ theme: Theme, _ radius: Double = 13) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         return background(theme.card, in: shape).overlay { shape.strokeBorder(theme.edge, lineWidth: theme.hasLitEdges ? 1 : 0.5) }
     }
@@ -220,8 +220,8 @@ struct Part<Content: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            Text(name).font(.system(size: 13, weight: .semibold)).foregroundStyle(theme.quiet).padding(.leading, 4).accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: 7) {
+            Text(name).font(.system(size: 12, weight: .semibold)).foregroundStyle(theme.quiet).padding(.leading, 4).accessibilityAddTraits(.isHeader)
             Card {
                 VStack(spacing: 0) {
                     Group(subviews: content) { rows in
@@ -239,7 +239,7 @@ struct Part<Content: View>: View {
 
 struct Hairline: View {
     @Environment(\.theme) private var theme
-    var body: some View { theme.line.frame(height: 0.5).padding(.horizontal, 16) }
+    var body: some View { theme.line.frame(height: 0.5).padding(.horizontal, 14) }
 }
 
 /// What it is on the left, how it is set on the right.
@@ -262,9 +262,9 @@ struct Row<Control: View>: View {
             Spacer(minLength: 0)
             control
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .frame(minHeight: 48)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 9)
+        .frame(minHeight: 40)
     }
 }
 
@@ -302,10 +302,10 @@ struct GlowButton: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: small ? 12.5 : 13.5, weight: .semibold))
+            .font(.system(size: small ? 12 : 13, weight: .semibold))
             .foregroundStyle(theme.onGlow)
-            .padding(.horizontal, small ? 14 : 20)
-            .frame(height: small ? 28 : 36)
+            .padding(.horizontal, small ? 12 : 17)
+            .frame(height: small ? 24 : 31)
             .background((tone ?? theme.glow).opacity(configuration.isPressed ? 0.82 : 1), in: .capsule)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
@@ -323,10 +323,10 @@ struct SoftButton: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: small ? 12.5 : 13.5, weight: .medium))
+            .font(.system(size: small ? 12 : 13, weight: .medium))
             .foregroundStyle(tone ?? theme.words)
-            .padding(.horizontal, small ? 13 : 20)
-            .frame(height: small ? 28 : 36)
+            .padding(.horizontal, small ? 11 : 17)
+            .frame(height: small ? 24 : 31)
             .background(theme.isNight ? .white.opacity(configuration.isPressed ? 0.17 : over ? 0.13 : 0.085) : .black.opacity(configuration.isPressed ? 0.12 : over ? 0.085 : 0.055), in: .capsule)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
@@ -348,8 +348,8 @@ struct Choice<Value: Hashable>: View {
         HStack(spacing: 2) {
             ForEach(options, id: \.0) { option, name in
                 Button { value = option } label: {
-                    Text(name).font(.system(size: 12.5, weight: .medium)).foregroundStyle(value == option ? theme.words : theme.quiet)
-                        .padding(.horizontal, 12).frame(height: 24)
+                    Text(name).font(.system(size: 12, weight: .medium)).foregroundStyle(value == option ? theme.words : theme.quiet)
+                        .padding(.horizontal, 10).frame(height: 21)
                         .background {
                             if value == option {
                                 Capsule().fill(theme.isNight ? .white.opacity(0.14) : .white).shadow(color: .black.opacity(0.14), radius: 2, y: 1).matchedGeometryEffect(id: "it", in: space)
@@ -361,7 +361,7 @@ struct Choice<Value: Hashable>: View {
                 .accessibilityAddTraits(value == option ? .isSelected : [])
             }
         }
-        .padding(3)
+        .padding(2)
         .background(theme.well, in: .capsule)
         .animation(calm ? nil : .spring(duration: 0.28, bounce: 0), value: value)
     }
@@ -381,8 +381,8 @@ struct Pick<Value: Hashable>: View {
                 Text(options.first { $0.0 == value }?.1 ?? "Choose")
                 Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .semibold)).foregroundStyle(theme.faint)
             }
-            .font(.system(size: 12.5, weight: .medium)).foregroundStyle(theme.words)
-            .padding(.horizontal, 12).frame(height: 28)
+            .font(.system(size: 12, weight: .medium)).foregroundStyle(theme.words)
+            .padding(.horizontal, 10).frame(height: 24)
             .background(theme.isNight ? .white.opacity(0.085) : .black.opacity(0.055), in: .capsule)
         }
         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()

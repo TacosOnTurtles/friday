@@ -7,7 +7,7 @@ import SwiftUI
 struct StarLight: View {
     let model: BarModel
     let center: CGPoint
-    var scale = 1.3
+    var scale = 0.95
 
     struct Ray { var angle, phase, size: Double }
     struct Spark { var angle, offset, speed: Double }

@@ -471,7 +471,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         popover.performClose(nil)
         model.page = page
         if window == nil {
-            let new = (isUnseen ? FarWindow.self : NSWindow.self).init(contentRect: NSRect(x: 0, y: 0, width: 980, height: 700), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+            let new = (isUnseen ? FarWindow.self : NSWindow.self).init(contentRect: NSRect(x: 0, y: 0, width: 800, height: 560), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
             new.title = "Friday"
             new.titleVisibility = .hidden
             new.titlebarAppearsTransparent = true
@@ -481,9 +481,9 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
             new.toolbarStyle = .unified
             new.isMovableByWindowBackground = true
             new.contentView = NSHostingView(rootView: MainWindow(model))
-            new.contentMinSize = NSSize(width: 860, height: 600)
+            new.contentMinSize = NSSize(width: 720, height: 500)
             new.center()
-            new.setFrameAutosaveName("Friday")
+            new.setFrameAutosaveName("Friday window")
             new.delegate = self
             new.appearance = popover.appearance
             window = new

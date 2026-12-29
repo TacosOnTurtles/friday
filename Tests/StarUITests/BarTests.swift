@@ -56,9 +56,18 @@ import Testing
 @Test @MainActor func wordsFitInTheBar() {
     let words = "Opening Maya's chat"
     let model = after(1, .working(words, proven: 1, of: 4))
-    #expect(model.size.width >= BarModel.words + BarModel.measure(words) + 30)
+    #expect(model.size.width >= BarModel.words + BarModel.measure(words) + 24)
     let long = after(1, .listening(String(repeating: "and then ", count: 40)))
     #expect(long.size.width < 480, "a long sentence doesn't run off the space it has")
+}
+
+@Test @MainActor func aLongAnswerIsShownWhole() {
+    let answer = "A black hole is a place where gravity is so strong that nothing gets out, not even light. Most form when a very big star runs out of fuel and falls in on itself."
+    let model = after(1, .thinking("what is a black hole"), .done(answer))
+    #expect(model.isPage && model.lines.last?.isPage == true)
+    #expect(model.size.height > 60 && model.size.height <= 170, "it fits in the space it has")
+    #expect(!after(1, .done("Sent to Maya")).isPage)
+    #expect(after(1, .listening("")).size.height < after(1, .thinking("hi")).size.height, "without words it is only a small star")
 }
 
 @Test @MainActor func spokenWordsAreAddedToTheSameLine() {

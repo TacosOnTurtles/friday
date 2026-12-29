@@ -68,7 +68,7 @@ final class FarWindow: NSWindow {
 /// Real windows, as the Mac draws them, but outside the screen. All of them first, and one wait for all.
 var waiting: [(name: String, window: NSWindow)] = []
 
-@MainActor func place(_ view: some View, _ name: String, _ size: CGSize = CGSize(width: 980, height: 700), night: Bool) {
+@MainActor func place(_ view: some View, _ name: String, _ size: CGSize = CGSize(width: 800, height: 560), night: Bool) {
     let spot = NSRect(x: -30000 - Double(waiting.count) * 1300, y: 0, width: size.width, height: size.height)
     // A made-up desktop behind it, for the glass to show.
     let desk = FarWindow(contentRect: spot.insetBy(dx: -40, dy: -40), styleMask: [.borderless], backing: .buffered, defer: false)
@@ -131,13 +131,13 @@ if only.first == "icon" {
     shoot(IconArt().scaleEffect(0.5).frame(width: 512, height: 512), "icon", CGSize(width: 512, height: 512), night: true)
     exit(0)
 }
-let size = CGSize(width: 960, height: 680)
+let size = CGSize(width: 800, height: 560)
 for night in [true, false] {
     for page in Page.allCases where only.isEmpty || only.contains(page.rawValue) {
         let model = made(night)
         model.page = page
         // Long pages are drawn whole.
-        shoot(MainWindow(model), page.rawValue, [.voice, .safety, .general].contains(page) ? CGSize(width: 960, height: 1080) : size, night: night)
+        shoot(MainWindow(model), page.rawValue, [.voice, .safety, .general].contains(page) ? CGSize(width: 800, height: 1000) : size, night: night)
     }
     if only.isEmpty || only.contains("working") {
         let model = made(night)

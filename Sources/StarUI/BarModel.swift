@@ -63,13 +63,14 @@ public final class BarModel {
         var heard: [Double]
         /// Seconds since it began to leave.
         var gone: Double?
+        var isPage = false
     }
 
     private(set) var lines: [Line] = []
     private(set) var width = Glide(BarModel.dot)
-    private(set) var height = Glide(BarModel.low)
+    private(set) var height = Glide(BarModel.dot)
     private(set) var starX = Glide(BarModel.dot / 2)
-    private(set) var starY = Glide(BarModel.low / 2)
+    private(set) var starY = Glide(BarModel.dot / 2)
     /// 0: no star. 1: all there.
     private(set) var star = Glide(0, response: 0.26)
     /// 0: no glass. 1: all there.
@@ -104,10 +105,14 @@ public final class BarModel {
 
     public init() {}
 
-    static let low = 40.0, dot = 40.0, words = 44.0, textSize = 14.0
-    static let quiet = 124.0
-    static let cardSize = (width: 336.0, height: 138.0)
-    static let longest = 380.0
+    // Small enough to forget: about as big as the Mac's own menu bar.
+    static let low = 30.0, dot = 22.0, words = 34.0, textSize = 12.5
+    static let quiet = 74.0
+    static let cardSize = (width: 288.0, height: 112.0)
+    static let longest = 300.0
+    /// An answer that doesn't fit on one line gets a small page.
+    static let pageWidth = 316.0, mostLines = 9
+    static var pageRoom: Double { pageWidth - words - 14 }
     /// How long the light takes to pass over the words, and to come back.
     static let sweep = 1.5
     public static let doneFor = 1.6
@@ -115,6 +120,8 @@ public final class BarModel {
     var light: Light { Light(r: red.value, g: green.value, b: blue.value) }
     /// The last question, so that it can fade out.
     var asked: BarState? { question }
+    /// An end with more to say than one line holds.
+    var isPage: Bool { state.kind >= 5 && Self.measure(state.words) > Self.longest }
     /// Nothing is left to draw.
     public var isGone: Bool { state == .hidden && star.value < 0.01 && glass.value < 0.01 }
     public var size: (width: Double, height: Double) { (width.value, height.value) }
@@ -137,8 +144,8 @@ public final class BarModel {
     private func arrive() {
         width.jump(to: Self.dot)
         starX.jump(to: Self.dot / 2)
-        height.jump(to: Self.low)
-        starY.jump(to: Self.low / 2)
+        height.jump(to: Self.dot)
+        starY.jump(to: Self.dot / 2)
         turn.jump(to: 0)
         red.jump(to: usual.r); green.jump(to: usual.g); blue.jump(to: usual.b)
         proven.jump(to: 0)
@@ -161,7 +168,7 @@ public final class BarModel {
         for i in lines.indices where lines[i].gone == nil { lines[i].gone = 0 }
         guard !words.isEmpty else { return }
         count += 1
-        lines.append(Line(id: count, words: words, heard: Array(repeating: 0, count: words.split(separator: " ").count)))
+        lines.append(Line(id: count, words: words, heard: Array(repeating: 0, count: words.split(separator: " ").count), isPage: isPage))
     }
 
     /// Where everything should end up.
@@ -174,8 +181,9 @@ public final class BarModel {
         glass.target = hidden ? 0 : 1
         card.target = state.isAsking ? 1 : 0
         stop.target = state.canStop ? 1 : 0
-        height.target = state.isAsking ? Self.cardSize.height : Self.low
-        starY.target = state.isAsking ? 26 : Self.low / 2
+        let low = state.words.isEmpty ? Self.dot : Self.low
+        height.target = state.isAsking ? Self.cardSize.height : isPage ? Self.pageHeight(state.words) : low
+        starY.target = state.isAsking ? 21 : isPage ? 18 : low / 2
         alone.target = state.words.isEmpty ? 1 : 0
         if state.isAsking {
             width.target = Self.cardSize.width
@@ -183,10 +191,12 @@ public final class BarModel {
             width.target = Self.dot
         } else if state.words.isEmpty {
             width.target = Self.quiet
+        } else if isPage {
+            width.target = Self.pageWidth
         } else {
-            width.target = Self.words + min(Self.longest, Self.measure(state.words)) + (state.canStop ? 40 : 20)
+            width.target = Self.words + min(Self.longest, Self.measure(state.words)) + (state.canStop ? 32 : 15)
         }
-        starX.target = hidden ? Self.dot / 2 : state.words.isEmpty ? Self.quiet / 2 : state.isAsking ? 27 : 24
+        starX.target = hidden ? Self.dot / 2 : state.words.isEmpty ? Self.quiet / 2 : state.isAsking ? 21 : 18
         if case .working(_, let done, let all) = state {
             proven.target = all > 0 ? Double(done) / Double(all) : 0
             edge.target = 1
@@ -237,13 +247,24 @@ public final class BarModel {
         lines.removeAll { ($0.gone ?? 0) > 0.25 }
     }
 
+    static func pageHeight(_ words: String) -> Double {
+        let frame = CTFramesetterCreateWithAttributedString(text(words))
+        let size = CTFramesetterSuggestFrameSizeWithConstraints(frame, CFRange(), nil, CGSize(width: pageRoom, height: .infinity), nil)
+        return min(size.height.rounded(.up), Double(mostLines) * line) + 22
+    }
+
+    private static let line = 16.0
+
     static func measure(_ words: String) -> Double {
+        CTLineGetTypographicBounds(CTLineCreateWithAttributedString(text(words)), nil, nil, nil).rounded(.up) + 1
+    }
+
+    private static func text(_ words: String) -> NSAttributedString {
         let traits = [kCTFontWeightTrait: 0.23] as CFDictionary
         let base = CTFontCreateUIFontForLanguage(.system, textSize, nil)!
         let look = CTFontDescriptorCreateCopyWithAttributes(
             CTFontCopyFontDescriptor(base), [kCTFontTraitsAttribute: traits] as CFDictionary)
         let font = CTFontCreateWithFontDescriptor(look, textSize, nil)
-        let text = NSAttributedString(string: words, attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font])
-        return CTLineGetTypographicBounds(CTLineCreateWithAttributedString(text), nil, nil, nil).rounded(.up) + 1
+        return NSAttributedString(string: words, attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font])
     }
 }
