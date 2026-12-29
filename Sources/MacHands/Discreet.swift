@@ -1,3 +1,5 @@
+import Foundation
+
 /// Describes a window that is full of private words without giving any of them away.
 ///
 /// Words are shown only if every one of them is on a short list of words that apps put
@@ -12,6 +14,8 @@ enum Discreet {
         "play", "plus", "profile", "read", "record", "recording", "reply", "row", "scroll", "search", "section", "select", "send", "settings", "share", "show", "sidebar", "star", "starred",
         "start", "status", "sticker", "stickers", "tab", "table", "text", "the", "title", "to", "toggle", "toolbar", "type", "unread", "updates", "video", "view", "voice",
         "whatsapp", "whats", "window", "with", "you", "your", "ax", "ui", "id", "identifier", "wa",
+        "archive", "at", "bubble", "in", "is", "last", "mention", "mentioned", "missed", "mute", "muted", "no", "not", "on", "online", "pin", "result", "results", "seen", "selected",
+        "today", "typing", "unmute", "unpin", "verified", "was", "yesterday",
     ]
 
     static func words(_ text: String) -> String {
@@ -25,6 +29,15 @@ enum Discreet {
         let parts = split.split { !$0.isLetter && !$0.isNumber }.map { $0.lowercased() }
         if !parts.isEmpty, parts.allSatisfy(harmless.contains) { return "\"" + text.filter { $0.isASCII && !$0.isNewline } + "\"" }
         return "(\(text.count) letters, \(parts.count) words, \(text.filter { $0 == "," }.count) commas)"
+    }
+
+    /// What an app adds after a name: the part after each comma, if it is all harmless. Numbers become N.
+    static func endings(_ label: String) -> String {
+        label.components(separatedBy: ", ").dropFirst().map { part in
+            let words = part.split { !$0.isLetter && !$0.isNumber }.map { $0.lowercased() }
+            guard !words.isEmpty, words.allSatisfy({ harmless.contains($0) || $0.allSatisfy(\.isNumber) }) else { return "?" }
+            return words.map { $0.allSatisfy(\.isNumber) ? "N" : $0 }.joined(separator: " ")
+        }.joined(separator: ", ")
     }
 
     /// `about` is asked for each thing, and told whether it is a box to type in.

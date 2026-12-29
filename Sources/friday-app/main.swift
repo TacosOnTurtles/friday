@@ -331,6 +331,14 @@ func lookAt(_ place: Place) async {
     } catch { print("I couldn't read it: \(error)") }
 }
 
+/// The second look at WhatsApp: presses Search, and types only in the chat with yourself.
+func trySearch() async {
+    let task = Task.detached { await Place.whatsapp.hands(signal).tryWhatsApp() }
+    let about = await task.value
+    try? about.write(to: lastSent.deletingLastPathComponent().appending(path: "whatsapp-search.txt"), atomically: true, encoding: .utf8)
+    print(about)
+}
+
 let calculatorWindow = lastSent.deletingLastPathComponent().appending(path: "calculator-window.txt")
 
 /// Writes down how the real Calculator is built, without pressing or bringing it to the front.
@@ -425,6 +433,7 @@ case "calculator": await lookAtCalculator()
 case "sums": await tenSums()
 case "notes-look": await lookAt(.notes)
 case "whatsapp-look": await lookAt(.whatsapp)
+case "whatsapp-try": await trySearch()
 case "notes-ten": await tenNotes()
 case "do": await doWhatYouSaid()
 case "whatsapp", "notes":
