@@ -37,7 +37,7 @@ func tryNotes(_ brain: any Brain) async {
     await tryAll(newNotes.map(\.say)) { place in
         let (say, wanted) = newNotes[place]
         let guide = AppGuide.meant(by: say)
-        guard guide.app == "Notes" else { return (wanted == nil, "it went to \(guide.app)") }
+        guard guide.app == "Notes" else { return (false, "it went to \(guide.app)") }
         let app = PretendNotes()
         let planner = Planner(brain: brain, guide: guide)
         let reply = try await planner.ask(planner.request(say, on: app.look())).reply

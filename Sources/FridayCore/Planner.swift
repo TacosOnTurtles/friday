@@ -94,7 +94,9 @@ extension AppGuide {
         let start = words.prefix(6)
         if start.starts(with: ["note", "down"]) || start.starts(with: ["note", "that"]) || start.starts(with: ["in", "notes"]) || start.starts(with: ["in", "my", "notes"]) { return true }
         guard let verb = start.first, ["make", "create", "add", "write", "take", "start", "new", "open", "delete", "read", "find", "change", "show"].contains(verb) else { return false }
-        // Only small words may stand between, so "send Maya a note" stays a message.
+        // "Make a shopping list note". These verbs are never about sending.
+        if ["make", "create", "take", "start", "new"].contains(verb), start.contains("note") { return true }
+        // Only small words may stand between, so "write Maya a note" stays a message.
         for word in start.dropFirst() {
             if word == "note" || word == "notes" { return true }
             guard ["me", "a", "an", "another", "new", "quick", "the", "my", "last", "short", "down"].contains(word) else { return false }
