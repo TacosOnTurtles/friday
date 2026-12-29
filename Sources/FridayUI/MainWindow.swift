@@ -68,7 +68,7 @@ private struct Sidebar: View {
         .padding(.top, 44)
         .padding(.bottom, 11)
         .frame(width: 180)
-        .floating(16)
+        .floating(16, isSide: true)
         .padding(8)
     }
 
@@ -103,18 +103,19 @@ private struct SidebarItem: View {
                     if page == .home { Star().frame(width: 13, height: 13) } else { Image(systemName: page.icon).font(.system(size: 12, weight: .medium)) }
                 }
                 .frame(width: 18)
-                .foregroundStyle(isHere ? theme.glow : theme.quiet)
-                Text(page.name).font(.system(size: 12.5, weight: isHere ? .semibold : .medium)).foregroundStyle(isHere ? theme.words : theme.words.opacity(0.8))
+                .foregroundStyle(isHere ? theme.pickedIcon : over ? theme.glow : theme.quiet)
+                Text(page.name).font(.system(size: 12.5, weight: isHere ? .semibold : .medium)).foregroundStyle(isHere ? theme.onPicked : theme.words.opacity(over ? 1 : 0.85))
                 Spacer(minLength: 0)
                 if needsYou { Circle().fill(theme.warn).frame(width: 7, height: 7).accessibilityLabel("Needs you") }
             }
             .padding(.horizontal, 8)
             .frame(height: 26)
-            .background(isHere ? AnyShapeStyle(theme.isNight ? .white.opacity(0.11) : .black.opacity(0.07)) : AnyShapeStyle(over ? theme.hover : .clear), in: .rect(cornerRadius: 8, style: .continuous))
+            .background(isHere ? theme.picked : over ? theme.hover : .clear, in: .rect(cornerRadius: 8, style: .continuous))
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .onHover { over = $0 }
+        .animation(.easeOut(duration: 0.12), value: over)
         .accessibilityAddTraits(isHere ? .isSelected : [])
     }
 }

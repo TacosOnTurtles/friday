@@ -40,6 +40,7 @@ app.setActivationPolicy(.prohibited)
         .init(id: "google", name: "Google Gemini", about: "With your own key", job: .brain, sends: "Your words and the names of buttons go to Google.", needsKey: true, hasKey: false),
         .init(id: "elevenLabs", name: "ElevenLabs", about: "Lifelike voices, with your own key", job: .voice, sends: "What Friday says goes to ElevenLabs.", needsKey: true, hasKey: false),
     ]
+    if CommandLine.arguments.contains("answer") { (model.said, model.answer) = ("Why is the sky blue?", "Sunlight is a mix of all colours. The air scatters the short blue waves much more than the long red ones, so blue light reaches your eyes from every side.") }
     model.voices = [("af_heart", "Heart", "Warm, American"), ("af_bella", "Bella", "Bright, American"), ("am_michael", "Michael", "Calm, American"), ("am_fenrir", "Fenrir", "Deep, American"), ("bf_emma", "Emma", "Clear, British"), ("bm_george", "George", "Steady, British")]
     model.speechReady = 1
     model.playing = nil
@@ -119,10 +120,10 @@ if CommandLine.arguments.contains("themes") {
         model.page = page
         place(MainWindow(model), "theme-\(palette.rawValue)-\(glass ? "glass" : "solid")-\(night ? "night" : "day")-\(page.rawValue)", night: night)
     }
-    one(.midnight, true, false, .home); one(.midnight, true, true, .home); one(.midnight, false, true, .home); one(.midnight, true, false, .general)
-    one(.carbon, true, false, .home); one(.carbon, true, true, .voice); one(.lavender, true, false, .home); one(.lavender, false, false, .general)
-    one(.lavender, true, true, .general); one(.purple, true, false, .home); one(.purple, true, true, .home); one(.indigo, true, false, .usage)
-    one(.ocean, true, true, .home); one(.rose, false, true, .home); one(.sand, false, false, .home); one(.sand, true, false, .brain)
+    one(.midnight, true, false, .home); one(.midnight, true, true, .home); one(.midnight, false, false, .home); one(.midnight, true, false, .general)
+    one(.carbon, true, false, .home); one(.carbon, true, true, .voice); one(.lavender, false, false, .home); one(.lavender, false, false, .general)
+    one(.indigo, true, false, .home); one(.purple, true, false, .home); one(.purple, true, true, .home); one(.indigo, false, true, .home)
+    one(.ocean, true, true, .home); one(.rose, false, true, .home); one(.sand, false, false, .home); one(.ocean, false, false, .brain)
     takeAll()
 }
 let only = CommandLine.arguments.dropFirst()

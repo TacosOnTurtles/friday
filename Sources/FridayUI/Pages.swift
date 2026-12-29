@@ -267,6 +267,7 @@ private struct LookCard: View {
     var height = 78.0
     let isOn: Bool
     let pick: () -> Void
+    @State private var over = false
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -278,12 +279,12 @@ private struct LookCard: View {
                 }
                 .frame(height: height).clipShape(shape)
                 .overlay { shape.strokeBorder(theme.line, lineWidth: 0.5) }
-                .overlay { shape.inset(by: -3.5).stroke(isOn ? theme.glow : .clear, lineWidth: 2) }
+                .overlay { shape.inset(by: -3.5).stroke(isOn ? theme.glow : over ? theme.glow.opacity(0.4) : .clear, lineWidth: 2) }
                 Text(name).font(.system(size: 12, weight: isOn ? .semibold : .medium)).foregroundStyle(isOn ? theme.words : theme.quiet)
             }
             .contentShape(.rect)
         }
-        .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
+        .buttonStyle(.plain).onHover { over = $0 }.accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
     private func small(_ look: Theme) -> some View {
@@ -295,9 +296,9 @@ private struct LookCard: View {
             look.ground.opacity(look.isGlass ? 0.55 : 1)
             RadialGradient(colors: [look.light.color(look.isNight ? 0.42 : 0.6), .clear], center: .init(x: 0.62, y: 0.3), startRadius: 0, endRadius: 70)
             HStack(spacing: 0) {
-                VStack(alignment: .leading, spacing: 4.5) { ForEach(0..<4, id: \.self) { place in Capsule().fill(place == 0 ? look.glow : look.faint.opacity(0.45)).frame(width: place == 2 ? 13 : 18, height: 2.5) } }
+                VStack(alignment: .leading, spacing: 4.5) { ForEach(0..<4, id: \.self) { place in Capsule().fill(place == 0 ? look.picked : look.faint.opacity(0.45)).frame(width: place == 2 ? 13 : 18, height: place == 0 ? 4.5 : 2.5) } }
                     .padding(7).frame(width: 33).frame(maxHeight: .infinity, alignment: .top)
-                    .background(look.isNight ? .white.opacity(look.isGlass ? 0.16 : 0.07) : .white.opacity(look.isGlass ? 0.5 : 0.85), in: .rect(cornerRadius: 7, style: .continuous))
+                    .background(look.side.opacity(look.isGlass ? 0.7 : 1), in: .rect(cornerRadius: 7, style: .continuous))
                     .padding(5)
                 VStack(spacing: 9) {
                     Star().fill(look.isNight ? .white : look.glow).frame(width: 15, height: 15)

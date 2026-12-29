@@ -23,7 +23,31 @@ public struct Theme: Equatable, Sendable {
     }
     var card: Color { isNight ? .white.opacity(isGlass ? 0.075 : 0.05) : .white.opacity(isGlass ? 0.55 : 0.9) }
     var well: Color { isNight ? .black.opacity(0.22) : .black.opacity(0.055) }
-    var hover: Color { isNight ? .white.opacity(0.06) : .black.opacity(0.04) }
+
+    // The three places where a theme shows its colour: the sidebar, what you point at, and what is picked.
+    // The page itself stays calm, so that words are easy to read.
+
+    /// Midnight by night keeps its original sidebar.
+    var side: Color { isNight ? (hasLitEdges ? raised(0.045) : mixed(palette == .carbon ? 0.09 : 0.17)) : mixed(palette == .carbon ? 0.12 : 0.2) }
+    /// Under the pointer.
+    var hover: Color { tint(isNight ? 0.12 : 0.11) }
+    /// The place you are in.
+    var picked: Color { hasLitEdges ? light.color(0.2) : fill.opacity(isNight ? 0.85 : 1) }
+    var onPicked: Color { hasLitEdges ? words : .white }
+    var pickedIcon: Color { hasLitEdges ? glow : .white }
+    /// A quiet button, and how it answers the pointer.
+    func soft(over: Bool = false, down: Bool = false) -> Color { tint((isNight ? 0.12 : 0.1) + (down ? 0.13 : over ? 0.07 : 0)) }
+    private func tint(_ amount: Double) -> Color { isNight ? light.color(amount) : fill.opacity(amount) }
+
+    /// The ground with some of the theme's own colour in it.
+    private func mixed(_ part: Double) -> Color {
+        let base = isNight ? palette.night : palette.day
+        // By day the star's light is too pale to colour anything.
+        let most = max(light.r, light.g, light.b), least = min(light.r, light.g, light.b)
+        func full(_ value: Double) -> Double { isNight || most == least ? value * (isNight ? 1 : 0.6) : 0.25 + 0.7 * (value - least) / (most - least) }
+        func mix(_ a: Double, _ b: Double) -> Double { a + (full(b) - a) * part }
+        return Light(r: mix(base.r, light.r), g: mix(base.g, light.g), b: mix(base.b, light.b)).color(1)
+    }
     var line: Color { isNight ? .white.opacity(isGlass ? 0.11 : 0.075) : .black.opacity(0.075) }
     private var ink: Color { Color(.sRGB, red: palette.night.r * 0.9, green: palette.night.g * 0.9, blue: palette.night.b * 0.9) }
     var words: Color { isNight ? .white.opacity(0.95) : ink }
@@ -51,7 +75,7 @@ public struct Theme: Equatable, Sendable {
     private func deep(_ light: Light, _ limit: Double) -> Color {
         // By day the same hue, full and dark enough to read on white.
         let most = max(light.r, light.g, light.b), least = min(light.r, light.g, light.b)
-        let fade = most == least ? 0 : max(0, least / most - (1 - least / most) * 0.8)
+        let fade = most == least ? 0 : max(0.26, least / most - (1 - least / most) * 0.8)
         func part(_ value: Double) -> Double { most == least ? 0.9 : fade + (value - least) / (most - least) * (1 - fade) }
         var (r, g, b) = (part(light.r), part(light.g), part(light.b))
         while 0.2126 * pow(r, 2.2) + 0.7152 * pow(g, 2.2) + 0.0722 * pow(b, 2.2) > limit { r *= 0.97; g *= 0.97; b *= 0.97 }
@@ -104,12 +128,12 @@ public enum Palette: String, Codable, CaseIterable, Identifiable, Sendable {
         switch self {
         case .midnight: Light(r: 0.945, g: 0.957, b: 0.976)
         case .carbon: Light(r: 0.945, g: 0.945, b: 0.950)
-        case .lavender: Light(r: 0.938, g: 0.922, b: 0.985)
-        case .purple: Light(r: 0.948, g: 0.912, b: 0.988)
-        case .indigo: Light(r: 0.918, g: 0.926, b: 0.990)
-        case .ocean: Light(r: 0.905, g: 0.957, b: 0.968)
-        case .rose: Light(r: 0.985, g: 0.930, b: 0.950)
-        case .sand: Light(r: 0.966, g: 0.948, b: 0.920)
+        case .lavender: Light(r: 0.918, g: 0.896, b: 0.985)
+        case .purple: Light(r: 0.936, g: 0.882, b: 0.988)
+        case .indigo: Light(r: 0.886, g: 0.900, b: 0.992)
+        case .ocean: Light(r: 0.868, g: 0.945, b: 0.960)
+        case .rose: Light(r: 0.985, g: 0.902, b: 0.930)
+        case .sand: Light(r: 0.960, g: 0.930, b: 0.884)
         }
     }
 }
@@ -176,14 +200,17 @@ struct Behind: NSViewRepresentable {
 private struct Floating: ViewModifier {
     @Environment(\.theme) private var theme
     let radius: Double
+    var isSide = false
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         if theme.isGlass, #available(macOS 26, *) {
-            content.glassEffect(.regular.tint(theme.ground.opacity(theme.isNight ? 0.5 : 0.2)), in: shape)
+            // The Mac takes the tint out of glass in a window you aren't using, so the sidebar has its colour on top.
+            content.background { if isSide { shape.fill(theme.side.opacity(theme.isNight ? 0.6 : 0.62)) } }
+                .glassEffect(.regular.tint(theme.ground.opacity(theme.isNight ? 0.5 : 0.2)), in: shape)
         } else {
             content
-                .background { if theme.isGlass { shape.fill(.ultraThinMaterial) } else { shape.fill(theme.isNight ? theme.raised(0.045) : theme.raised(0.75)) } }
+                .background { if theme.isGlass { shape.fill(.ultraThinMaterial); if isSide { shape.fill(theme.side.opacity(0.5)) } } else { shape.fill(isSide ? theme.side : theme.isNight ? theme.raised(0.045) : theme.raised(0.75)) } }
                 .overlay { shape.strokeBorder(theme.edge, lineWidth: theme.isNight ? 1 : 0.5) }
                 .shadow(color: .black.opacity(theme.isNight ? 0.28 : 0.08), radius: 14, y: 5)
         }
@@ -191,7 +218,7 @@ private struct Floating: ViewModifier {
 }
 
 extension View {
-    func floating(_ radius: Double) -> some View { modifier(Floating(radius: radius)) }
+    func floating(_ radius: Double, isSide: Bool = false) -> some View { modifier(Floating(radius: radius, isSide: isSide)) }
 
     /// A quiet sheet that carries rows.
     func sheet(_ theme: Theme, _ radius: Double = 13) -> some View {
@@ -327,7 +354,7 @@ struct SoftButton: ButtonStyle {
             .foregroundStyle(tone ?? theme.words)
             .padding(.horizontal, small ? 11 : 17)
             .frame(height: small ? 24 : 31)
-            .background(theme.isNight ? .white.opacity(configuration.isPressed ? 0.17 : over ? 0.13 : 0.085) : .black.opacity(configuration.isPressed ? 0.12 : over ? 0.085 : 0.055), in: .capsule)
+            .background(theme.soft(over: over, down: configuration.isPressed), in: .capsule)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
             .opacity(isEnabled ? 1 : 0.4)
@@ -352,7 +379,7 @@ struct Choice<Value: Hashable>: View {
                         .padding(.horizontal, 10).frame(height: 21)
                         .background {
                             if value == option {
-                                Capsule().fill(theme.isNight ? .white.opacity(0.14) : .white).shadow(color: .black.opacity(0.14), radius: 2, y: 1).matchedGeometryEffect(id: "it", in: space)
+                                Capsule().fill(theme.isNight ? theme.light.color(0.24) : .white).shadow(color: .black.opacity(0.14), radius: 2, y: 1).matchedGeometryEffect(id: "it", in: space)
                             }
                         }
                         .contentShape(.capsule)
@@ -372,6 +399,7 @@ struct Pick<Value: Hashable>: View {
     @Environment(\.theme) private var theme
     let options: [(Value, String)]
     @Binding var value: Value
+    @State private var over = false
 
     var body: some View {
         Menu {
@@ -383,7 +411,8 @@ struct Pick<Value: Hashable>: View {
             }
             .font(.system(size: 12, weight: .medium)).foregroundStyle(theme.words)
             .padding(.horizontal, 10).frame(height: 24)
-            .background(theme.isNight ? .white.opacity(0.085) : .black.opacity(0.055), in: .capsule)
+            .background(theme.soft(over: over), in: .capsule)
+            .onHover { over = $0 }
         }
         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
     }
