@@ -38,15 +38,15 @@ enum NotesWindow {
     }
 
     /// How the window is built, without a word of what is in your notes. Only buttons outside them are named.
-    static func outline<Handle>(_ node: Node<Handle>, depth: Int = 0) -> String {
+    static func outline<Handle>(_ node: Node<Handle>, depth: Int = 0, about: (Handle) -> String = { _ in "" }) -> String {
         let space = String(repeating: "  ", count: depth)
         if ["AXRow", "AXCell", "AXTextArea"].contains(node.role) {
-            return "\(space)\(node.role) label: \(node.label.count) letters, value: \(node.value.map { "\($0.count) letters" } ?? "none")"
+            return "\(space)\(node.role) label: \(node.label.count) letters, value: \(node.value.map { "\($0.count) letters" } ?? "none") \(node.role == "AXTextArea" ? about(node.handle) : "")"
         }
         var line = space + node.role
         if isButton(node) || node.role == "AXToolbar" || node.subrole == "AXSearchField" {
             line += " title=\(node.title.debugDescription) label=\(node.label.debugDescription) help=\(node.help.debugDescription)"
         }
-        return ([line] + node.children.map { outline($0, depth: depth + 1) }).joined(separator: "\n")
+        return ([line] + node.children.map { outline($0, depth: depth + 1, about: about) }).joined(separator: "\n")
     }
 }

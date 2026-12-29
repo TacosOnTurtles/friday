@@ -295,9 +295,14 @@ func askTheAI(_ said: String, _ place: Place, _ hands: AppHands, _ tasks: SavedT
 
 /// Writes 10 new notes with the real app. No AI, so only the hands and eyes are tested.
 func tenNotes() async {
+    guard rest.first != "one" else { return await tenNotes(1) }
+    await tenNotes(10)
+}
+
+func tenNotes(_ count: Int) async {
     let ends = ["Buy milk and eggs", "Call the bank at 3", "It's \"done\"", "Café, naïve, Zoë", "नमस्ते", "50% off / 2 for 1", "Ideas: one, two, three", "🎂 on Friday", "teh quick brwon fox", "A longer note, to see that nothing is lost when there is more than one line of words in the window"]
     var right = 0
-    for (place, end) in ends.enumerated() {
+    for (place, end) in ends.prefix(count).enumerated() {
         let text = "Friday test \(place + 1). \(end)"
         let quote = Step.type(field: "Note", text: text).description.dropFirst("type field \"Note\" ".count)
         let lines = "open \"Notes\"\nsee button \"New Note\"\npress button \"New Note\"\nsee field \"Note\" = \"\"\ntype field \"Note\" \(quote)\nsee field \"Note\" = \(quote)\ndone \"ok\""
@@ -310,7 +315,7 @@ func tenNotes() async {
         print("  ✓ \(text)  (\(seconds(since: start)))")
         right += 1
     }
-    print("\n\(right) of \(ends.count) notes hold exactly the right words.")
+    print("\n\(right) of \(count) notes hold exactly the right words.")
 }
 
 /// Writes down how the Notes window is built. Your notes are left out.

@@ -101,7 +101,7 @@ public final class AppHands {
                 try await Task.sleep(for: .milliseconds(500))
                 var left = 3000
                 let node = try window.node(&left)
-                return app.bundleID == AllowedApp.notes.bundleID ? NotesWindow.outline(node) : node.outline()
+                return app.bundleID == AllowedApp.notes.bundleID ? NotesWindow.outline(node) { $0.aboutItsWords() } : node.outline()
             }
             try await Task.sleep(for: .milliseconds(300))
         }
