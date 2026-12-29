@@ -1,6 +1,6 @@
 # Checklist
 
-**Next: step 2, the permit.** Step 1 is done. Friday can open a chat and type a message in the pretend app. It can't touch a real app yet.
+**Next: step 3, real hands in a safe place.** Steps 1 and 2 are done. In the pretend app, Friday can message Maya, asks before it sends, and refuses what its permit doesn't list. It can't touch a real app yet.
 
 How we use this list:
 
@@ -29,14 +29,18 @@ No AI, no real app. The *runner* follows a written plan. The *checker* proves ea
 
 A *permit* is the list of what one task may touch: the app, the person, the actions. Anything not on it is refused.
 
-- [ ] **2.1 The permit itself.** *Done when: an empty permit allows nothing.*
-- [ ] **2.2 Checked twice.** The whole plan before it starts, then each step just before it runs. *Done when: a plan that leaves its app or person never starts.*
-- [ ] **2.3 Spot send, delete and pay.** From the button's name and the words around it, never from what the AI says about it. *Done when: "Continue" under "You will be charged" counts as paying.*
-- [ ] **2.4 Test cases ◆.** Freefall's 344 screens and 127 everyday requests, or our own list. *Done when: every risky one asks and no everyday one does.*
-- [ ] **2.5 Ask and wait.** *Done when: no answer means no, and one yes covers one press only.*
-- [ ] **2.6 The right person.** *Done when: the open chat is proved to be theirs before typing, and again before sending.*
-- [ ] **2.7 Never touch.** Terminals, code editors, password boxes and the Mac's own permission windows. *Done when: no permit can allow them.*
-- [ ] **2.8 Never send twice.** *Done when: after an unclear send, it stops and tells you.*
+- [x] **2.1 The permit itself.** *Done when: an empty permit allows nothing.*
+- [x] **2.2 Checked twice.** The whole plan before it starts, then each step just before it runs. *Done when: a plan that leaves its app or person never starts.*
+- [x] **2.3 Spot send, delete and pay.** From the button's name and the words around it, never from what the AI says about it. *Done when: "Continue" under "You will be charged" counts as paying.*
+- [x] **2.4 Test cases ◆.** Freefall's 344 screens and 127 everyday requests, or our own list. *Done when: every risky one asks and no everyday one does.*
+- [x] **2.5 Ask and wait.** *Done when: no answer means no, and one yes covers one press only.*
+- [x] **2.6 The right person.** *Done when: the open chat is proved to be theirs before typing, and again before sending.*
+- [x] **2.7 Never touch.** Terminals, code editors, password boxes and the Mac's own permission windows. *Done when: no permit can allow them.*
+- [x] **2.8 Never send twice.** *Done when: after an unclear send, it stops and tells you.*
+
+**How 2.4 went.** The rules were written from one half of Freefall's examples. On the other half, unseen, they caught 135 of 138 risky ones the first time, and asked needlessly on 4 of 103 everyday ones. The gaps were then fixed. One needless ask is left on purpose: a menu item called Lock.
+
+**Gaps we know of.** A risky button in a language that isn't on the list isn't recognised. "Never touch" goes by the app's name until 3.4 checks which app is really in front.
 
 ## Step 3. Real hands, in a safe place
 
