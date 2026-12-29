@@ -20,6 +20,13 @@ public struct Target: Equatable, Sendable {
     }
 }
 
+/// A question about the screen. Checking never changes anything.
+public enum Check: Equatable, Sendable {
+    /// It is there. With a value, it also holds exactly that.
+    case see(Target, value: String?)
+    case gone(Target)
+}
+
 public enum Step: Equatable, Sendable {
     public enum Key: String, CaseIterable, Sendable {
         case enter = "Return"
@@ -35,25 +42,19 @@ public enum Step: Equatable, Sendable {
     case ask(String)
     case confirm(String)
     case done(String)
-
-    /// Checks. They only look.
-    case see(Target, value: String?)
-    case gone(Target)
+    case check(Check)
 }
 
 extension Step {
     var isCheck: Bool {
-        switch self {
-        case .see, .gone: true
-        case .open, .press, .maybePress, .type, .key, .ask, .confirm, .done: false
-        }
+        if case .check = self { true } else { false }
     }
 
     /// Whether it does something to the app, so its result must be checked.
     var changesSomething: Bool {
         switch self {
         case .open, .press, .maybePress, .type, .key: true
-        case .ask, .confirm, .done, .see, .gone: false
+        case .ask, .confirm, .done, .check: false
         }
     }
 }
@@ -74,6 +75,14 @@ extension Step: CustomStringConvertible {
         case .ask(let question): "ask \(quoted(question))"
         case .confirm(let what): "confirm \(quoted(what))"
         case .done(let summary): "done \(quoted(summary))"
+        case .check(let check): check.description
+        }
+    }
+}
+
+extension Check: CustomStringConvertible {
+    public var description: String {
+        switch self {
         case .see(let target, let value?): "see \(target) = \(quoted(value))"
         case .see(let target, nil): "see \(target)"
         case .gone(let target): "gone \(target)"

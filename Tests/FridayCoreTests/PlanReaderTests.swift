@@ -32,17 +32,17 @@ private let everyStep = #"""
     let plan = try Plan(reading: everyStep)
     #expect(plan.lines.map(\.step) == [
         .open(app: "Chat"),
-        .see(Target(.field, "Search"), value: ""),
+        .check(.see(Target(.field, "Search"), value: "")),
         .maybePress(Target(.button, "Not now")),
-        .gone(Target(.button, "Not now")),
+        .check(.gone(Target(.button, "Not now"))),
         .press(Target(.row, "Maya")),
-        .see(Target(.title, "Maya"), value: nil),
+        .check(.see(Target(.title, "Maya"), value: nil)),
         .type(field: "Message", text: #"She said "hi" \o/ 👋"#),
-        .see(Target(.field, "Message"), value: #"She said "hi" \o/ 👋"#),
+        .check(.see(Target(.field, "Message"), value: #"She said "hi" \o/ 👋"#)),
         .ask("Send it now?"),
         .confirm("Send this to Maya"),
         .key(.enter),
-        .see(Target(.field, "Message"), value: ""),
+        .check(.see(Target(.field, "Message"), value: "")),
         .done("Sent to Maya"),
     ])
 }
@@ -54,7 +54,7 @@ private let everyStep = #"""
 
 @Test func anyNameOnTheScreenCanBeWrittenInAPlan() throws {
     for name in ["a\nb", "tab\there", #"back\slash"#, "\u{2028}", "\u{7}", #"" = "x"#, "माया", "👩‍👩‍👧"] {
-        let step = Step.see(Target(.row, "x" + name), value: name)
+        let step = Step.check(.see(Target(.row, "x" + name), value: name))
         #expect(try Plan(reading: "\(step)\ndone \"ok\"").lines.first?.step == step)
     }
 }

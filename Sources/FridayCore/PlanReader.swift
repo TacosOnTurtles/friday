@@ -110,11 +110,11 @@ private func readStep(_ line: Substring) throws(BadLine) -> Step {
     case (.word("see"), let rest):
         let form = #"see KIND "name", or see KIND "name" = "value""#
         if rest.count == 4, rest[2] == .equals, case .quote(let value) = rest[3] {
-            return .see(try target(Array(rest.prefix(2)), form: form), value: value)
+            return .check(.see(try target(Array(rest.prefix(2)), form: form), value: value))
         }
-        return .see(try target(rest, form: form), value: nil)
+        return .check(.see(try target(rest, form: form), value: nil))
     case (.word("gone"), let rest):
-        return .gone(try target(rest, form: #"gone KIND "name""#))
+        return .check(.gone(try target(rest, form: #"gone KIND "name""#)))
     case (.word(let word), _):
         throw BadLine(reason: "unknown step \(quoted(word))")
     default:
