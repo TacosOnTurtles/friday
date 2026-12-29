@@ -59,7 +59,8 @@ Checks:
 What the study of Freefall changed:
 
 - **Every step that changes something is followed by its check.** The runner waits for the check to come true, up to a time limit. There is no "wait 2 seconds".
-- **Scrolling and searching are the runner's job.** The plan names the chat, and the runner looks on screen, then scrolls, then searches.
+- **Scrolling and searching are the runner's job.** The plan names the chat, and the runner looks on screen, then searches, then scrolls. Search comes first because it covers the whole list quickly, and shows a second match that is out of sight.
+- **Friday types only in a place the plan has checked.** If a chat is open and the plan didn't check its title, it stops. It also stops if the box already has something in it.
 - **Two matches always stop.** The runner asks which one, and never picks.
 - **The parts that change are blanks**, such as the person and the message, so a saved plan works for someone else.
 - **The whole plan is read and checked before the first step runs.** It must end with `done`, so a plan that was cut off never starts.

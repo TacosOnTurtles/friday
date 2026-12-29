@@ -2,7 +2,7 @@
 
 A voice assistant for the Mac. You say what you want, and Friday does it in your apps.
 
-**Status: just started. Nothing works yet.**
+**Status: just started. Nothing works in real apps yet.** So far, Friday can follow a written plan in a pretend chat app.
 
 ## How it should work
 
@@ -13,6 +13,12 @@ A voice assistant for the Mac. You say what you want, and Friday does it in your
 5. It asks you before it sends, deletes or pays for anything.
 
 The design, the test results behind it and the build order are in [docs/PLAN.md](docs/PLAN.md).
+
+## Trying it
+
+    ./practice
+
+This lists some situations in the pretend chat app. Pick one to watch Friday handle it.
 
 ## Running the tests
 
