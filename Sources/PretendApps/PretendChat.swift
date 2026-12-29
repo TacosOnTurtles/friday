@@ -6,6 +6,7 @@ import FridayCore
 ///
 /// It has a search box and a chat list that shows only a few rows at a time.
 /// Opening a chat shows its title, its messages, a message box and a Send button.
+/// It can also misbehave, as real apps do: see `delay` and `ignoredPresses`.
 public final class PretendChat {
     public struct Chat: ExpressibleByStringLiteral, Sendable {
         let name: String
@@ -50,10 +51,22 @@ public final class PretendChat {
     private var chats: [Chat]
     private var firstRow = 0
     private var searchText = ""
+    /// What the list is narrowed to. When the app is slow, this lags behind the search box.
+    private var filter = ""
     private var openChat: Int?
 
     /// Every message that was sent, so a test can prove that none was.
     public private(set) var sent: [Sent] = []
+
+    /// How long the app takes to react to a press or to show search results.
+    /// Until then the old screen stays, as in a slow real app.
+    public var delay: Duration = .zero
+
+    /// How many of the next presses do nothing, with no error. Use `.max` for a dead button.
+    public var ignoredPresses = 0
+
+    private var now: Duration = .zero
+    private var waiting: [(due: Duration, change: (PretendChat) -> Void)] = []
 
     /// `chats` is the list from top to bottom. `rows` is how many fit at once.
     public init(_ chats: [Chat], rows: Int = 5) {
@@ -80,7 +93,23 @@ public final class PretendChat {
     }
 
     private var found: [Chat] {
-        searchText.isEmpty ? chats : chats.filter { $0.name.localizedCaseInsensitiveContains(searchText) }
+        filter.isEmpty ? chats : chats.filter { $0.name.localizedCaseInsensitiveContains(filter) }
+    }
+
+    // MARK: Time
+
+    /// Lets time pass. It is made-up time, so tests don't really wait.
+    public func wait(_ time: Duration) {
+        now += time
+        while let next = waiting.first, next.due <= now {
+            waiting.removeFirst()
+            next.change(self)
+        }
+    }
+
+    private func afterDelay(_ change: @escaping (PretendChat) -> Void) {
+        waiting.append((now + delay, change))
+        wait(.zero)
     }
 
     // MARK: What you can do to it
@@ -93,10 +122,14 @@ public final class PretendChat {
 
     public func press(_ id: Int) throws {
         try mustBeOnScreen(id)
+        guard ignoredPresses == 0 else {
+            ignoredPresses -= 1
+            return
+        }
         if id == Self.sendButton {
-            send()
+            afterDelay { $0.send() }
         } else if chats.contains(where: { $0.id == id }) {
-            openChat = id
+            afterDelay { $0.openChat = id }
         }
     }
 
@@ -113,7 +146,11 @@ public final class PretendChat {
         try mustBeOnScreen(id)
         if id == Self.searchBox {
             change(&searchText)
-            firstRow = 0
+            let text = searchText
+            afterDelay {
+                $0.filter = text
+                $0.firstRow = 0
+            }
         } else if id == Self.messageBox, let place = chats.firstIndex(where: { $0.id == openChat }) {
             change(&chats[place].draft)
         } else {

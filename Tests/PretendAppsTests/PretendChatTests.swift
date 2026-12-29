@@ -131,3 +131,49 @@ extension PretendChat {
     let send = try app.only(.button, "Send")
     #expect(throws: PretendChat.Refusal.notAField) { try app.type("Hi", into: send) }
 }
+
+// MARK: Misbehaving
+
+@Test func aSlowAppShowsTheOldChatUntilTimePasses() throws {
+    let app = PretendChat(["Ana", "Tom"])
+    try app.press(app.only(.row, "Ana"))
+    app.delay = .seconds(2)
+    try app.press(app.only(.row, "Tom"))
+    #expect(app.ids(.title, "Tom").isEmpty)
+    #expect(app.screen.items.contains(Item(.title, "Ana")))
+    app.wait(.seconds(1))
+    #expect(app.screen.items.contains(Item(.title, "Ana")))
+    app.wait(.seconds(1))
+    #expect(app.screen.items.contains(Item(.title, "Tom")))
+}
+
+@Test func slowSearchResultsComeAfterTheWordsInTheBox() throws {
+    let app = PretendChat(people, rows: 3)
+    app.delay = .seconds(1)
+    try app.type("maya", into: app.only(.field, "Search"))
+    #expect(app.screen.items[0].value == "maya")
+    #expect(app.rowNames == ["Ana", "Ben", "Cleo"])
+    app.wait(.seconds(1))
+    #expect(app.rowNames == ["Maya"])
+}
+
+@Test func anIgnoredPressDoesNothingAndSaysNothing() throws {
+    let app = PretendChat(["Ana", "Tom"])
+    app.ignoredPresses = 1
+    let before = app.screen
+    try app.press(app.only(.row, "Tom"))
+    #expect(app.screen == before)
+    try app.press(app.only(.row, "Tom"))
+    #expect(app.screen.items.contains(Item(.title, "Tom")))
+}
+
+@Test func aDeadSendButtonNeverSends() throws {
+    let app = PretendChat(["Tom"])
+    try app.press(app.only(.row, "Tom"))
+    try app.type("Hi", into: app.only(.field, "Message"))
+    app.ignoredPresses = .max
+    for _ in 1...3 { try app.press(app.only(.button, "Send")) }
+    app.wait(.seconds(60))
+    #expect(app.sent == [])
+    #expect(app.screen.items.first { $0.name == "Message" }?.value == "Hi")
+}
