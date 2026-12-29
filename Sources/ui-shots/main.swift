@@ -136,6 +136,25 @@ if CommandLine.arguments.contains("themes") {
     takeAll()
 }
 let only = CommandLine.arguments.dropFirst()
+if only.first == "rest" {
+    app.setActivationPolicy(.accessory)
+    func used() -> Double { var now = rusage(); getrusage(RUSAGE_SELF, &now); return Double(now.ru_utime.tv_sec + now.ru_stime.tv_sec) + Double(now.ru_utime.tv_usec + now.ru_stime.tv_usec) / 1e6 }
+    func measure(_ what: String) {
+        RunLoop.main.run(until: .now + 1)
+        let start = used()
+        RunLoop.main.run(until: .now + 5)
+        print("\(what): \(((used() - start) / 5 * 100).formatted(.number.precision(.fractionLength(1)))) % of one core")
+    }
+    let model = made(true)
+    // It counts as working, so the star moves in a window that isn't in use too.
+    model.bar = .thinking("hi")
+    place(MainWindow(model), "rest", night: true)
+    let window = waiting[0].window
+    measure("on the screen's list, visible: \(window.occlusionState.contains(.visible))")
+    window.orderOut(nil)
+    measure("closed, visible: \(window.occlusionState.contains(.visible))")
+    exit(0)
+}
 if only.first == "icon" {
     // At 512 points twice as sharp: 1024 pixels.
     shoot(IconArt().scaleEffect(0.5).frame(width: 512, height: 512), "icon", CGSize(width: 512, height: 512), night: true)

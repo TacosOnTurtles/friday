@@ -739,6 +739,8 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
             guard let self, isComing(id) else { return }
             // Once it is all here, the Mac still has to prepare it.
             set(.coming(part >= 0.995 ? nil : part), of: id)
+            // For the first set, the bar on the first screen moves too.
+            if id == "parakeet", let all = model.speechReady, all < 0.4 { model.speechReady = max(all, part * 0.4) }
         } }
         do {
             if let ears = LocalEars(rawValue: id) {
