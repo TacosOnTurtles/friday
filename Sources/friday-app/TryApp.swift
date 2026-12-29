@@ -9,9 +9,11 @@ extension FridayApp {
         Task {
             model.isSetUp = true
             @MainActor func snap(_ name: String) {
-                guard let view = window?.contentView, let map = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
-                view.cacheDisplay(in: view.bounds, to: map)
-                try? map.representation(using: .png, properties: [:])?.write(to: pictures.appending(path: "real-\(name).png"))
+                // Exactly what is on the screen. A program may look at its own windows without a permission.
+                typealias Take = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+                guard let window, let place = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") else { return }
+                guard let image = unsafeBitCast(place, to: Take.self)(.null, 8, UInt32(window.windowNumber), 1)?.takeRetainedValue() else { return }
+                try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: pictures.appending(path: "real-\(name).png"))
             }
             try? await Task.sleep(for: .seconds(1.5))
             snap("start")

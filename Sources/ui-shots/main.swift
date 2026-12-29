@@ -59,6 +59,33 @@ app.setActivationPolicy(.prohibited)
     try? map.representation(using: .png, properties: [:])?.write(to: folder.appending(path: "\(name)-\(night ? "night" : "day").png"))
 }
 
+if CommandLine.arguments.contains("change") {
+    // Going from one page to another, as you do, must show the new one.
+    let model = made(true)
+    let host = NSHostingView(rootView: MainWindow(model))
+    host.frame = CGRect(x: 0, y: 0, width: 960, height: 680)
+    let window = NSWindow(contentRect: host.frame, styleMask: CommandLine.arguments.contains("titled") ? [.titled, .closable, .resizable, .fullSizeContentView] : [.borderless], backing: .buffered, defer: false)
+    window.titlebarAppearsTransparent = true
+    window.contentView = host
+    if CommandLine.arguments.contains("front") { window.alphaValue = 0.01; window.ignoresMouseEvents = true; window.orderBack(nil) }
+    RunLoop.main.run(until: .now + 0.5)
+    model.page = .voice
+    RunLoop.main.run(until: .now + 1)
+    if CommandLine.arguments.contains("own") {
+        // What the Mac really puts on the screen. A program may look at its own windows.
+        typealias Take = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+        let take = unsafeBitCast(dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage"), to: Take.self)
+        if let image = take(.null, 8, UInt32(window.windowNumber), 1)?.takeRetainedValue() {
+            try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: folder.appending(path: "change.png"))
+            print(image.width, image.height)
+        } else { print("no picture") }
+        exit(0)
+    }
+    let map = host.bitmapImageRepForCachingDisplay(in: host.bounds)!
+    host.cacheDisplay(in: host.bounds, to: map)
+    try? map.representation(using: .png, properties: [:])?.write(to: folder.appending(path: "change.png"))
+    exit(0)
+}
 let only = CommandLine.arguments.dropFirst()
 if only.first == "icon" {
     // At 512 points twice as sharp: 1024 pixels.
