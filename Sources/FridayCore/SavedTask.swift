@@ -229,12 +229,20 @@ enum Rewording {
     /// "Tell Maya *to* call", "tell Maya *that* I'm late", "tell Maya *and* Tom hi".
     private static let firstWord: Set = [
         "to", "that", "and", "or", "if", "whether", "about", "not", "where", "what", "when", "why", "who", "whom", "whose", "which", "how",
+        // "Tell Maya my address", "text Maya back", "tell Maya in an hour hi", "wish Maya luck".
+        "my", "our", "back", "off", "out", "later", "in", "at", "on", "by", "after", "before", "everything", "nothing", "luck", "well",
         "for", "a", "an", "the", "some", "something", "ki", "ke", "aur", "कि", "और", "की",
     ]
     /// "Tell Ana *she* left *her* bag" should say "you left your bag".
     private static let anywhere: Set = [
         "she", "he", "they", "her", "him", "his", "hers", "them", "their", "theirs", "herself", "himself", "themselves",
         "then", "also", "too", "both", "everyone", "everybody", "send", "draft", "message", "tell", "reply", "forward", "delete", "open",
+        // Orders about the message: "hi in French", "but make it funny", "no wait", "and ask Ana".
+        "ask", "say", "make", "add", "translate", "actually", "wait", "instead", "politely", "nicely", "funny", "twice", "apologise", "apologize", "behalf",
+        "english", "hindi", "marathi", "french", "spanish", "german", "italian", "portuguese", "arabic", "chinese", "japanese", "urdu", "gujarati", "tamil",
+        // Things to send that aren't words.
+        "location", "address", "number", "photo", "photos", "picture", "pic", "video", "file", "link", "gif", "sticker", "emoji",
+        "money", "rupees", "rs", "dollars", "euros", "pounds",
         "whatsapp", "telegram", "slack", "signal", "imessage", "instagram", "email", "mail",
         "vo", "woh", "usko", "uska", "uski", "uske", "unko", "unka", "phir", "वो", "वह", "उसको", "उसका", "उसकी", "उनको", "फिर",
     ]
@@ -244,6 +252,8 @@ enum Rewording {
         if exact { return message.contains { "\"“”".contains($0) } }
         let words = Words(message).list
         guard let first = words.first else { return false }
+        // "Tell Maya Tom and Ana hi" may be meant for all three.
+        if words.dropFirst().first.map({ ["and", "aur"].contains($0) }) ?? false { return true }
         return Set(firstWord.map(folded)).contains(first) || !Set(anywhere.map(folded)).isDisjoint(with: words)
             || message.first.map { ",&+/:;".contains($0) } ?? false
     }

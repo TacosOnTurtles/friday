@@ -53,6 +53,8 @@ private let tell = try! learn("tell Maya I'll be late", "Maya", "I'll be late")!
     "tell Maya to call me", "tell Maya that I'm late", "tell Maya and Tom hi", "tell Ana she left her bag", "tell Maya if you can come",
     "tell Maya hi but don't send it", "tell Maya hi and then tell Tom bye", "tell Maya where I am", "tell Maya", "tell", "",
     "ask Maya are you free", "open Maya's chat", "tell Maya hi, also open Tom's chat", "draft hi to Maya", "please don't tell Maya I'm late",
+    "tell Tom hi in French", "tell Maya Tom and Ana hi", "tell Tom my address", "tell Tom it was great but make it funny", "tell Tom I'm late and ask Ana to wait",
+    "tell Tom I'll be late, no wait, I'll be early", "tell Tom back", "tell Tom in an hour hi", "tell Tom everything", "tell Tom I'm sorry politely",
 ])
 func theseAreNotRepeats(words: String) {
     let ways = tell.fillings(for: words).filter { ["Maya", "Ana", "Tom"].contains($0.who) }
@@ -62,4 +64,11 @@ func theseAreNotRepeats(words: String) {
 @Test func exactWordsInQuotesNeedNoRewording() throws {
     let quoted = try #require(try learn("text Ravi \"call me\"", "Ravi", "call me"))
     #expect(quoted.fillings(for: "text Tom \"tell her that she won\"") == [.init(who: "Tom", what: "tell her that she won")])
+}
+
+@Test(arguments: ["my location", "money", "500 rupees", "the photo", "a hug", "my number"])
+func aThingToSendIsNotAMessage(thing: String) throws {
+    let send = try #require(try learn("send good morning to Maya", "Maya", "good morning"))
+    #expect(send.fillings(for: "send \(thing) to Tom") == [])
+    #expect(send.fillings(for: "send good night to Tom") == [.init(who: "Tom", what: "good night")])
 }
