@@ -21,9 +21,14 @@ let package = Package(
         .executableTarget(name: "measure", dependencies: ["FridayCore", "PretendApps", "Brains"]),
         // Friday itself. For now it works in the practice window only.
         .executableTarget(name: "friday-app", dependencies: ["FridayCore", "MacHands", "Brains"]),
+        // The star and its bar. SwiftUI only, so an iPhone app can use it too.
+        .target(name: "StarUI"),
+        // Shows the bar with a made-up story. Not connected to Friday.
+        .executableTarget(name: "star-demo", dependencies: ["StarUI"]),
         .testTarget(name: "FridayCoreTests", dependencies: ["FridayCore", "PretendApps"], exclude: ["FreefallCases"]),
         .testTarget(name: "BrainsTests", dependencies: ["FridayCore", "Brains"]),
         .testTarget(name: "MacHandsTests", dependencies: ["FridayCore", "MacHands"]),
+        .testTarget(name: "StarUITests", dependencies: ["StarUI"]),
         .testTarget(name: "PretendAppsTests", dependencies: ["FridayCore", "PretendApps"]),
     ]
 )
