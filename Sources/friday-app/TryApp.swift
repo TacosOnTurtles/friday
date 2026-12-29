@@ -8,7 +8,7 @@ extension FridayApp {
     func tryOut(_ requests: [String], pictures: URL) {
         Task {
             model.isSetUp = true
-            func snap(_ name: String) {
+            @MainActor func snap(_ name: String) {
                 guard let view = window?.contentView, let map = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
                 view.cacheDisplay(in: view.bounds, to: map)
                 try? map.representation(using: .png, properties: [:])?.write(to: pictures.appending(path: "real-\(name).png"))
