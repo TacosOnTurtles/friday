@@ -15,12 +15,9 @@ struct Element: Hashable {
         return Element(ref: app)
     }
 
-    /// The app that gets the keyboard right now.
-    static func frontApp() -> pid_t? {
-        guard let front = try? Element(ref: AXUIElementCreateSystemWide()).element("AXFocusedApplication") else { return nil }
-        var pid: pid_t = 0
-        return AXUIElementGetPid(front.ref, &pid) == .success ? pid : nil
-    }
+    /// Whether this app is in front. The app is asked, because the Mac as a whole
+    /// (`AXFocusedApplication`) often gives no answer. No answer counts as no.
+    func isInFront() -> Bool { (try? value("AXFrontmost") as? Bool) == true }
 
     // MARK: Reading
 

@@ -206,7 +206,7 @@ public final class AppHands {
 
     private func isInFront() -> Bool {
         if case .thisProcess = home { return true }
-        return pid != nil && Element.frontApp() == pid
+        return pid.map { Element.app($0).isInFront() } ?? false
     }
 
     /// Few letters at a time, and never half of one: some letters and all emoji take several units.
