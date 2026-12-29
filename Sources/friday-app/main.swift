@@ -229,12 +229,60 @@ func seconds(since start: ContinuousClock.Instant) -> String {
     (Double((ContinuousClock.now - start) / .milliseconds(1)) / 1000).formatted(.number.precision(.fractionLength(1))) + " s"
 }
 
+// MARK: Any other app
+
+let recipesFile = tasksFile.deletingLastPathComponent().appending(path: "recipes.json")
+
+/// Works in an app nobody prepared. False if you named none.
+func exploreIfNamed(_ said: String) async -> Bool {
+    let apps = InstalledApp.all()
+    guard let name = AppName.named(in: said, among: apps.map(\.name)), let app = apps.first(where: { $0.name == name }) else { return false }
+    let prepared = [Place.calculator, .notes, .whatsapp].contains { $0.name == name }
+    if prepared { return false }
+    guard let allowed = AllowedApp.other(app) else {
+        print("I never touch \(name).")
+        return true
+    }
+    do {
+        var recipes = (try? JSONDecoder().decode(Recipes.self, from: Data(contentsOf: recipesFile))) ?? Recipes()
+        let explorer = Explorer(brain: try await brain(), app: name, said: said, ownNames: app.ownNames())
+        print("  I don't know \(name) yet, so I'll look and work it out. To stop me, move the mouse or press Esc twice.\n")
+        let known = recipes, start = ContinuousClock.now
+        var log = ""
+        watch.takeMouse()
+        let task = Task.detached {
+            await explorer.run(in: AppHands(allowed, at: app.url, stop: signal), knowing: known, sending: { sent in
+                log += sent.description + "\n"
+                try log.write(to: lastSent, atomically: true, encoding: .utf8)
+                print("  Asking \(explorer.brain.name)...")
+            }, report: { line, proof in print("  ✓ \(line.step)  (\(proof))") })
+        }
+        let result = await task.value
+        if let why = signal.why { print("\n✋ You stopped me: \(why).") }
+        switch result {
+        case .done(let summary, let recipe, let usedAI):
+            print("\nDone: \(summary)  (\(seconds(since: start))\(usedAI ? "" : ", no AI used"))")
+            if let recipe {
+                recipes.learn(recipe)
+                try JSONEncoder().encode(recipes).write(to: recipesFile, options: .atomic)
+                try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: recipesFile.path)
+                print("Next time I can do this without AI: \(recipe.shown)")
+            }
+        case .need(let question): print("\nI need to know: \(question)\nPlease say it again with that in it.")
+        case .cannot(let why): print("\nI can't do that: \(why)")
+        case .stopped(let why): print("\n✗ \(why)")
+        }
+    } catch { print("\(error)") }
+    return true
+}
+
 // MARK: Doing what you said
 
 func doWhatYouSaid() async {
     // Until the plan starts, the mouse is yours.
     watch.giveMouse()
     guard let said = rest.isEmpty ? question("What should I do?") : rest.joined(separator: " ") else { return print("Nothing to do.") }
+    if await exploreIfNamed(said) { return }
     do {
         let place = Place.meant(by: said)
         let hands = place.hands(signal)

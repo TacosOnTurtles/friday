@@ -24,7 +24,9 @@ enum WindowReader {
         var handle: Handle
     }
 
-    static func read<Handle>(_ node: Node<Handle>) -> [Found<Handle>] {
+    /// `deep` also reads the boxes and buttons inside a row. In a chat list they'd only confuse.
+    static func read<Handle>(_ node: Node<Handle>, deep: Bool = false) -> [Found<Handle>] {
+        func read(_ node: Node<Handle>) -> [Found<Handle>] { Self.read(node, deep: deep) }
         guard let kind = kind(of: node) else { return node.children.flatMap(read) }
         // The red, yellow and green buttons, and the arrows of a scroll bar, belong to the window.
         if kind == .button, windowParts.contains(node.subrole) { return [] }
@@ -35,7 +37,8 @@ enum WindowReader {
         // A box that gives no answer stays `nil`: that isn't the same as empty.
         var value = kind == .field || kind == .display ? node.value : nil
         if kind == .checkbox { value = ["1": "on", "0": "off"][node.value ?? ""] }
-        return [Found(item: Item(kind, name, value: value, focused: node.focused), handle: node.handle)]
+        let inside = deep && kind == .row ? node.children.flatMap(read).filter { $0.item.kind != .text && $0.item.kind != .title } : []
+        return [Found(item: Item(kind, name, value: value, focused: node.focused), handle: node.handle)] + inside
     }
 
     /// The kinds of things whose value is the words they hold.
