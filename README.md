@@ -14,6 +14,12 @@ A voice assistant for the Mac. You say what you want, and Friday does it in your
 
 The design, the test results behind it and the build order are in [docs/PLAN.md](docs/PLAN.md).
 
+## Running the tests
+
+    ./test
+
+It needs a Mac with Apple's Command Line Tools. The full Xcode app isn't needed.
+
 ## Credit
 
 Some of these ideas come from studying [Freefall](https://github.com/walidboulanouar/freefall) (MIT license). There is no Freefall code here. If any is added later, its license notice comes with it.
