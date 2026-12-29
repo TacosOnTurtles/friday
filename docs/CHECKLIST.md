@@ -107,12 +107,13 @@ A *permit* is the list of what one task may touch: the app, the person, the acti
 
 Each one must work 10 times out of 10 before the next.
 
-- [ ] **6.1 A harmless app,** such as Calculator. *Left: one sum in your own words, on the real one.*
+- [x] **6.1 A harmless app:** Calculator.
 
-  **How it went.** `./friday sums` did 10 of 10 sums with the real Calculator's buttons on the first try, and read each answer off its screen. About half a second each. That run used no AI. Separately, the AI's plans were right for 11 of 11 requests, on a pretend Calculator, in 3.5 to 7 seconds each. The two together haven't been tried on the real one yet.
+  **How it went.** `./friday sums` did 10 of 10 sums with the real Calculator's buttons on the first try, and read each answer off its screen. About half a second each. That run used no AI. Separately, the AI's plans were right for 11 of 11 requests, on a pretend Calculator, in 3.5 to 7 seconds each. The two together were then tried once on the real one, by you, with a sum in your own words, and it worked.
 
   **What it showed.** An app on another desktop can't be read until it is brought up. Calculator doesn't name its displays, so Friday has a small part made just for its window. Each new app may need one. Sums aren't saved for repeating yet.
 
+- [ ] **6.1b Notes, new notes only.** Friday makes a new note and types in it. It never opens, changes or deletes a note you already have. *Done when: 10 of 10 new notes hold exactly the right words.*
 - [ ] **6.2 A chat app, drafts only.** The permit blocks sending.
 - [ ] **6.3 Send to yourself.** It asks first.
 - [ ] **6.4 Send to someone else.** It asks first, and shows who and what.
