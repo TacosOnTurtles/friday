@@ -53,6 +53,8 @@ private nonisolated func tryHands(on chat: ChatWindow, plans: String) async -> B
         if !ok { wrong = true }
     }
     do {
+        // A new window puts the cursor in its search box a moment after it opens.
+        try await hands.wait(.milliseconds(500))
         let first = try await hands.look()
         print(first, "\n")
         check(first.items.contains { $0.kind == .field && $0.name == "Search" && $0.value == "" }, "it reads the search box")
