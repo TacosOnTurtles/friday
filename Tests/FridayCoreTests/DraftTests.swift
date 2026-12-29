@@ -31,11 +31,11 @@ private func run(_ app: PretendChat, _ text: String, said: String = "tell Maya o
     #expect(app.sent.isEmpty && app.drafts == [.init(to: "Maya", text: "I'll be late")])
 }
 
-@Test func inWhatsAppNothingCanBeSentEvenIfYouSayYes() async throws {
-    // The Send button is there, the words ask for sending, and every question is answered yes.
-    for way in ["press button \"Send\"", "key \"Return\""] {
+@Test func aDraftIsNeverSentAndReturnIsNeverPressed() async throws {
+    // The Send button is there, and every question is answered yes.
+    for (way, said) in [("press button \"Send\"", "draft I'll be late to Maya on WhatsApp"), ("key \"Return\"", "send Maya I'll be late on WhatsApp now")] {
         let app = whatsApp()
-        let result = try await run(app, draft.replacing("done", with: "\(way)\nsee field \"Message\" = \"\"\ndone"), said: "send Maya I'll be late on WhatsApp now")
+        let result = try await run(app, draft.replacing("done", with: "\(way)\nsee field \"Message\" = \"\"\ndone"), said: said)
         guard case .refused = result else { Issue.record("it started: \(result)"); return }
         #expect(app.sent.isEmpty && app.drafts.isEmpty)
     }
@@ -93,7 +93,7 @@ private let toYourself = draft.replacing("Maya", with: Permit.yourself).replacin
 
 private func withYou(_ others: PretendChat.Chat...) -> PretendChat {
     let app = PretendChat(others + [.init(Permit.yourself), "Maya"])
-    (app.appName, app.showsSendOnlyIn) = ("WhatsApp", Permit.yourself)
+    app.appName = "WhatsApp"
     return app
 }
 
@@ -127,4 +127,32 @@ private func withYou(_ others: PretendChat.Chat...) -> PretendChat {
     #expect(try !maySend("tell Maya on WhatsApp I'll be late"), "you didn't speak of yourself")
     let both = toYourself.replacing("done", with: "press row \"Maya\"\nsee title \"Maya\"\ndone")
     #expect(try !maySend("send myself and Maya on WhatsApp hi", both), "somebody else is in it too")
+}
+
+// MARK: To someone else
+
+private let toMaya = draft.replacing("done", with: "press button \"Send\"\nsee field \"Message\" = \"\"\nsee text \"I'll be late\"\ndone")
+
+@Test func aMessageToSomeoneShowsYouWhoAndWhatFirst() async throws {
+    let app = withYou("Tom")
+    let plan = try Plan(reading: toMaya)
+    var questions: [Question] = []
+    let result = await Runner().run(plan, permit: Permit(yourWords: "tell Maya on WhatsApp I'll be late", plan: plan, app: "WhatsApp"), in: app) {
+        questions.append($0)
+        return true
+    }
+    #expect(result == .done("Typed it."))
+    #expect(app.sent == [.init(to: "Maya", text: "I'll be late")])
+    #expect(questions.map(\.who) == ["Maya"] && questions.map(\.what) == ["I'll be late"])
+}
+
+@Test func onlyClearWordsLetItSendToSomeone() throws {
+    func maySend(_ said: String) throws -> Bool {
+        let plan = try Plan(reading: toMaya)
+        return Permit(yourWords: said, plan: plan, app: "WhatsApp").problems(with: plan).isEmpty
+    }
+    #expect(try maySend("tell Maya on WhatsApp I'll be late") && maySend("whatsapp Maya: I'll be late"))
+    #expect(try !maySend("draft to Maya on WhatsApp: I'll be late") && !maySend("whatsapp Maya I'll be late but don't send it"))
+    #expect(try !maySend("open Maya in WhatsApp"))
+    #expect(try !maySend("tell Tom on WhatsApp I'll be late"), "you never named Maya")
 }

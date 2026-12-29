@@ -138,8 +138,8 @@ private func whatsApp(box value: String? = nil, bar: [String] = ["ChatBar_VoiceM
     #expect(rows() == ["…"], "nothing yet; the whole list behind it doesn't count")
 }
 
-/// The chat with yourself needs two proofs: the name on top, and what stands over the messages.
-@Test func sendShowsOnlyInTheChatWithYourself() {
+/// Every chat needs two proofs: the name on top, and what stands over the messages.
+@Test func sendShowsOnlyWhereItIsProvenWhoseChatItIs() {
     func shown(_ title: String, over messages: String) -> [Item] {
         var window = whatsApp(box: "Hi", bar: ["ChatBar_SendButton"])
         func change(_ node: inout Node<Int>) {
@@ -152,6 +152,8 @@ private func whatsApp(box value: String? = nil, bar: [String] = ["ChatBar_VoiceM
     }
     #expect(shown("\u{200E}Sam (You)", over: "Messages in chat with \u{200E}You") == [Item(.title, Permit.yourself), Item(.button, "Send")])
     #expect(shown("Sam (You)", over: "Messages in chat with Sam (You)") == [Item(.title, "Sam (You) (not proven)")], "a group with that name")
+    #expect(shown("Maya", over: "Messages in chat with Maya") == [Item(.title, "Maya"), Item(.button, "Send")])
+    #expect(shown("Maya", over: "Messages in chat with Mark") == [Item(.title, "Maya")])
     #expect(shown("You", over: "Messages in chat with You") == [Item(.title, "You")], "a friend called You")
     #expect(shown("Myself (You)", over: "Messages in chat with Myself (You)") == [Item(.title, "Myself (You) (not proven)")])
 }

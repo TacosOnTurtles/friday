@@ -28,7 +28,8 @@ enum WhatsAppWindow {
         shown += all.filter { $0.identifier == title || $0.identifier == box || isSearch($0) }
             .compactMap { part($0, boxIsEmpty: microphone && !canSend) }
         shown = shown.map { $0.role == "AXHeading" ? titled($0, isYours: isYours(all)) : $0 }
-        if isYours(all) { shown += all.filter { $0.identifier == send }.compactMap { part($0, boxIsEmpty: false) } }
+        // Send shows only if the name on top and the one over the messages agree on whose chat this is.
+        if isProven(all) { shown += all.filter { $0.identifier == send }.compactMap { part($0, boxIsEmpty: false) } }
         return Node(handle: window.handle, role: "AXWindow", children: shown)
     }
 
@@ -37,6 +38,14 @@ enum WhatsAppWindow {
     static func isYours<Handle>(_ all: [Node<Handle>]) -> Bool {
         let titles = all.filter { $0.identifier == title }, lists = all.filter { $0.identifier == messages }
         return titles.count == 1 && lists.count == 1 && plain(titles[0].label).hasSuffix(" (You)") && plain(lists[0].label) == "Messages in chat with You"
+    }
+
+    static func isProven<Handle>(_ all: [Node<Handle>]) -> Bool {
+        if isYours(all) { return true }
+        let titles = all.filter { $0.identifier == title }, lists = all.filter { $0.identifier == messages }
+        guard titles.count == 1, lists.count == 1 else { return false }
+        let name = plain(titles[0].label)
+        return !name.isEmpty && name != "You" && !name.hasSuffix("(You)") && plain(lists[0].label) == "Messages in chat with " + name
     }
 
     private static func titled<Handle>(_ node: Node<Handle>, isYours: Bool) -> Node<Handle> {

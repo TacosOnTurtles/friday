@@ -66,7 +66,7 @@ extension Permit {
             case .key(let key):
                 if !actions.contains(.press) { no("the permit doesn't allow pressing") }
                 // Return can send. Elsewhere the screen decides, just before the press.
-                if key == .enter, Self.sendsOnlyToYourself(in: app) { no("the permit doesn't allow Return here, because it could send") }
+                if key == .enter, Self.isStrict(app) { no("the permit doesn't allow Return here, because it could send") }
             case .check(let check): place = check.place(after: place)
             case .open, .read, .ask, .done, .look: break
             }
@@ -110,6 +110,9 @@ extension Permit {
 /// What you are asked before something risky. It is made from the screen, never from the plan's words.
 public struct Question: Equatable, Sendable, CustomStringConvertible {
     public let risk: Risk?
+    /// For sending: whose chat is open and what is in its box, exactly as on the screen. Your yes is for these alone.
+    public var who: String?
+    public var what: String?
     public let description: String
 }
 
@@ -152,6 +155,11 @@ extension Permit {
         if !written.isEmpty { text += ". It says: " + written.compactMap(\.value).map(quoted).joined(separator: ", ") }
         let around = screen.items.filter { $0.kind == .text }.map(\.name)
         if risk != .send, !around.isEmpty { text += ". On the screen: " + around.prefix(3).map(quoted).joined(separator: ", ") }
-        return .ask(Question(risk: risk, description: text))
+        var question = Question(risk: risk, description: text)
+        if risk == .send {
+            question.who = screen.items.first { $0.kind == .title && sameName($0.name, place ?? "") }?.name
+            question.what = written.count == 1 ? written[0].value : nil
+        }
+        return .ask(question)
     }
 }
