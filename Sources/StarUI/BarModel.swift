@@ -90,11 +90,6 @@ public final class BarModel {
     /// How far the sparks have flown. They fly faster with a louder voice.
     private(set) var flown = 0.0
 
-    /// As if it had been there for a while, so the sparks are spread evenly from the start.
-    func warmUp() {
-        for _ in 0..<60 { step(1 / 60) }
-        flown += 12
-    }
     /// Seconds in this kind of state.
     private(set) var age = 0.0
     private var question: BarState?

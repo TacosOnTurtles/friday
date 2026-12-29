@@ -5,8 +5,9 @@ import FridayCore
 public struct ClaudeAPI: Brain {
     public let name = "your own API key"
     private let key: String
+    let model: String
 
-    public init(key: String) { self.key = key }
+    public init(key: String, model: String? = nil) { (self.key, self.model) = (key, model ?? plannerModel) }
 
     public func answer(system: String, prompt: String) async throws -> BrainAnswer { try await answer(system: system, prompt: prompt, image: nil) }
     public func answer(system: String, prompt: String, picture: Data) async throws -> BrainAnswer { try await answer(system: system, prompt: prompt, image: picture) }
@@ -20,8 +21,8 @@ public struct ClaudeAPI: Brain {
             throw BrainTrouble("I couldn't reach Claude: \(error.localizedDescription)")
         }
         var answer = try Self.read(data, status: (response as? HTTPURLResponse)?.statusCode ?? 0)
-        // Claude Opus 5.6: $4 and $20 for a million tokens.
-        answer.dollars = Double(answer.tokensIn) * 4e-6 + Double(answer.tokensOut) * 20e-6
+        // For a model that isn't in the list the price isn't known.
+        if let price = BrainModel.claude.first(where: { $0.id == model })?.price { answer.dollars = (Double(answer.tokensIn) * price.0 + Double(answer.tokensOut) * price.1) / 1e6 }
         return answer
     }
 
@@ -31,7 +32,7 @@ public struct ClaudeAPI: Brain {
             struct Block: Encodable { let type: String; var text: String?; var source: Source? }
             struct Message: Encodable { let role: String, content: [Block] }
             struct Output: Encodable { let effort: String }
-            let model: String, max_tokens: Int, system: String, messages: [Message], output_config: Output, fallbacks: String
+            let model: String, max_tokens: Int, system: String, messages: [Message], output_config: Output, fallbacks: String?
         }
         let blocks = (picture.map { [Body.Block(type: "image", source: .init(data: $0.base64EncodedString()))] } ?? []) + [Body.Block(type: "text", text: prompt)]
         var request = URLRequest(url: URL(string: "https://api.anthropic.com/v1/messages")!, timeoutInterval: 60)
@@ -39,11 +40,13 @@ public struct ClaudeAPI: Brain {
         request.setValue(key, forHTTPHeaderField: "x-api-key")
         request.setValue("2026-10-21", forHTTPHeaderField: "anthropic-version")
         // If the model wrongly declines, Claude's servers try another one in the same call.
-        request.setValue("server-side-fallback-2026-07-01", forHTTPHeaderField: "anthropic-beta")
+        // Haiku has no such help.
+        let hasFallback = !model.contains("haiku")
+        if hasFallback { request.setValue("server-side-fallback-2026-07-01", forHTTPHeaderField: "anthropic-beta") }
         request.setValue("application/json", forHTTPHeaderField: "content-type")
         request.httpBody = try JSONEncoder().encode(Body(
-            model: plannerModel, max_tokens: 4096, system: system, messages: [.init(role: "user", content: blocks)],
-            output_config: .init(effort: "low"), fallbacks: "default"))
+            model: model, max_tokens: 4096, system: system, messages: [.init(role: "user", content: blocks)],
+            output_config: .init(effort: "low"), fallbacks: hasFallback ? "default" : nil))
         return request
     }
 

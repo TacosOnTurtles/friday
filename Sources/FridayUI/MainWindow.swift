@@ -15,6 +15,7 @@ public struct MainWindow: View {
         ZStack {
             if model.isSetUp {
                 Room(from: model.page == .home ? UnitPoint(x: 0.61, y: 0.2) : UnitPoint(x: 0.61, y: -0.1), strength: model.page == .home ? 1.15 : 0.7)
+                SkyView(sky(theme)).allowsHitTesting(false).accessibilityHidden(true)
                 HStack(spacing: 0) {
                     Sidebar(model: model)
                     ZStack { page.id(model.page).transition(.opacity) }.frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -24,6 +25,7 @@ public struct MainWindow: View {
                 Welcome(model: model).transition(.opacity)
             }
         }
+        .coordinateSpace(.named("window"))
         .animation(calm ? nil : .easeOut(duration: 0.3), value: model.isSetUp)
         .frame(minWidth: 720, minHeight: 500)
         .background { if theme.isGlass { Behind() } else { theme.ground } }
@@ -32,6 +34,16 @@ public struct MainWindow: View {
         .foregroundStyle(theme.words)
         .tint(theme.glow)
         .ignoresSafeArea()
+    }
+
+    private func sky(_ theme: Theme) -> Sky {
+        var sky = Sky(center: model.page == .home ? model.starPlace : nil, starSize: model.starSize, light: model.bar.light(theme.light), isNight: theme.isNight)
+        sky.energy = model.voice > 0.05 ? 1 : model.isBusy ? 0.5 : 0
+        sky.burst = model.burst
+        sky.flies = model.settings.sparks
+        sky.snows = model.settings.snow == .always || (model.settings.snow == .winter && Sky.isWinter())
+        sky.isCalm = calm
+        return sky
     }
 
     @ViewBuilder private var page: some View {

@@ -9,6 +9,7 @@ import FridayCore
 public struct ClaudeCode: Brain {
     public let name: String
     private let program: URL
+    private let model: String
 
     /// Where Claude Code usually is. An app doesn't know the Terminal's places.
     public static func find() -> String? {
@@ -19,7 +20,8 @@ public struct ClaudeCode: Brain {
     }
 
     /// Asks Claude Code how it is signed in. That uses nothing from your plan.
-    public init(at path: String) async throws {
+    public init(at path: String, model: String? = nil) async throws {
+        self.model = model ?? plannerModel
         program = URL(filePath: path)
         guard FileManager.default.isExecutableFile(atPath: path) else { throw BrainTrouble("I can't find Claude Code on this Mac") }
         struct Status: Decodable { let loggedIn: Bool, authMethod: String?, subscriptionType: String? }
@@ -38,7 +40,7 @@ public struct ClaudeCode: Brain {
     public func answer(system: String, prompt: String, picture: Data) async throws -> BrainAnswer { try await answer(system, prompt, picture) }
 
     private func answer(_ system: String, _ prompt: String, _ picture: Data?) async throws -> BrainAnswer {
-        try Self.read(try await Self.run(program, Self.arguments(system: system), input: Self.input(prompt, picture: picture)))
+        try Self.read(try await Self.run(program, Self.arguments(system: system, model: model), input: Self.input(prompt, picture: picture)))
     }
 
     static func input(_ prompt: String, picture: Data?) throws -> String {
@@ -53,9 +55,9 @@ public struct ClaudeCode: Brain {
         return String(decoding: try JSONEncoder().encode(Line(message: .init(content: blocks))), as: UTF8.self) + "\n"
     }
 
-    static func arguments(system: String) -> [String] {
+    static func arguments(system: String, model: String = plannerModel) -> [String] {
         ["-p", "--safe-mode", "--tools", "", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence",
-         "--model", plannerModel, "--effort", "low", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--system-prompt", system]
+         "--model", model, "--effort", "low", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--system-prompt", system]
     }
 
     static func read(_ data: Data) throws -> BrainAnswer {

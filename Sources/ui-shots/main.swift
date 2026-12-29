@@ -40,6 +40,7 @@ app.setActivationPolicy(.prohibited)
         .init(id: "google", name: "Google Gemini", about: "With your own key", job: .brain, sends: "Your words and the names of buttons go to Google.", needsKey: true, hasKey: false),
         .init(id: "elevenLabs", name: "ElevenLabs", about: "Lifelike voices, with your own key", job: .voice, sends: "What Friday says goes to ElevenLabs.", needsKey: true, hasKey: false),
     ]
+    model.services[0].models = [.init(id: "claude-opus-5-6", name: "Opus 5.6", about: "Smart, and quick enough")]
     if CommandLine.arguments.contains("answer") { (model.said, model.answer) = ("Why is the sky blue?", "Sunlight is a mix of all colours. The air scatters the short blue waves much more than the long red ones, so blue light reaches your eyes from every side.") }
     model.voices = [("af_heart", "Heart", "Warm, American"), ("af_bella", "Bella", "Bright, American"), ("am_michael", "Michael", "Calm, American"), ("am_fenrir", "Fenrir", "Deep, American"), ("bf_emma", "Emma", "Clear, British"), ("bm_george", "George", "Steady, British")]
     model.speechReady = 1
@@ -106,8 +107,8 @@ var waiting: [(name: String, window: NSWindow)] = []
 }
 var desks: [NSWindow] = []
 
-@MainActor func takeAll() {
-    RunLoop.main.run(until: .now + 2)
+@MainActor func takeAll(after seconds: Double = 2) {
+    RunLoop.main.run(until: .now + seconds)
     typealias Take = @convention(c) (CGRect, CFArray, UInt32) -> Unmanaged<CGImage>?
     let take = unsafeBitCast(dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImageFromArray"), to: Take.self)
     let top = NSScreen.screens[0].frame.maxY
@@ -136,6 +137,21 @@ if CommandLine.arguments.contains("themes") {
     takeAll()
 }
 let only = CommandLine.arguments.dropFirst()
+// The star, the sparks and the snow, a few moments after another. Only real windows show them.
+if only.first == "sky" {
+    app.setActivationPolicy(.accessory)
+    Watched.always = true
+    let late = only.contains("late")
+    for (night, palette) in [(true, Palette.midnight), (false, .lavender)] {
+        let model = made(night, palette)
+        place(MainWindow(model), "sky-\(night ? "night" : "day")", night: night)
+        DispatchQueue.main.asyncAfter(deadline: .now() + (late ? 1.0 : 2.9)) { model.burst += 1 }
+    }
+    let page = made(true)
+    page.page = .voice
+    place(MainWindow(page), "sky-page", night: true)
+    takeAll(after: 3.7)
+}
 if only.first == "rest" {
     app.setActivationPolicy(.accessory)
     func used() -> Double { var now = rusage(); getrusage(RUSAGE_SELF, &now); return Double(now.ru_utime.tv_sec + now.ru_stime.tv_sec) + Double(now.ru_utime.tv_usec + now.ru_stime.tv_usec) / 1e6 }
@@ -146,11 +162,15 @@ if only.first == "rest" {
         print("\(what): \(((used() - start) / 5 * 100).formatted(.number.precision(.fractionLength(1)))) % of one core")
     }
     let model = made(true)
+    Watched.always = true
     // It counts as working, so the star moves in a window that isn't in use too.
-    model.bar = .thinking("hi")
+    if !only.contains("calm") { model.bar = .thinking("hi") }
     place(MainWindow(model), "rest", night: true)
     let window = waiting[0].window
     measure("on the screen's list, visible: \(window.occlusionState.contains(.visible))")
+    model.page = .voice
+    measure("another page, with snow")
+    Watched.always = false
     window.orderOut(nil)
     measure("closed, visible: \(window.occlusionState.contains(.visible))")
     exit(0)

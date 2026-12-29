@@ -20,3 +20,26 @@ import Testing
     for words in ["No.", "Don't send it", "Wait, stop", "nahi", "yes, no, cancel"] { #expect(WakeWord.answer(in: words) == false, "\(words)") }
     for words in ["", "Yes I saw him at the shop today", "Send Maya a card", "hmm", "yes but later"] { #expect(WakeWord.answer(in: words) == nil, "\(words)") }
 }
+
+@Test func itsNameAloneAndOtherGreetingsCountToo() {
+    #expect(WakeWord.request(in: "Friday, open GitHub in Chrome.") == "Open GitHub in Chrome")
+    #expect(WakeWord.request(in: "Friday open Mail") == "Open Mail")
+    #expect(WakeWord.request(in: "Yo, what's up Friday, play some music") == "Play some music")
+    #expect(WakeWord.request(in: "Friday, can you make a note") == "Can you make a note")
+    #expect(WakeWord.request(in: "Friday.") == "")
+    for words in ["Friday call with Sam", "Friday can work", "Friday, I think", "so Friday then", "Friday evening is better", "Fridays are nice", "We open Friday"] { #expect(WakeWord.request(in: words) == nil, "\(words)") }
+}
+
+@Test func aCorrectionIsHeardWithoutTheName() {
+    #expect(WakeWord.correction(in: "No, that's wrong, open the second one.") == "Open the second one")
+    #expect(WakeWord.correction(in: "Open YouTube instead") == "Open YouTube")
+    #expect(WakeWord.correction(in: "No, the second one") == "The second one")
+    #expect(WakeWord.correction(in: "I meant Maya Patel") == "Maya Patel")
+    #expect(WakeWord.correction(in: "Wait, no, send it to Sam") == "Send it to Sam")
+    for words in ["No I don't think so", "Open the window please", "Stop", "No", "that one is nice", "", "I went home instead", "Actually it was fine"] { #expect(WakeWord.correction(in: words) == nil, "\(words)") }
+}
+
+@Test func thanksEndsTheTalk() {
+    for words in ["Thanks", "Okay, thank you so much.", "No, thanks", "That's all", "never mind", "Great"] { #expect(WakeWord.isEnough(words), "\(words)") }
+    for words in ["and tomorrow?", "Yes, open it", "thank Maya for me", "no, the other one"] { #expect(!WakeWord.isEnough(words), "\(words)") }
+}

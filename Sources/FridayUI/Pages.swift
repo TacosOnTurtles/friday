@@ -229,6 +229,10 @@ struct GeneralPage: View {
                     }
                 }
             }
+            Part("Star and sky") {
+                SwitchRow("Sparks through the window", "They fly off the star. With Reduce motion on in System Settings, nothing moves.", isOn: $model.settings.sparks)
+                Row("Snow", "In winter it comes by itself, from December to February.") { Choice(options: [(Settings.Snow.winter, "In winter"), (.always, "Always"), (.never, "Never")], value: $model.settings.snow) }
+            }
             Part("Star bar") {
                 HStack(spacing: 14) {
                     ForEach(Settings.Place.allCases, id: \.self) { place in ScreenCard(place: place, isOn: model.settings.barPlace == place) { model.settings.barPlace = place } }
@@ -354,6 +358,7 @@ struct VoicePage: View {
         Scroller(name: "Voice", about: "Hearing and speaking happen on this Mac, unless you pick a voice service.") {
             Part("Hearing you") {
                 SwitchRow("Listen for \u{201C}Hey Friday\u{201D}", "\u{201C}Hello Friday\u{201D} works too. The day Friday is ignored. Off: the microphone opens only while you hold \(model.settings.talkKey.text).", isOn: $model.settings.heyFriday)
+                if model.settings.heyFriday { SwitchRow("Keep listening after an answer", "For 10 seconds you can go on without its name: \u{201C}and tomorrow?\u{201D} Say \u{201C}thanks\u{201D} to end it. It works after spoken requests.", isOn: $model.settings.talksOn) }
                 Row("Microphone") { Pick(options: [(nil, "Like the Mac")] + model.microphones.map { (Optional($0.id), $0.name) }, value: $model.settings.microphone) }
             }
             Part("What turns your speech into words", note: "All of these work without internet. Friday uses the one you pick.") {
@@ -551,6 +556,7 @@ private struct ServiceRow: View {
                 state
                 Button(isOpen ? "Close" : service.needsKey && !service.hasKey ? "Add key" : "Details") { isOpen.toggle() }.buttonStyle(SoftButton())
             }
+            if isOn, !service.models.isEmpty { ModelPick(service: service, model: model).padding(.leading, 34) }
             if isOpen {
                 VStack(alignment: .leading, spacing: 10) {
                     Label { Text(service.sends).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "arrow.up.right.circle").foregroundStyle(theme.warn) }
@@ -586,6 +592,58 @@ private struct ServiceRow: View {
     }
 }
 
+/// Which model a brain uses: one of the list, or any other by its name.
+private struct ModelPick: View {
+    @Environment(\.theme) private var theme
+    let service: Service
+    @Bindable var model: AppModel
+    @State private var isTyping = false
+    @State private var name = ""
+
+    var body: some View {
+        let picked = model.settings.models[service.id] ?? service.models[0].id
+        let known = service.models.first { $0.id == picked }
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                Text("Model").font(.note).foregroundStyle(theme.quiet)
+                Menu(known?.name ?? picked) {
+                    ForEach(service.models) { one in
+                        Button { pick(one.id) } label: {
+                            Text(one.name)
+                            Text(one.about)
+                            if one.id == picked { Image(systemName: "checkmark") }
+                        }
+                    }
+                    Divider()
+                    Button("Another one\u{2026}") { isTyping = true }
+                }.menuStyle(.button).buttonStyle(SoftButton()).menuIndicator(.hidden).fixedSize()
+                if let about = known?.about { Text(about).font(.note).foregroundStyle(theme.faint).lineLimit(1) }
+            }
+            if isTyping {
+                HStack(spacing: 8) {
+                    TextField("", text: $name, prompt: Text("The model's exact name").foregroundStyle(theme.faint)).textFieldStyle(.plain).font(.system(size: 13)).onSubmit(use)
+                        .padding(.horizontal, 12).frame(height: 32).background(theme.well, in: .rect(cornerRadius: 9, style: .continuous))
+                    Button("Use it", action: use).buttonStyle(GlowButton(small: true)).disabled(name.isEmpty)
+                    Button("Cancel") { isTyping = false }.buttonStyle(SoftButton())
+                }
+            }
+        }
+    }
+
+    private func pick(_ id: String) {
+        // The usual one isn't saved, so a newer Friday can bring a newer one.
+        model.settings.models[service.id] = id == service.models[0].id ? nil : id
+        isTyping = false
+    }
+
+    private func use() {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, name.first != "-", !name.contains(where: \.isWhitespace) else { return }
+        pick(name)
+        self.name = ""
+    }
+}
+
 // MARK: Safety
 
 struct SafetyPage: View {
@@ -610,6 +668,7 @@ struct SafetyPage: View {
                 }
             }
             Part("Before it acts", note: "This can't be turned off: Friday asks before it presses anything that sends, deletes, pays or signs in. It never types a password, and never answers the Mac's own permission questions. It knows those buttons by their words, in 12 languages, so stay close when money is involved.") {
+                SwitchRow("Ask before a message goes to Claude Code", "Say \u{201C}tell Claude Code to\u{2026}\u{201D}. If this is off, it still asks when a message is about deleting, keys, passwords or money.", isOn: $model.settings.asksForClaude)
                 Row("Wait for my answer", "No answer means no.") { Choice(options: [(15, "15 s"), (30, "30 s"), (60, "1 min")], value: $model.settings.answerSeconds) }
             }
             Part("Stopping") {
@@ -642,9 +701,9 @@ struct PrivacyPage: View {
         Scroller(name: "Privacy") {
             Card(padding: 20) {
                 VStack(alignment: .leading, spacing: 16) {
-                    side("Goes to \(brain?.name ?? "the AI")", "arrow.up.right", theme.warn, ["Your words, and the date", "Names of an app's own buttons and boxes", "For a question: what you two said in the last 10 minutes"] + (model.permissions[.screen] == true ? ["One picture of a window when it is stuck, with private things covered"] : []))
+                    side("Goes to \(brain?.name ?? "the AI")", "arrow.up.right", theme.warn, ["Your words, and the date", "Names of an app's own buttons and boxes", "What you two said in the last 10 minutes"] + (model.permissions[.screen] == true ? ["One picture of a window when it is stuck, with private things covered"] : []))
                     Hairline().padding(.leading, -16)
-                    side("Stays on this Mac", "lock.fill", theme.good, ["Your voice", "Names of people, notes and lists that you didn't say", "What is typed in a box", "Passwords"])
+                    side("Stays on this Mac", "lock.fill", theme.good, ["Your voice", "Names of people, notes and lists that you didn't say", "What is typed in a box", "Passwords", "How full your memory, battery and disk are"])
                 }
             }
             Part("Last request", note: model.lastSent == nil ? nil : "Nothing else was sent with it.") {
@@ -676,9 +735,31 @@ struct ShortcutsPage: View {
 
     var body: some View {
         Scroller(name: "Shortcuts", about: "They work in every app.") {
-            Part("Keys") {
-                Row("Talk", "Hold it while you speak, and let go when you are done.") { KeyRecorder(shortcut: $model.settings.talkKey, recording: model.act.recordKeys) }
-                Row("Open Friday") { KeyRecorder(shortcut: $model.settings.openKey, recording: model.act.recordKeys) }
+            Part("Talk to Friday", note: "Hold it while you speak, and let go when you are done.") {
+                VStack(spacing: 10) {
+                    KeyRecorder(shortcut: $model.settings.talkKey, isBig: true, recording: model.act.recordKeys)
+                    if let other = model.act.otherUser(model.settings.talkKey) {
+                        Label("\(other), so both would answer", systemImage: "exclamationmark.triangle.fill").font(.note).foregroundStyle(theme.warn)
+                    }
+                }.frame(maxWidth: .infinity).padding(.vertical, 18)
+                if model.settings.talkKey.isHeldAlone {
+                    Row("Which side", "Picking one side leaves the other key alone.") {
+                        Choice(options: [(Shortcut.Side.either, "Either"), (.left, "Left"), (.right, "Right")], value: Binding { model.settings.talkKey.side ?? .either } set: { model.settings.talkKey.side = $0 })
+                    }
+                }
+                SwitchRow("Double-tap to keep listening", "Tap the key twice, and talk with your hands free. Tap it once more when you are done; Esc throws it away.", isOn: $model.settings.doubleTapLocks)
+                Row("Ignore shorter than", "So that a quick tap doesn't open the microphone.") {
+                    HStack(spacing: 10) {
+                        Slider(value: $model.settings.ignoreBelow, in: 0.05...1, step: 0.05).frame(width: 150).tint(theme.glow).accessibilityLabel("Ignore shorter than")
+                        Text(model.settings.ignoreBelow.formatted(.number.precision(.fractionLength(2))) + " s").font(.system(size: 12.5).monospacedDigit()).foregroundStyle(theme.quiet).frame(width: 42, alignment: .trailing)
+                    }
+                }
+                if model.settings.talkKey != .usualTalk {
+                    Row("The usual key is \(Shortcut.usualTalk.text)") { Button("Use that") { model.settings.talkKey = .usualTalk }.buttonStyle(SoftButton()) }
+                }
+            }
+            Part("Other keys") {
+                Row("Open Friday", model.act.otherUser(model.settings.openKey)) { KeyRecorder(shortcut: $model.settings.openKey, recording: model.act.recordKeys) }
                 Row("Stop", "Can't be changed, so it always works.") { Keys(text: "Esc  Esc") }
             }
             Part("Say") {

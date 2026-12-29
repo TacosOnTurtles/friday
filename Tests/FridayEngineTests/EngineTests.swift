@@ -88,3 +88,35 @@ private actor Script: Brain {
     #expect(await twice.prompts.last?.contains("The user answered: \"open a new tab\"") == true)
     #expect(try await way("do it", ["need \"What should I do?\""]).0 == .end(.unanswered("What should I do?")))
 }
+
+@Test func aWebsiteFromTheAIIsCheckedBeforeItOpens() async throws {
+    let store = Store(URL.temporaryDirectory.appending(path: "friday-test-\(UUID().uuidString)"))
+    defer { try? FileManager.default.removeItem(at: store.folder) }
+    func way(_ address: String) async throws -> Engine.Way {
+        let brain = Script(["site \"\(address)\""])
+        var engine = Engine { brain }
+        engine.store = store
+        engine.openSite = { site, _, _ in "opened \(site.url.absoluteString)" }
+        return try await engine.route("show me cheap flights", among: apps, with: .init(tell: { _ in }, agree: { _ in false }, answer: { _ in nil }))
+    }
+    #expect(try await way("google.com/search?q=cheap+flights") == .end(.done("opened https://google.com/search?q=cheap+flights", usedAI: true)))
+    #expect(try await way("file:///etc/passwd") == .end(.cannot("I don't know that website")))
+}
+
+@Test func claudeCodeGetsNothingWithoutYourYes() async {
+    let store = Store(URL.temporaryDirectory.appending(path: "friday-test-\(UUID().uuidString)"))
+    defer { try? FileManager.default.removeItem(at: store.folder) }
+    var engine = Engine { fatalError("no AI for this") }
+    engine.store = store
+    // Even with "don't ask", this one is delicate.
+    engine.asksForClaude = false
+    let asked = Asked()
+    let result = await engine.perform("Tell Claude Code to delete the old branch", stop: StopSignal(), with: .init(tell: { _ in }, agree: { await asked.add($0); return false }, answer: { _ in nil }))
+    #expect(result.outcome == .stopped("I didn't send it"))
+    #expect(await asked.all.map(\.what) == ["Delete the old branch"])
+}
+
+private actor Asked {
+    var all: [Question] = []
+    func add(_ one: Question) { all.append(one) }
+}

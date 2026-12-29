@@ -46,10 +46,18 @@ public struct Engine: Sendable {
     /// Hears about each answer, for counting what was used.
     public var answered: @Sendable (String, BrainAnswer) -> Void = { _, _ in }
     public var mouseStops = true
+    /// Whether a message to Claude Code waits for your yes. Delicate ones always do.
+    public var asksForClaude = true
     /// What you two said in the last minutes, so that "and in French?" makes sense.
     public var before: [Planner.Exchange] = []
 
-    public init(brain: @escaping @Sendable () async throws -> any Brain) { self.brain = brain }
+    /// A test puts its own here, so that no browser opens.
+    var openSite: @Sendable (Site, [InstalledApp], Set<String>) async throws -> String
+
+    public init(brain: @escaping @Sendable () async throws -> any Brain) {
+        self.brain = brain
+        openSite = { try await FrontApp.open($0, among: $1, blocked: $2) }
+    }
 
     // MARK: Which app
 
@@ -79,8 +87,9 @@ public struct Engine: Sendable {
         let said = said.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !said.isEmpty else { return (.unanswered("You said nothing"), "") }
         let installed = InstalledApp.all()
-        let known = Self.app(for: said, among: installed)
-        if known == nil, let reply = SmallTalk.reply(to: said) { return (.answered(reply, usedAI: false), "") }
+        let quick = Quick.read(said, apps: installed.map(\.name))
+        let known = quick == nil ? Self.app(for: said, among: installed) : nil
+        if quick == nil, known == nil, let reply = SmallTalk.reply(to: said) { return (.answered(reply, usedAI: false), "") }
 
         let task = Mutex<Task<Outcome, Never>?>(nil)
         let watch = UserWatch(stop) { task.withLock { $0?.cancel() } }
@@ -93,7 +102,8 @@ public struct Engine: Sendable {
         let mouseStops = mouseStops, moves = Mutex(false)
         asked.agree = { question in
             watch.giveMouse()
-            defer { if mouseStops { watch.takeMouse() } }
+            // Time to move your hand away after pressing the button.
+            defer { if mouseStops { watch.takeMouse(grace: 2) } }
             return await you.agree(question)
         }
         asked.answer = { question in
@@ -104,6 +114,7 @@ public struct Engine: Sendable {
         let yours = asked, used = Mutex(known?.name ?? "")
         let work = Task.detached { () -> Outcome in
             do {
+                if let quick { return try await perform(quick, among: installed, stop: stop, with: yours) }
                 var words = said, app = known
                 if app == nil {
                     switch try await route(said, among: installed, with: yours) {
@@ -118,7 +129,7 @@ public struct Engine: Sendable {
                 moves.withLock { $0 = true }
                 if mouseStops { watch.takeMouse() }
                 return try await run(words, in: app, stop: stop, with: yours)
-            } catch is CancellationError { return .stopped("Stopped") } catch let why as PlanRefused {
+            } catch is CancellationError { return .stopped("Stopped") } catch let why as QuickTrouble { return .cannot("\(why)") } catch let why as PlanRefused {
                 return .cannot("The AI's plan isn't one I can follow, so nothing was done. \(why)")
             } catch { return .stopped("\(error)") }
         }
@@ -133,6 +144,27 @@ public struct Engine: Sendable {
             }
         }
         return (outcome, app)
+    }
+
+    // MARK: Small things, without AI
+
+    private func perform(_ quick: Quick, among installed: [InstalledApp], stop: StopSignal, with you: You) async throws -> Outcome {
+        do {
+            switch quick {
+            case .site(let site): return .done(try await openSite(site, installed, blocked), usedAI: false)
+            case .key(let key): return .done(try await FrontApp.press(key, blocked: blocked), usedAI: false)
+            case .vitals(let which): return .answered(await Vitals.now(which).sentence(whole: which.count == Vital.allCases.count), usedAI: false)
+            case .claude(let message):
+                if !message.isEmpty, asksForClaude || ClaudeSession.isDelicate(message) {
+                    var question = Question(risk: .send, description: "Send this to Claude Code?")
+                    (question.who, question.what) = ("Claude Code", message)
+                    guard await you.agree(question) else { return .stopped("I didn't send it") }
+                }
+                try Task.checkCancellation()
+                you.tell(.opening("Claude"))
+                return .done(try await ClaudeSession.start(message, stop: stop), usedAI: false)
+            }
+        } catch let why as QuickTrouble { return .cannot("\(why)") }
     }
 
     // MARK: Words that name no app
@@ -155,6 +187,9 @@ public struct Engine: Sendable {
             try Task.checkCancellation()
             switch route {
             case .answer(let words): return .end(.answered(words, usedAI: true))
+            case .site(let address):
+                guard let url = Site.address(address) else { return .end(.cannot("I don't know that website")) }
+                return .end(.done(try await openSite(Site(url: url, name: url.host() ?? address), installed, blocked), usedAI: true))
             case .app(let name):
                 guard let app = Self.called(name, among: installed) else { return .end(.cannot("That needs \(name), and I can't find it on this Mac")) }
                 return .app(app, ([said] + exchanges.map(\.answer)).joined(separator: "\n"))

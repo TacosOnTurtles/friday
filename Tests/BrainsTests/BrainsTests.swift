@@ -51,6 +51,7 @@ private func code(_ stop: String, error: Bool = false) -> Data {
     #expect(arguments.contains("--safe-mode"))
     #expect(arguments.firstIndex(of: "--tools").map { arguments[$0 + 1] } == "")
     #expect(arguments.contains("--no-session-persistence"))
+    #expect(ClaudeCode.arguments(system: "SYS", model: "claude-haiku-5-5").contains("claude-haiku-5-5"))
 }
 
 @Test func claudeCodeSaysHowFullThePlanIs() throws {
@@ -65,4 +66,17 @@ private func code(_ stop: String, error: Bool = false) -> Data {
     let line = try ClaudeCode.input("ASK", picture: Data([1, 2, 3]))
     #expect(line.hasSuffix("\n") && line.filter { $0 == "\n" }.count == 1)
     #expect(line.contains("AQID") && line.contains("ASK"))
+}
+
+@Test func anotherModelCanBePicked() throws {
+    func body(_ request: URLRequest) throws -> [String: Any] {
+        let data = try #require(request.httpBody)
+        return try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+    }
+    let fable = try ClaudeAPI(key: "k", model: "claude-fable-5-2").request(system: "S", prompt: "P")
+    #expect(try body(fable)["model"] as? String == "claude-fable-5-2" && body(fable)["fallbacks"] as? String == "default")
+    let haiku = try ClaudeAPI(key: "k", model: "claude-haiku-5-5").request(system: "S", prompt: "P")
+    #expect(try body(haiku)["fallbacks"] == nil && haiku.value(forHTTPHeaderField: "anthropic-beta") == nil)
+    #expect(try body(ChatAPI(.google, key: "k", model: "other").request(system: "S", prompt: "P"))["model"] as? String == "other")
+    #expect(BrainModel.claude[0].id == plannerModel)
 }

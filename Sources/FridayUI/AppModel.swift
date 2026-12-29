@@ -15,6 +15,10 @@ public struct Settings: Codable, Equatable, Sendable {
     public var look = Look.auto
     public var palette = Palette.midnight
     public var glass = false
+    public enum Snow: String, Codable, CaseIterable, Sendable { case winter, always, never }
+    public var snow = Snow.winter
+    /// Sparks from the star drift through the window.
+    public var sparks = true
     public var barPlace = Place.bottom
     public var startsAtLogin = false
     public var sounds = true
@@ -30,17 +34,27 @@ public struct Settings: Codable, Equatable, Sendable {
     public var voice = "af_heart"
     public var speed = 1.0
     public var onlyMyVoice = false
+    /// After an answer you can go on without "Hey Friday".
+    public var talksOn = true
     // Brain
     public var brain = "claude"
     // Safety
     public var answerSeconds = 30
     public var mouseStops = true
+    /// A message to Claude Code waits for your yes.
+    public var asksForClaude = true
+    /// The AI model you picked, for each brain.
+    public var models: [String: String] = [:]
     public var blockedApps: [String: String] = [:]
     // Privacy
     public var learns = true
     public var keepsHistory = true
     // Keys
-    public var talkKey = Shortcut(key: 49, name: "Space", modifiers: ["⌥"])
+    public var talkKey = Shortcut.usualTalk
+    /// Two quick taps keep it listening until the next press.
+    public var doubleTapLocks = true
+    /// Seconds. A shorter press is ignored.
+    public var ignoreBelow = 0.2
     public var openKey = Shortcut(key: 3, name: "F", modifiers: ["⌃", "⌥"])
 
     public init() {}
@@ -51,17 +65,74 @@ public struct Settings: Codable, Equatable, Sendable {
             let yours = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
             let both = try? JSONSerialization.data(withJSONObject: usual.merging(yours) { $1 })
         else { return Settings() }
-        return (try? JSONDecoder().decode(Settings.self, from: both)) ?? Settings()
+        guard var settings = try? JSONDecoder().decode(Settings.self, from: both) else { return Settings() }
+        // Nobody chose the old usual key, and it opens Raycast.
+        if yours["ignoreBelow"] == nil, settings.talkKey == .oldTalk { settings.talkKey = .usualTalk }
+        return settings
     }
 }
 
-/// A key with at least one of ⌃⌥⇧⌘.
+/// A key with ⌃⌥⇧⌘, or one or more of those alone, such as Right ⌘.
 public struct Shortcut: Codable, Equatable, Sendable {
+    public enum Side: String, Codable, CaseIterable, Sendable { case either, left, right }
+    /// -1: only the modifiers.
     public var key: Int
     public var name: String
     public var modifiers: [String]
+    /// Only for modifiers alone. Older files don't have it.
+    public var side: Side?
+
     public init(key: Int, name: String, modifiers: [String]) { (self.key, self.name, self.modifiers) = (key, name, modifiers) }
-    public var text: String { (modifiers + [name]).joined(separator: " ") }
+    public init(modifiers: [String], side: Side) { (key, name, self.modifiers, self.side) = (-1, "", modifiers, side) }
+
+    public static let usualTalk = Shortcut(modifiers: ["⌘"], side: .right)
+    /// The usual one until 30 December 2026. Raycast has it too.
+    static let oldTalk = Shortcut(key: 49, name: "Space", modifiers: ["⌥"])
+
+    public var isHeldAlone: Bool { key < 0 }
+    /// What is drawn on the keys.
+    public var caps: [String] { modifiers + (isHeldAlone ? [] : [name]) }
+    public var text: String {
+        let side = isHeldAlone ? [Side.left: "Left ", .right: "Right "][self.side ?? .either] ?? "" : ""
+        return side + caps.joined(separator: " ")
+    }
+
+    /// Pressing one would set off the other as well.
+    public func overlaps(_ other: Shortcut) -> Bool {
+        guard key == other.key, Set(modifiers) == Set(other.modifiers) else { return false }
+        guard isHeldAlone, let side, let theirs = other.side else { return true }
+        return side == .either || theirs == .either || side == theirs
+    }
+}
+
+/// Which of ⌃⌥⇧⌘ are down now, and on which side.
+public struct HeldModifiers: Equatable, Sendable {
+    public let left: Set<String>, right: Set<String>
+    public var all: Set<String> { left.union(right) }
+
+    public init(left: Set<String> = [], right: Set<String> = []) { (self.left, self.right) = (left, right) }
+
+    /// `raw`: a Mac key event's flags. The low bits tell the sides apart.
+    public init(raw: UInt) {
+        func down(_ bits: [(UInt, String)]) -> Set<String> { Set(bits.filter { raw & $0.0 != 0 }.map(\.1)) }
+        var left = down([(0x1, "⌃"), (0x20, "⌥"), (0x2, "⇧"), (0x8, "⌘")])
+        let right = down([(0x2000, "⌃"), (0x40, "⌥"), (0x4, "⇧"), (0x10, "⌘")])
+        // Some keyboards don't say which side.
+        left.formUnion(down([(0x40000, "⌃"), (0x80000, "⌥"), (0x20000, "⇧"), (0x100000, "⌘")]).subtracting(right))
+        self.init(left: left, right: right)
+    }
+
+    /// Exactly these are down, and no other.
+    public func matches(_ shortcut: Shortcut) -> Bool { all == Set(shortcut.modifiers) && includes(shortcut) }
+
+    public func includes(_ shortcut: Shortcut) -> Bool {
+        let wanted = Set(shortcut.modifiers)
+        return switch shortcut.side ?? .either {
+        case .either: wanted.isSubset(of: all)
+        case .left: wanted.isSubset(of: left) && right.isDisjoint(with: wanted)
+        case .right: wanted.isSubset(of: right) && left.isDisjoint(with: wanted)
+        }
+    }
 }
 
 public enum Page: String, CaseIterable, Identifiable, Sendable {
@@ -145,6 +216,12 @@ public struct Service: Identifiable, Equatable, Sendable {
     public let needsKey: Bool
     public var hasKey: Bool
     public var check = Check.none
+    public struct Model: Identifiable, Equatable, Sendable {
+        public let id: String, name: String, about: String
+        public init(id: String, name: String, about: String) { (self.id, self.name, self.about) = (id, name, about) }
+    }
+    /// What you can pick from. The first is the usual one. You can type another name too.
+    public var models: [Model] = []
     /// Whether it can be picked now.
     public var isReady: Bool { !needsKey || hasKey }
 
@@ -199,6 +276,8 @@ public final class AppModel {
         public var getSpeech: () -> Void = {}
         public var getModel: (String) -> Void = { _ in }
         public var removeModel: (String) -> Void = { _ in }
+        /// Who else uses these keys, if that is known.
+        public var otherUser: (Shortcut) -> String? = { _ in nil }
         public var recordKeys: (Bool) -> Void = { _ in }
         public var finishSetup: () -> Void = {}
         public init() {}
@@ -228,6 +307,12 @@ public final class AppModel {
     public var missing: String?
     /// The answer to your last question. It stays until you ask something else.
     public var answer: String?
+    /// What you asked for while it worked. It comes next.
+    public var waiting: [String] = []
+    /// Where the star is in the window, and how often it has flared up.
+    var starPlace: CGPoint?
+    var starSize = 246.0
+    public var burst = 0
 
     public var history: [Entry] = []
     public var learned: [Learned] = []
@@ -255,7 +340,7 @@ public final class AppModel {
     public init(_ settings: Settings = Settings()) { self.settings = settings }
 
     /// Whether what you type now can be taken: a new request, or what Friday asked for.
-    var canType: Bool { !isBusy || missing != nil }
+    var canType: Bool { question == nil }
 
     var isBusy: Bool {
         switch bar {

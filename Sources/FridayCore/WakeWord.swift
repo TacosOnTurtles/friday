@@ -1,6 +1,18 @@
-/// Whether you spoke to Friday, by the words alone. "Friday" is also a day, so only "hey Friday" and
-/// "hello Friday" at the very start count, and never "Hello, Friday is fine".
+/// Whether you spoke to Friday, by the words alone. "Friday" is also a day, so it must come first or right after
+/// a greeting, and "Hello, Friday is fine" or "Friday works for me" don't count.
 public enum WakeWord {
+    private static let greetings: Set = ["hey", "hay", "hi", "hello", "ok", "okay", "hej", "yo", "whats", "sup"]
+    private static let besideGreetings: Set = ["up", "there", "oh", "um", "uh", "so", "and"]
+    private static let names: Set = ["friday", "fridays", "fryday", "fridey"]
+    private static let day: Set = ["is", "was", "will", "works", "morning", "evening", "night", "afternoon", "sounds", "would", "at", "for", "or", "and", "the", "after", "before", "suits", "should", "might"]
+    /// How a request starts.
+    static let starters: Set = [
+        "open", "close", "play", "pause", "send", "text", "message", "tell", "write", "make", "create", "add", "set", "start", "search", "find", "show", "remind", "check", "read", "whats", "what", "who", "how", "why",
+        "where", "when", "turn", "scroll", "type", "take", "use", "pick", "choose", "click", "press", "launch", "google", "calculate", "translate", "whatsapp", "please", "try", "give", "put", "stop", "go", "call", "delete", "do", "can", "could",
+    ]
+    /// Without a greeting and without a pause, these may still be about the day: "Friday call with Sam".
+    private static let unclear: Set = ["call", "text", "message", "go", "play", "do", "can", "could", "when", "start", "check", "press", "set", "read", "close", "show"]
+
     /// What came after "hey Friday": `nil` if you didn't mean Friday, and "" if you only called.
     public static func request(in heard: String) -> String? {
         let words = heard.split(whereSeparator: \.isWhitespace)
@@ -8,11 +20,48 @@ public enum WakeWord {
             place < words.count ? folded(String(words[place])).filter { $0.isLetter } : ""
         }
         // How a speech model may write it.
-        guard ["hey", "hay", "hi", "hello", "ok", "okay", "hej"].contains(plain(0)), ["friday", "fridays", "fryday", "fridey"].contains(plain(1)) else { return nil }
+        guard let place = words.indices.prefix(4).first(where: { names.contains(plain($0)) }) else { return nil }
+        let before = (0..<place).map(plain), next = plain(place + 1)
+        guard before.allSatisfy({ greetings.contains($0) || besideGreetings.contains($0) }), before.isEmpty || before.contains(where: greetings.contains) else { return nil }
         // "Hello, Friday works for me": here it is the day.
-        let day: Set = ["is", "was", "will", "works", "morning", "evening", "night", "afternoon", "sounds", "would", "at", "for", "or", "and", "the", "after", "before", "suits", "should", "might"]
-        guard !day.contains(plain(2)) else { return nil }
-        return words.dropFirst(2).joined(separator: " ").trimming { ",.!?-– ".contains($0) }.capitalizedFirst
+        guard !day.contains(next) else { return nil }
+        if before.isEmpty, !next.isEmpty {
+            let pauses = words[place].last.map { ",.!?:".contains($0) } == true
+            let asksYou = ["can", "could", "would", "will"].contains(next) && plain(place + 2) == "you"
+            guard asksYou || (starters.contains(next) && (pauses || !unclear.contains(next))) else { return nil }
+        }
+        return words.dropFirst(place + 1).joined(separator: " ").trimming { ",.!?-– ".contains($0) }.capitalizedFirst
+    }
+
+    /// While Friday works: "no, that's wrong, open the second one". Gives what you want instead.
+    /// Other people talk too, so only what plainly sounds like a correction counts.
+    public static func correction(in heard: String) -> String? {
+        var words = heard.split(whereSeparator: \.isWhitespace).map(String.init)
+        func plain(_ word: String) -> String { folded(word).filter(\.isLetter) }
+        func starts(_ with: [String]) -> Bool { words.count >= with.count && zip(words, with).allSatisfy { plain($0) == $1 } }
+        if words.first.map(plain).map(names.contains) == true { words.removeFirst() }
+        var wasNo = false, wasWrong = false
+        while true {
+            if let one = [["no"], ["nope"], ["wait"], ["actually"], ["sorry"], ["please"]].first(where: starts) {
+                if one != ["please"] { wasNo = true }
+                words.removeFirst(one.count)
+            } else if let one = [["thats", "wrong"], ["that", "is", "wrong"], ["thats", "not", "it"], ["thats", "not", "right"], ["not", "that", "one"], ["not", "that"], ["not", "this", "one"], ["wrong", "one"], ["i", "meant"], ["i", "said"], ["i", "mean"]].first(where: starts) {
+                wasWrong = true
+                words.removeFirst(one.count)
+            } else { break }
+        }
+        let isInstead = words.last.map(plain) == "instead"
+        if isInstead { words.removeLast() }
+        let rest = words.joined(separator: " ").trimming { ",.!?-– ".contains($0) }
+        guard !rest.isEmpty else { return nil }
+        let isRequest = starters.contains(plain(words[0])) || words[0].lowercased() == "the"
+        return wasWrong || (isRequest && (wasNo || isInstead)) ? rest.capitalizedFirst : nil
+    }
+
+    /// After an answer: you need nothing more.
+    public static func isEnough(_ heard: String) -> Bool {
+        let words = Words(heard).list.filter { !["friday", "ok", "okay", "great", "cool", "perfect", "good", "that", "s", "so", "very", "much", "a", "lot", "for", "now"].contains($0) }
+        return words.isEmpty || ["thanks", "thank you", "no", "no thanks", "no thank you", "nothing", "all", "is all", "bye", "goodbye", "done", "i m good", "im good", "nice"].contains(words.joined(separator: " ")) || isNeverMind(heard)
     }
 
     /// You changed your mind while Friday waits for an answer.

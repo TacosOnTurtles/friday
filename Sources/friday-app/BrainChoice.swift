@@ -7,30 +7,36 @@ enum BrainChoice {
     static let usual = "claude-plan"
 
     static func all() -> [Service] {
-        func one(_ id: String, _ name: String, _ about: String, _ company: String) -> Service {
-            Service(id: id, name: name, about: about, job: .brain,
+        func one(_ id: String, _ name: String, _ about: String, _ company: String, _ models: [Service.Model]) -> Service {
+            var service = Service(id: id, name: name, about: about, job: .brain,
                 sends: "Your words and the names of an app's own buttons go to \(company). When an app's buttons have no names, and Screen Recording is on, one picture of its window goes too, with private things covered.",
                 needsKey: true, hasKey: KeyStore.has(id))
+            service.models = models
+            return service
         }
+        let claude = BrainModel.claude.map { Service.Model(id: $0.id, name: $0.name, about: $0.about) }
+        func usual(_ company: ChatAPI.Company) -> [Service.Model] { [.init(id: company.model, name: company.model, about: "The usual one")] }
+        var plan = Service(id: "claude-plan", name: "Your Claude plan", about: "Through the Claude Code on this Mac", job: .brain,
+            sends: "Your words and the names of an app's own buttons go to Anthropic, through Claude Code. It gets no tools and none of your files. It uses your plan's limits, with no extra bill. When an app's buttons have no names, and Screen Recording is on, one picture of its window goes too, with private things covered.",
+            needsKey: false, hasKey: false)
+        plan.models = claude
         return [
-            Service(id: "claude-plan", name: "Your Claude plan", about: "Claude Opus 5.6, through the Claude Code on this Mac", job: .brain,
-                sends: "Your words and the names of an app's own buttons go to Anthropic, through Claude Code. It gets no tools and none of your files. It uses your plan's limits, with no extra bill. When an app's buttons have no names, and Screen Recording is on, one picture of its window goes too, with private things covered.",
-                needsKey: false, hasKey: false),
-            one("claude", "Claude", "Claude Opus 5.6, with your own key", "Anthropic"),
-            one("openai", "OpenAI", "\(ChatAPI.Company.openAI.model), with your own key", "OpenAI"),
-            one("google", "Google Gemini", "\(ChatAPI.Company.google.model), with your own key", "Google"),
-            one("openrouter", "OpenRouter", "Claude Opus 5.6 through OpenRouter, with your own key", "OpenRouter, and from there to Anthropic"),
+            plan,
+            one("claude", "Claude", "With your own key", "Anthropic", claude),
+            one("openai", "OpenAI", "With your own key", "OpenAI", usual(.openAI)),
+            one("google", "Google Gemini", "With your own key", "Google", usual(.google)),
+            one("openrouter", "OpenRouter", "Hundreds of models, with your own key", "OpenRouter, and from there to the maker of the model", usual(.openRouter)),
         ]
     }
 
-    static func make(_ id: String) async throws -> any Brain {
+    static func make(_ id: String, model: String? = nil) async throws -> any Brain {
         if id == "claude-plan" {
             guard let place = ClaudeCode.find() else { throw NoClaudeCode() }
-            return try await ClaudeCode(at: place)
+            return try await ClaudeCode(at: place, model: model)
         }
         guard let key = KeyStore.read(id) else { throw NoKey() }
-        if let company = ChatAPI.Company(rawValue: id) { return ChatAPI(company, key: key) }
-        return ClaudeAPI(key: key)
+        if let company = ChatAPI.Company(rawValue: id) { return ChatAPI(company, key: key, model: model) }
+        return ClaudeAPI(key: key, model: model)
     }
 }
 
