@@ -143,7 +143,8 @@ A bigger AI model is something anybody can buy. Friday's own part is what happen
 | Reminders, Clock, TextEdit, Calendar, Stickies | one task each, all worked in the end |
 | Repeats with no AI | 26 sent to the right person, in the practice window |
 | Voice models | made-up sound only; **no microphone yet** |
-| Websites, quick keys, Claude Code | built; **not tried for real yet** |
+| Websites and searches | opened for real, two tries |
+| Quick keys, Claude Code | built; **not tried for real yet** |
 | Your own keys, live connection, live talk | built; **not tried with a real key yet** |
 
 All numbers, how they were measured and what they don't prove: [Tested](docs/tested.md).

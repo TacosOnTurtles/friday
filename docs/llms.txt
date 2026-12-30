@@ -654,6 +654,7 @@ Every number we have, and what it doesn't prove. All of it is from one Mac, in D
 | WhatsApp drafts in the chat with yourself | 10 of 10, about 4 s each | no |
 | A WhatsApp message to yourself | 1 of 1: planned in 6 s, asked, sent once, every step proved | yes |
 | Reminders, Clock, TextEdit, Calendar, Stickies: never prepared | 1 task each, 9 to 14 s. Reminders needed three fixes first | yes |
+| "Open wikipedia", "search youtube for snow" | both opened in the browser, in 0.1 s | no |
 
 "No AI" means the plan was written beforehand. It tests the hands and the checks, not the planning.
 
@@ -696,7 +697,7 @@ With sound made by a computer, not by a person: 7 of 7 sentences were heard righ
 
 - Talking through a microphone, "Hey Friday", only my voice
 - A message to another person
-- Websites, quick keys and starting a Claude Code session
+- Quick keys, such as "next tab", and starting a Claude Code session
 - Any real API key: Claude, OpenAI, Google, OpenRouter, ElevenLabs, Hugging Face
 - The live line and live talk: tested against a made-up service on this Mac
 - The same tasks in Friday and in another assistant

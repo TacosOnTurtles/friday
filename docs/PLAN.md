@@ -106,6 +106,5 @@ Small tests in December 2026, on made-up screens with pretend clicks. They show 
 ## Still open
 
 - **Freefall's parts:** our own code is the default. The checklist marks where a small piece of Freefall could save time, and each one is asked about when we get there. The first is its safety test cases, in step 2.
-- **Kokoro without Python:** FluidAudio says it can, but nobody has tried it here. Try it before step 8.
 - **License:** none yet, so nobody else may reuse this code. Choose one before the repository goes public.
 - **Public name:** other companies use "Friday" for AI and software. Fine for now; check again before a company or paid product uses it.
