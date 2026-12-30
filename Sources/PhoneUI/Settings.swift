@@ -328,7 +328,6 @@ struct AnswerAppPage: View {
             } footer: { Foot { Text("Shortcuts opens for a moment with each question, and then you are back here. If it asks whether text may be shared, tap Always Allow. It counts toward your \(app.company) plan. Of a picture, \(app.company) only gets the words.") } }
         }
     }
-
 }
 
 // MARK: Your Mac
