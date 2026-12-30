@@ -247,7 +247,7 @@ What we know already:
 
 - [ ] **Its own voice models.** The phone keeps its own copies and doesn't borrow them from the Mac. Your voice becomes text on the phone, and only the text is sent on.
 - [ ] **Try Kokoro on a real iPhone early.** The makers of FluidAudio say they have not checked that themselves. Apple's voice is the fallback.
-- [ ] **"Hey Friday" on the iPhone.** Built, with a switch for other apps and the locked iPhone. Tested with made-up sentences; not yet by voice on a real iPhone. iPhone apps can't start the microphone from the background, so Friday must have been opened once.
+- [ ] **"Hey Friday" on the iPhone.** Built, with a switch for other apps and the locked iPhone. On a real iPhone it heard three calls of three and set a timer; "only my voice" turned two away, and is looser now. iPhone apps can't start the microphone from the background, so Friday must have been opened once.
 - [ ] **Voices to download, and only your voice.** Built, not yet tried on a real iPhone.
 - [ ] **Press in other iPhone apps, from the Mac.** On iOS 27, Apple's developer tools on a Mac can touch an iPhone in Developer Mode. Read about, not tried.
 - [ ] **Claude usage section.** The Mac reads the numbers and sends them to the phone. The phone shows them with their age.
