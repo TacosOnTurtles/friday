@@ -90,8 +90,9 @@ public final class LockStar {
         guard sight.glance == .offering || !isElsewhere() else { return false }
         let since = -raised.timeIntervalSinceNow
         if since > Self.gone { raised = .now; return true }
-        // Too little time left to read it: it comes once more.
-        guard since > Self.up / 2, !sight.glance.isAwake else { return false }
+        // Too little time left to read it, or to tap it: it comes once more.
+        let needs = sight.glance == .offering ? Self.up / 2 : min(Self.up, 1.5 + 0.05 * Double(sight.words?.count ?? 0))
+        guard Self.up - since < needs, !sight.glance.isAwake else { return false }
         again = Task {
             try? await Task.sleep(for: .seconds(Self.gone + 0.1 - since))
             guard !Task.isCancelled, let one, shown == sight, UIApplication.shared.applicationState != .active else { return }
