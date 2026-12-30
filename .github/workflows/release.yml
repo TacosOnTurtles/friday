@@ -22,6 +22,8 @@ jobs:
         run: |
           [ "$TAG" = "v$(cat VERSION)" ]
           [ -f "docs/releases/$TAG.md" ]
+      - name: The plain text docs are up to date
+        run: ./llms --check
       - run: swift --version
       - name: Tests
         run: ./test
