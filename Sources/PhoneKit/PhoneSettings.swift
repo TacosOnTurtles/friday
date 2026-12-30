@@ -1,0 +1,79 @@
+import Foundation
+import StarUI
+
+/// What you chose on the iPhone. A choice that a later version adds keeps its usual value.
+public struct PhoneSettings: Codable, Equatable, Sendable {
+    public enum Look: String, Codable, CaseIterable, Sendable { case night, day, phone }
+
+    public var palette = Palette.midnight
+    public var look = Look.night
+    /// A weather's name, "season" or "none".
+    public var weather = "season"
+    /// "apple", "mac", or a company you have a key for.
+    public var brain = "apple"
+    public var models: [String: String] = [:]
+    public var speaks = true
+    /// Also when you typed.
+    public var alwaysSpeaks = false
+    /// Listens again after each answer.
+    public var goesOn = false
+    public var voice = ""
+    public var speed = 1.0
+    public var language = "en-IN"
+    public var haptics = true
+    public var keepsHistory = true
+    public var welcomed = false
+
+    public init() {}
+
+    public func air(_ now: Date = .now) -> Weather? { weather == "none" ? nil : Weather(rawValue: weather) ?? Weather.season(now, region: Locale.current.region?.identifier) }
+
+    public init(from decoder: any Decoder) throws {
+        let box = try decoder.container(keyedBy: CodingKeys.self)
+        func read<T: Decodable>(_ key: CodingKeys, _ into: inout T) { if let value = try? box.decodeIfPresent(T.self, forKey: key) { into = value } }
+        read(.palette, &palette); read(.look, &look); read(.weather, &weather); read(.brain, &brain); read(.models, &models); read(.speaks, &speaks); read(.alwaysSpeaks, &alwaysSpeaks)
+        read(.goesOn, &goesOn); read(.voice, &voice); read(.speed, &speed); read(.language, &language); read(.haptics, &haptics); read(.keepsHistory, &keepsHistory); read(.welcomed, &welcomed)
+    }
+}
+
+/// One thing you said, and what came of it.
+public struct Turn: Codable, Equatable, Identifiable, Sendable {
+    public enum Ending: String, Codable, Sendable { case going, done, answered, failed }
+    public var id = UUID()
+    public var date = Date.now
+    public var said: String
+    public var answer = ""
+    public var ending = Ending.going
+    /// Who did it: "iPhone", "Mac" or the name of an AI.
+    public var by = "iPhone"
+    public var steps: [String] = []
+    /// Something to open from here, such as a search.
+    public var link: URL?
+    public var linkName: String?
+    public init(said: String) { self.said = said }
+}
+
+/// What one AI used on one day.
+public struct PhoneSpent: Codable, Equatable, Identifiable, Sendable {
+    public var day: Date, brain: String
+    public var calls = 0, tokensIn = 0, tokensOut = 0
+    public var dollars: Double?
+    public var id: String { "\(day.timeIntervalSince1970) \(brain)" }
+}
+
+/// The app's own files. They can't be read while the phone is locked.
+public struct PhoneStore: Sendable {
+    let folder: URL
+    public init(_ folder: URL = .applicationSupportDirectory.appending(path: "Friday")) { self.folder = folder }
+
+    func read<T: Decodable>(_ type: T.Type, _ name: String) -> T? { (try? Data(contentsOf: folder.appending(path: name))).flatMap { try? JSONDecoder().decode(type, from: $0) } }
+    func write(_ value: some Encodable, _ name: String) {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        #if os(iOS)
+        let how: Data.WritingOptions = [.atomic, .completeFileProtection]
+        #else
+        let how: Data.WritingOptions = [.atomic]
+        #endif
+        try? JSONEncoder().encode(value).write(to: folder.appending(path: name), options: how)
+    }
+}

@@ -17,13 +17,12 @@ public enum PhoneTalk {
         if !before.isEmpty {
             prompt += "Earlier in this talk:\n" + before.suffix(isSmall ? 3 : 6).map { "The user said: \($0.question)\nYou answered: \($0.answer)\n" }.joined() + "\nNow the user says: "
         }
-        // A rule about not knowing things makes a small model refuse everything.
-        let rules = isSmall ? "" : """
-             You can't look anything up on the internet, and you can't see the user's screen, files, messages or calendar: say so if a question needs that. If you aren't sure of a fact, say so.
-            """
-        return Planner.Sent(system: """
-            You are Friday, a friendly voice assistant on the user's iPhone. It is \(clock.string(from: now)).
-            Answer the user. Your answer is read out loud: use one to three short, plain sentences, or more only if they ask you to write or explain something. No lists, no headings, no Markdown, no links. Use the user's language.\(rules)
+        let head = "You are Friday, a friendly voice assistant on the user's iPhone. It is \(clock.string(from: now)).\n"
+        // More rules make a small model refuse things it knows.
+        if isSmall { return Planner.Sent(system: head + "Answer the user's question from what you know, in one to three short sentences of plain text. Use the user's language.", prompt: prompt + said) }
+        return Planner.Sent(system: head + """
+            Answer the user. Your answer is read out loud: use one to three short, plain sentences, or more only if they ask you to write or explain something. No lists, no headings, no Markdown, no links. Use the user's language.
+            You can't look anything up on the internet, and you can't see the user's screen, files, messages or calendar: say so if a question needs that. If you aren't sure of a fact, say so.
             Never say that you did something on the phone.
             """, prompt: prompt + said)
     }
@@ -45,7 +44,9 @@ public enum PhoneTalk {
     }
 
     public static func read(_ text: String) -> String {
-        let plain = text.replacing("**", with: "").replacing("`", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+        var plain = text.replacing("**", with: "").replacing("`", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+        // "Sure, here is the answer:" says nothing.
+        if let start = plain.first(#"^(sure|of course|certainly|okay)[^\n]{0,60}:\s*\n+"#) { plain.removeSubrange(start.range) }
         return plain.isEmpty ? "I don't have an answer to that." : String(plain.prefix(2500))
     }
 

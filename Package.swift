@@ -40,8 +40,8 @@ let package = Package(
         .target(name: "MacLink"),
         .testTarget(name: "MacLinkTests", dependencies: ["MacLink"]),
         // The iPhone app's thinking.
-        .target(name: "PhoneKit", dependencies: ["FridayCore", "Brains"]),
-        .testTarget(name: "PhoneKitTests", dependencies: ["PhoneKit"]),
+        .target(name: "PhoneKit", dependencies: ["FridayCore", "Brains", "MacLink", "StarUI"]),
+        .testTarget(name: "PhoneKitTests", dependencies: ["PhoneKit", "MacLink", "Brains", "FridayCore"]),
         // Friday's windows. They only show things, so they can be drawn without Friday running.
         .target(name: "FridayUI", dependencies: ["FridayCore", "StarUI"]),
         // Draws every screen into a picture, to look at the design.
