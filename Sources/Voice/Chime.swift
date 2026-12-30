@@ -1,15 +1,16 @@
 import AVFoundation
 import Foundation
-import Voice
 
 /// Friday's three small sounds, made here: soft, short, and each in its own direction.
 @MainActor
-final class Chime {
-    enum Kind: CaseIterable { case listen, ask, done, stop }
+public final class Chime {
+    public enum Kind: CaseIterable, Sendable { case listen, ask, done, stop }
 
     private var players: [Kind: AVAudioPlayer] = [:]
 
-    func play(_ kind: Kind) {
+    public init() {}
+
+    public func play(_ kind: Kind) {
         if players[kind] == nil { players[kind] = try? AVAudioPlayer(data: wav(Self.make(kind), rate: 44100)) }
         players[kind]?.volume = 0.32
         players[kind]?.currentTime = 0

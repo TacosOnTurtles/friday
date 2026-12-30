@@ -3,6 +3,12 @@ import FridayCore
 import Speech
 import Synchronization
 
+#if os(macOS)
+private let device = "Mac", settings = "System Settings"
+#else
+private let device = "iPhone", settings = "Settings"
+#endif
+
 /// The Mac's own voice. Always there, so Friday never falls silent.
 public final class MacMouth: Mouth {
     /// One for all: each new speaker keeps threads of the Mac for itself.
@@ -47,7 +53,7 @@ public final class MacMouth: Mouth {
     }
 }
 
-/// The Mac's own speech to text, kept on this Mac. For Hindi, Marathi and others that Parakeet lacks.
+/// Apple's own speech to text, kept on this device. For Hindi, Marathi and others that Parakeet lacks.
 public struct AppleEars: Ears {
     public let name = "Apple"
     let language: String
@@ -56,9 +62,9 @@ public struct AppleEars: Ears {
 
     public func load(_ progress: @escaping @Sendable (Double) -> Void) async throws {
         let allowed = await withCheckedContinuation { go in SFSpeechRecognizer.requestAuthorization(answer(go)) }
-        guard allowed else { throw VoiceTrouble("Speech Recognition is off for Friday in System Settings, Privacy & Security") }
+        guard allowed else { throw VoiceTrouble("Speech Recognition is off for Friday in \(settings), Privacy & Security") }
         guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: language)), recognizer.supportsOnDeviceRecognition else {
-            throw VoiceTrouble("This Mac can't hear \(Locale.current.localizedString(forIdentifier: language) ?? language) without internet. Add it under System Settings, Keyboard, Dictation")
+            throw VoiceTrouble("This \(device) can't hear \(Locale.current.localizedString(forIdentifier: language) ?? language) without internet. Add it under \(settings), Keyboard, Dictation")
         }
         progress(1)
     }
@@ -67,7 +73,7 @@ public struct AppleEars: Ears {
         guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: language)), recognizer.supportsOnDeviceRecognition,
             let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16000, channels: 1, interleaved: false),
             let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count))
-        else { throw VoiceTrouble("This Mac can't hear that language without internet") }
+        else { throw VoiceTrouble("This \(device) can't hear that language without internet") }
         buffer.frameLength = AVAudioFrameCount(samples.count)
         samples.withUnsafeBufferPointer { from in buffer.floatChannelData![0].update(from: from.baseAddress!, count: samples.count) }
         let request = SFSpeechAudioBufferRecognitionRequest()

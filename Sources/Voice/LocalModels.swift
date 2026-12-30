@@ -27,7 +27,7 @@ public enum LocalVoice: String, CaseIterable, Sendable {
         }
     }
 
-    func mouth() -> any Mouth {
+    public func mouth() -> any Mouth {
         switch self {
         case .kokoro: KokoroMouth()
         case .phonon: PhononMouth()
@@ -57,7 +57,7 @@ public enum LocalModels {
         switch id {
         case "parakeet": AsrModels.defaultCacheDirectory(for: .redux)
         case "ultra": LocalEars.ultra.folder
-        case "kokoro": URL.homeDirectory.appending(path: ".cache/fluidaudio/Models/kokoro-82m-coreml")
+        case "kokoro": Self.shared.appending(path: "fluidaudio/Models/kokoro-82m-coreml")
         case "phonon": folder.appending(path: "Models/pocket-tts")
         case "supertonic": folder.appending(path: "supertonic-3")
         default: nil
@@ -69,10 +69,20 @@ public enum LocalModels {
         return place(of: id).map { FileManager.default.fileExists(atPath: $0.path) } ?? false
     }
 
-    /// To the Trash, so a mistake can be taken back.
+    #if os(macOS)
+    private static let shared = URL.homeDirectory.appending(path: ".cache")
+    #else
+    private static let shared = URL.applicationSupportDirectory
+    #endif
+
+    /// To the Trash, so a mistake can be taken back. An iPhone has none.
     public static func remove(_ id: String) throws {
         guard let place = place(of: id), FileManager.default.fileExists(atPath: place.path) else { return }
+        #if os(macOS)
         try FileManager.default.trashItem(at: place, resultingItemURL: nil)
+        #else
+        try FileManager.default.removeItem(at: place)
+        #endif
     }
 }
 

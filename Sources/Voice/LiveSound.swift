@@ -1,3 +1,4 @@
+#if os(macOS)
 import AVFoundation
 import FridayCore
 
@@ -95,3 +96,4 @@ func pcm(_ samples: [Float]) -> Data {
 func floats(_ data: Data) -> [Float] {
     data.withUnsafeBytes { raw in (0..<raw.count / 2).map { Float(Int16(littleEndian: raw.loadUnaligned(fromByteOffset: $0 * 2, as: Int16.self))) / 32768 } }
 }
+#endif
