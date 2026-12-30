@@ -27,16 +27,24 @@ public final class Waker: PhoneWaker {
         try PhoneMic.shared.open(.waker, Self.samples(feed))
         self.out = out
         work = Task { [listener] in
-            var since = Date.now
+            var since = Date.now, count = 0
             for await piece in pieces {
-                guard let heard = try? await listener.add(piece) else { continue }
+                let heard: [Listener.Heard]
+                do { heard = try await listener.add(piece) } catch { tell("detector: \(error)"); continue }
+                count += 1
+                if count % 100 == 0 { tell("\(count) pieces of sound") }
                 for one in heard {
                     switch one {
                     case .began: since = .now
                     case .sentence(let sound):
                         // The next words may come while these are read.
                         let began = since
-                        Task { out.yield(Overheard((try? await ears.words(in: sound)) ?? "", sound: sound, since: began)) }
+                        Task {
+                            var words = ""
+                            do { words = try await ears.words(in: sound) } catch { tell("ears: \(error)") }
+                            tell("a sentence, \(WakeWord.request(in: words) == nil ? "not for me" : "for me")")
+                            out.yield(Overheard(words, sound: sound, since: began))
+                        }
                     }
                 }
             }
@@ -55,8 +63,11 @@ public final class Waker: PhoneWaker {
     }
 
     public func isSame(_ sound: [Float], as mine: [Float]) async -> Bool {
-        guard let voice = try? await print.numbers(of: sound) else { return false }
-        return VoicePrint.likeness(voice, mine) >= VoicePrint.same
+        do {
+            let likeness = VoicePrint.likeness(try await print.numbers(of: sound), mine)
+            tell("voice: \(likeness)")
+            return likeness >= VoicePrint.same
+        } catch { tell("voice: \(error)"); return false }
     }
 
     /// The microphone's format can change on the way, with headphones.
@@ -76,4 +87,11 @@ public final class Waker: PhoneWaker {
             if !samples.isEmpty { feed.yield(samples) }
         }
     }
+}
+
+/// Each step, for whoever starts Friday from a computer with FRIDAY_TELLS=1. Never your words.
+private func tell(_ what: String) {
+    guard ProcessInfo.processInfo.environment["FRIDAY_TELLS"] != nil else { return }
+    Swift.print("waker:", what)
+    fflush(stdout)
 }
