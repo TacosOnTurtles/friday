@@ -221,6 +221,7 @@ struct BrainPage: View {
                         }
                     }
                 }
+                one("chatgpt", "ChatGPT", "Its iPhone app takes no questions from other apps. Connect your Mac, and pick your ChatGPT plan there.", canPick: false)
             } footer: { Foot { Text("Reminders, events, timers, alarms and messages need no AI. I do those myself.") } }
             Section {
                 ForEach(Phone.companies, id: \.0) { id, name in
@@ -252,7 +253,7 @@ struct BrainPage: View {
     }
 }
 
-// MARK: The Claude and ChatGPT apps
+// MARK: The Claude app
 
 struct AnswerAppPage: View {
     @Environment(\.theme) private var theme
@@ -265,9 +266,10 @@ struct AnswerAppPage: View {
         Page(name: "The \(app.name)") {
             Section {
                 step(1, "In Shortcuts, tap + for a new shortcut")
-                step(2, "Search for \(app.company), and add \u{201C}Ask \(app.company)\u{201D}")
-                step(3, "Tap its message. In the row above the keyboard, swipe left and tap \u{201C}Shortcut Input\u{201D}")
-                step(4, "Tap the name on top, then Rename: \u{201C}\(app.shortcut)\u{201D}")
+                step(2, "Search for \(app.company), and add \u{201C}Ask \(app.company)\u{201D}. Tap its arrow and turn off \u{201C}Show When Run\u{201D}")
+                step(3, "Tap Message. In the row above the keyboard, swipe left and tap \u{201C}Shortcut Input\u{201D}")
+                step(4, "Search for \u{201C}Stop and Output\u{201D} and add it. Tap Result, so that it shows \u{201C}Ask \(app.company)\u{201D} once")
+                step(5, "Tap the name on top, then Rename: \u{201C}\(app.shortcut)\u{201D}")
                 Button(isCopied ? "Copied" : "Copy the name", systemImage: isCopied ? "checkmark" : "doc.on.doc") {
                     #if os(iOS)
                     UIPasteboard.general.string = app.shortcut
@@ -405,7 +407,7 @@ struct PrivacyPage: View {
     var body: some View {
         Page(name: "Privacy") {
             Section("Stays on this iPhone") { Text("Your voice, your reminders, your calendar, your contacts, and what I did for you."); Text("With Apple as who answers, your questions too.") }
-            Section("Leaves it") { Text("A question or a picture, only to the company whose key you added, to your own Mac, or to the Claude or ChatGPT app if you picked that.") }
+            Section("Leaves it") { Text("A question or a picture, only to the company whose key you added, to your own Mac, or to the Claude app if you picked that.") }
             if let sent = phone.lastSent { Section { DisclosureGroup("See exactly what was sent last") { Text(sent).font(.caption.monospaced()).textSelection(.enabled) } } }
             Section { Toggle("Keep a history", isOn: $phone.settings.keepsHistory); Button("Delete the history", role: .destructive) { isSure = true }.disabled(phone.history.isEmpty) }
         }

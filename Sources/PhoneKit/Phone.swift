@@ -107,7 +107,7 @@ public final class Phone {
     @ObservationIgnored private var deafUntil = Date.distantPast
     /// Another app to open, once you are back.
     @ObservationIgnored private var later: (link: String, date: Date)?
-    /// A question for the Claude or ChatGPT app, once you are back.
+    /// A question for the Claude app, once you are back.
     @ObservationIgnored private var laterSaid: (said: String, date: Date)?
     @ObservationIgnored private var onApp: (number: UUID, go: CheckedContinuation<AnswerApp.Back, Never>)?
     @ObservationIgnored private var undoing: (turn: UUID, undo: @MainActor @Sendable () async -> Void)?
@@ -447,6 +447,7 @@ public final class Phone {
         if let makeBrain { return makeBrain(settings.brain).map { (settings.brain, $0) } }
         let id = settings.brain
         if id == "mac" { return nil }
+        if id == AnswerApp.oldChatGPT { throw PhoneTrouble("The ChatGPT app can't take a question from me. Pick somebody else in Settings, Who answers") }
         if id != "apple" {
             guard let key = vault.read(id) else { throw PhoneTrouble("I need your key for that AI first. It's in Settings, Who answers") }
             if let company = ChatAPI.Company(rawValue: id) { return (id, ChatAPI(company, key: key, model: settings.models[id])) }
@@ -510,6 +511,7 @@ public final class Phone {
             count(BrainAnswer(text: words, tokensIn: 0, tokensOut: 0), app.name)
             end(id, words, .answered)
         case .trouble(let why):
+            if why.localizedCaseInsensitiveContains("sign in") { throw PhoneTrouble("The \(app.name) says you must sign in again. Open it, sign in, and ask me once more") }
             let why = why.trimmingCharacters(in: CharacterSet(charactersIn: ". \n"))
             throw PhoneTrouble("The shortcut \(app.shortcut) didn't work\(why.isEmpty ? "" : ": \(why)"). Settings, Who answers shows how to make it")
         case .cancelled: throw PhoneTrouble("You stopped the shortcut")

@@ -83,13 +83,19 @@ import Testing
     #expect(one.opened.isEmpty)
 }
 
-@Test @MainActor func theChatGPTAppAnswersToo() async {
+@Test @MainActor func aLostSignInIsExplained() async {
     let one = Way()
-    one.phone.settings.brain = AnswerApp.chatGPT.id
     one.phone.say("why is the sky blue")
     await one.until { one.opened.count == 1 }
-    #expect(one.opened[0].absoluteString.contains("name=Friday%20ChatGPT&"))
-    one.phone.cameBack(with: one.back("x-success", "&result=Light"))
+    one.phone.cameBack(with: one.back("x-error", "&errorMessage=Couldn%E2%80%99t%20verify%20your%20sign-in.%20Sign%20in%20again."))
     await one.until { !one.phone.isBusy }
-    #expect(one.phone.turns.last?.answer == "Light" && one.phone.turns.last?.by == "ChatGPT app")
+    #expect(one.phone.turns.last?.answer.contains("Claude app says you must sign in again") == true)
+}
+
+@Test @MainActor func theOldChatGPTChoiceIsExplained() async {
+    let one = Way()
+    one.phone.settings.brain = AnswerApp.oldChatGPT
+    one.phone.say("why is the sky blue")
+    await one.until { !one.phone.isBusy }
+    #expect(one.opened.isEmpty && one.phone.turns.last?.answer.contains("ChatGPT app can't take a question") == true)
 }

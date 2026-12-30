@@ -2,11 +2,15 @@ import Foundation
 
 /// Another AI's own app on this iPhone, asked through a shortcut that you make once. Only in the branch `claude-subscription`.
 /// Friday has no login of its own: that app answers, with your plan, and Shortcuts brings the words back.
+/// ChatGPT is not here: its "Ask ChatGPT" only opens the app. It takes no question and gives no answer (app 1.2026.342, iOS 27.3).
 public enum AnswerApp: String, CaseIterable, Sendable {
-    case claude = "claudeapp", chatGPT = "chatgptapp"
+    case claude = "claudeapp"
+
+    /// What builds before this saved for the ChatGPT app.
+    static let oldChatGPT = "chatgptapp"
 
     public var id: String { rawValue }
-    public var company: String { self == .claude ? "Claude" : "ChatGPT" }
+    public var company: String { "Claude" }
     public var name: String { company + " app" }
     /// What the shortcut must be called.
     public var shortcut: String { "Friday " + company }
