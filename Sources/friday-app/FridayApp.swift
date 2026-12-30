@@ -4,6 +4,7 @@ import FridayCore
 import FridayEngine
 import FridayUI
 import MacHands
+import MacLink
 import ServiceManagement
 import StarUI
 import SwiftUI
@@ -43,6 +44,11 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
     /// Asked for while it worked.
     private var queue: [(said: String, bySpeech: Bool)] = [] { didSet { model.waiting = queue.map(\.said) } }
     private let chime = Chime()
+    lazy var phone = PhoneLine(model)
+    /// The task that runs now was asked for on your iPhone, under this number.
+    private var forPhone: Int?
+    private var thinking: (id: Int, task: Task<Void, Never>)?
+    private var wordsNumber = 0
     private lazy var bar = StarBar(onStop: { [weak self] in self?.stop("you pressed Stop") }, onAnswer: { [weak self] in self?.pressed($0) })
     private(set) var window: NSWindow?
     private var item: NSStatusItem?
@@ -77,7 +83,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // A second Friday would press and listen twice.
-        if let other = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "dev.friday.app").first(where: { $0 != .current && $0.activationPolicy != .prohibited && $0.isFinishedLaunching }) {
+        if script == nil, let other = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "dev.friday.app").first(where: { $0 != .current && $0.activationPolicy != .prohibited && $0.isFinishedLaunching }) {
             other.activate()
             return NSApp.terminate(nil)
         }
@@ -167,6 +173,9 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
             self?.model.isSetUp = true
         }
 
+        model.act.forgetPhone = { [weak self] in self?.phone.forget() }
+        phone.heard = { [weak self] in self?.heard($0) }
+        phone.left = { [weak self] in self?.thinking?.task.cancel() }
         talk.began = { [weak self] in self?.heardName() }
         talk.asked = { [weak self] in self?.said($0) }
         talk.nothing = { [weak self] in self?.heardNothing() }
@@ -246,6 +255,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         bar.model.usual = new.palette.light
         setGlass()
         if !isUnseen, old == nil || old?.talkKey != new.talkKey || old?.openKey != new.openKey || old?.ignoreBelow != new.ignoreBelow || old?.doubleTapLocks != new.doubleTapLocks { setKeys() }
+        if !isUnseen, (old?.iPhone ?? false) != new.iPhone { phone.turn(new.iPhone) }
         if let old, old.startsAtLogin != new.startsAtLogin {
             do { new.startsAtLogin ? try SMAppService.mainApp.register() : try SMAppService.mainApp.unregister() } catch { model.settings.startsAtLogin = old.startsAtLogin }
         }
@@ -294,7 +304,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
     private func setAwake() {
         if isLocked { live?.end() }
         // One of them listens at a time.
-        guard model.settings.heyFriday, !isLocked, live == nil else { return talk.isAwake = false }
+        guard model.settings.heyFriday, !isLocked, live == nil, !isUnseen else { return talk.isAwake = false }
         if !Microphone.isAllowed { return allow(.microphone) }
         guard canHear else { return model.settings.ears == .parakeet ? getSpeech() : getModel(model.settings.ears.rawValue) }
         talk.isAwake = true
@@ -507,19 +517,59 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         work = (task, stop)
     }
 
+    // MARK: Your iPhone
+
+    /// Your iPhone asked for something, or answers a question. The task itself is the same as any other.
+    private func heard(_ message: ToMac) {
+        switch message {
+        case .hello: break
+        case .ask(let id, let said):
+            func no(_ why: String) { phone.send(.ended(id: id, words: why, went: false)) }
+            guard !said.isEmpty, said.count < 2000 else { return no("I didn't understand that") }
+            guard !isLocked else { return phone.send(.locked(id: id)) }
+            guard work == nil else { return no("Your Mac is still busy with something else") }
+            guard AXIsProcessTrusted() else { return no("Turn on Accessibility for me on your Mac first") }
+            forPhone = id
+            start(said, bySpeech: false)
+        case .think(let id, let system, let prompt, let png):
+            let settings = model.settings
+            thinking?.task.cancel()
+            thinking = (id, Task {
+                do {
+                    let brain = try await BrainChoice.make(settings.brain, model: settings.models[settings.brain])
+                    let answer = if let png { try await brain.answer(system: system, prompt: prompt, picture: png) } else { try await brain.answer(system: system, prompt: prompt) }
+                    guard !Task.isCancelled else { return }
+                    count(answer, from: brain.name)
+                    phone.send(.ended(id: id, words: answer.text.trimmingCharacters(in: .whitespacesAndNewlines), went: true))
+                } catch { if !Task.isCancelled { phone.send(.ended(id: id, words: "\(error)", went: false)) } }
+            })
+        case .yes(let id, let question, let agreed): if id == forPhone, question == askNumber { answer(agreed) }
+        case .words(let id, let question, let said): if id == forPhone, question == wordsNumber { reply(said) }
+        case .stop(let id):
+            if id == thinking?.id { thinking?.task.cancel() }
+            if id == forPhone { stop("you pressed Stop on your iPhone") }
+        }
+    }
+
+    private func tellPhone(_ message: (Int) -> ToPhone) { if let forPhone { phone.send(message(forPhone)) } }
+
     private func happened(_ event: Engine.Event, since began: Date) {
         guard work != nil else { return }
         switch event {
         case .opening(let app):
             model.next = "Opening \(app)"
+            tellPhone { .doing(id: $0, "Opening \(app)") }
             show(.working("Opening \(app)", proven: 0, of: 1))
         case .thinking:
             model.next = "Thinking"
+            tellPhone { .doing(id: $0, "Thinking") }
             show(.thinking(model.said))
         case .looking(let app):
             model.next = "Looking at \(app)"
+            tellPhone { .doing(id: $0, "Looking at \(app)") }
             show(.working("Looking at \(app)", proven: 0, of: 1))
         case .step(let words, let proven, let all):
+            tellPhone { .step(id: $0, words) }
             let before = model.steps.map(\.seconds).reduce(0, +)
             model.steps.append(.init(id: model.steps.count, words: words, seconds: max(0, Date().timeIntervalSince(began) - before)))
             model.next = proven < all ? "Next step" : "Checking"
@@ -544,6 +594,9 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         case .stopped(let why): (.stopped, why, true)
         case .unanswered(let what): (.unanswered, what, true)
         }
+        let isForPhone = forPhone != nil
+        tellPhone { .ended(id: $0, words: ending == .unanswered ? "Nothing was done, because this question got no answer: \(words)" : words, went: ending == .done) }
+        forPhone = nil
         if case .answered = outcome {
             model.answer = words
             talked.append((Date(), .init(question: said, answer: words)))
@@ -563,7 +616,8 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
             if !queue.isEmpty { let one = queue.removeFirst(); start(one.said, bySpeech: false) }
             return
         }
-        let speaks = shouldSpeak
+        // You are at your iPhone, not here.
+        let speaks = shouldSpeak && !isForPhone
         Task {
             // Long enough to read it: about three words a second.
             let reading = Double(words.split(separator: " ").count) / 3
@@ -615,6 +669,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         if let who = question.who { short = "Send this to \(who)?" } else { short = question.description }
         model.question = question
         show(.asking(short, message: question.what ?? "", yes: question.risk == .send ? "Send" : "Yes"))
+        tellPhone { .agree(id: $0, question: mine, title: short, message: question.what, yes: question.risk == .send ? "Send" : "Yes") }
         if model.settings.sounds { chime.play(.ask) }
         let limit = Task {
             try? await Task.sleep(for: .seconds(model.settings.answerSeconds))
@@ -639,7 +694,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         talk.stopListening()
         talk.hush()
         model.question = nil
-        if work != nil { show(.working(agreed ? "Going on" : "Leaving it", proven: 0, of: 1)) }
+        if work != nil { show(.working(agreed ? "Going on" : "Leaving it", proven: 0, of: 1)); tellPhone { .doing(id: $0, agreed ? "Going on" : "Leaving it") } }
         return agreed
     }
 
@@ -659,9 +714,13 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
 
     private func askWords(_ question: String) async -> String? {
         model.missing = question
+        wordsNumber += 1
+        tellPhone { .missing(id: $0, question: wordsNumber, question) }
         show(.asking(question, message: "", yes: "Answer"))
         if model.settings.sounds { chime.play(.ask) }
         let hearing = Task {
+            // Asked for on the iPhone, it is answered there. The bar here has a button too.
+            guard forPhone == nil else { return }
             guard bySpeech, canHear, Microphone.isAllowed else { return open(.home) }
             if shouldSpeak { await talk.say(question) }
             let heard = await talk.listen(for: 12)
@@ -676,7 +735,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         limit.cancel()
         talk.stopListening()
         model.missing = nil
-        if work != nil { show(.thinking(model.said)) }
+        if work != nil { show(.thinking(model.said)); tellPhone { .doing(id: $0, "Thinking") } }
         return said
     }
 
@@ -836,6 +895,8 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
     }
 
     private func allow(_ one: Permission) {
+        // Nobody is there to answer.
+        guard !isUnseen else { return }
         func settings(_ place: String) { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?\(place)")!) }
         switch one {
         case .accessibility:
