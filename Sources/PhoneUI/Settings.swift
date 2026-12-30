@@ -348,7 +348,7 @@ struct CanDoPage: View {
             part("Go somewhere", ["Take me to the airport", "Open Spotify", "Search for cheap flights to Goa", "Run my Good Night shortcut"])
             part("Answers", ["Why is the sky blue?", "Translate good night into Hindi", "A photo, and \u{201C}What does this say?\u{201D}"])
             part("On your Mac", ["On my Mac, make a note: call the bank"])
-            Section {} footer: { Foot { Text("Apple doesn't let any app press buttons in other apps on an iPhone. That's why you press send yourself.") } }
+            Section {} footer: { Foot { Text("Apple doesn't let any app press buttons in other apps on an iPhone. That's why you press send yourself. And from the Home Screen no app may open another one, so there I show a note to tap.") } }
         }
     }
     private func part(_ name: String, _ all: [String]) -> some View { Section(name) { ForEach(all, id: \.self) { Text($0) } } }

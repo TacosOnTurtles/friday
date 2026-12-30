@@ -17,6 +17,11 @@ import StarUI
     /// The app is on the screen. Only then can it open another one.
     var isInFront: Bool { get }
     var isLocked: Bool { get }
+    /// A note on the screen that opens Friday when you tap it. `false`: you don't allow notes, or it was never asked.
+    func offer(_ words: String) async -> Bool
+    func takeBackOffer()
+    /// iOS asks you once. It only can while the app is on the screen.
+    func mayOffer() async
 }
 
 public struct Did: Sendable {
@@ -265,6 +270,9 @@ public final class Phone {
     public func cameBack() {
         callMac()
         updateWaking()
+        hands.takeBackOffer()
+        // Said from another app, "open WhatsApp" needs one tap on a note.
+        if settings.heyFriday, settings.heyFridayAway, settings.welcomed { Task { await hands.mayOffer() } }
         guard let one = later else { return }
         later = nil
         if one.date.timeIntervalSinceNow > -300, let url = URL(string: one.link) { openLink(url) }
@@ -391,10 +399,12 @@ public final class Phone {
             let isNumber = who.filter(\.isNumber).count >= 3 && who.allSatisfy { $0.isNumber || " +-()".contains($0) }
             return isNumber ? (who, who.filter { $0.isNumber || $0 == "+" }) : await hands.number(of: who)
         }
-        func open(_ link: String, _ words: String, or trouble: String) async {
+        func open(_ link: String, _ words: String, or trouble: String, in app: String) async {
             guard hands.isInFront else {
                 later = (link, .now)
-                return end(id, "That needs another app. Open me, and I'll go on.", .answered)
+                // No names and none of your words: it may stand on the Lock Screen.
+                let isOffered = await hands.offer("Tap to go on in \(app)")
+                return end(id, isOffered ? "Tap my note, and I'll go on in \(app)." : "\(app) only opens from the front. Open me, and I'll go on.", .answered)
             }
             if let url = URL(string: link), await hands.open(url) { end(id, words, .done) } else { end(id, trouble, .failed) }
         }
@@ -418,21 +428,21 @@ public final class Phone {
             let isPicked = person != nil && (app == .messages || app == .whatsApp && person!.number.contains("+"))
             let to = isPicked ? " to \(person!.name)" : ""
             let words = app != .mail && !isPicked ? "It's written in \(app.rawValue). Pick who gets it, and press send." : "Your message\(to) is written in \(app.rawValue). You press send."
-            await open(link.absoluteString, words, or: "I couldn't open \(app.rawValue). Is it on this iPhone?")
+            await open(link.absoluteString, words, or: "I couldn't open \(app.rawValue). Is it on this iPhone?", in: app.rawValue)
         case .call(let who):
             guard let (name, number) = await one(who) else { throw PhoneTrouble("I didn't find one clear number for \(who) in your contacts") }
-            await open("tel:\(number.filter { $0.isNumber || $0 == "+" })", "Calling \(name)", or: "This iPhone can't make that call")
-        case .site(let site): await open(site.url.absoluteString, "Opened \(site.name)", or: "I couldn't open that")
+            await open("tel:\(number.filter { $0.isNumber || $0 == "+" })", "Calling \(name)", or: "This iPhone can't make that call", in: "Phone")
+        case .site(let site): await open(site.url.absoluteString, "Opened \(site.name)", or: "I couldn't open that", in: "your browser")
         case .map(let place):
             var link = URLComponents(string: "https://maps.apple.com/")!
             let isNear = place.lowercased().hasSuffix("near me") || place.lowercased().hasSuffix("nearby")
             link.queryItems = [.init(name: isNear ? "q" : "daddr", value: place)]
-            await open(link.string ?? "", isNear ? "Here is what Maps found" : "The way to \(place) is in Maps", or: "I couldn't open Maps")
-        case .open(let app): await open(app.link, "Opened \(app.name)", or: "I couldn't open \(app.name). Is it on this iPhone?")
+            await open(link.string ?? "", isNear ? "Here is what Maps found" : "The way to \(place) is in Maps", or: "I couldn't open Maps", in: "Maps")
+        case .open(let app): await open(app.link, "Opened \(app.name)", or: "I couldn't open \(app.name). Is it on this iPhone?", in: app.name)
         case .shortcut(let name):
             var link = URLComponents(string: "shortcuts://run-shortcut")!
             link.queryItems = [.init(name: "name", value: name)]
-            await open(link.string ?? "", "Started the shortcut \(name)", or: "I couldn't open Shortcuts")
+            await open(link.string ?? "", "Started the shortcut \(name)", or: "I couldn't open Shortcuts", in: "Shortcuts")
         case .mac(let said): try await onMac(id) { .ask(id: $0, said: said) }
         case .missing(let question, let whole):
             self.whole = whole
