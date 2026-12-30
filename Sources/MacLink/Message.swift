@@ -7,12 +7,12 @@ public enum ToMac: Codable, Equatable, Sendable {
     case hello(version: Int, phone: String)
     /// Do this, as if you had said it to the Mac.
     case ask(id: Int, said: String)
-    /// A question about one picture, for the Mac's AI. Nothing is pressed.
-    case picture(id: Int, question: String, png: Data)
-    /// Your yes or no.
-    case yes(id: Int, Bool)
+    /// Only a question for the Mac's AI, with a picture or without. Nothing is pressed.
+    case think(id: Int, system: String, prompt: String, png: Data?)
+    /// Your yes or no. `question` says to what, so a late yes never answers the next one.
+    case yes(id: Int, question: Int, Bool)
     /// Your words, or nothing if you had none.
-    case words(id: Int, String?)
+    case words(id: Int, question: Int, String?)
     case stop(id: Int)
 }
 
@@ -22,8 +22,10 @@ public enum ToPhone: Codable, Equatable, Sendable {
     case doing(id: Int, String)
     case step(id: Int, String)
     /// Waits for a yes. No answer is a no.
-    case agree(id: Int, title: String, message: String?, yes: String)
-    case missing(id: Int, String)
+    case agree(id: Int, question: Int, title: String, message: String?, yes: String)
+    case missing(id: Int, question: Int, String)
+    /// The Mac is locked, so nothing can be pressed. A plain question can still be answered.
+    case locked(id: Int)
     case ended(id: Int, words: String, went: Bool)
 }
 

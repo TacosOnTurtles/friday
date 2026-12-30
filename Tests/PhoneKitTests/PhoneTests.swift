@@ -37,7 +37,7 @@ private final class Safe: @unchecked Sendable { var all: [String: String] = [:] 
     let phone: Phone
     init(brain: Bool = true) {
         let safe = safe
-        phone = Phone(hands: hands, ears: ears, mouth: mouth, store: PhoneStore(folder), vault: .init(read: { safe.all[$0] }, save: { safe.all[$1] = $0 }, forget: { safe.all[$0] = nil }), brain: brain ? { @Sendable _ in FakeBrain() } : nil)
+        phone = Phone(hands: hands, ears: ears, mouth: mouth, store: PhoneStore(folder), vault: .init(read: { safe.all[$0] }, save: { safe.all[$1] = $0 }, forget: { safe.all[$0] = nil }), brain: brain ? { @Sendable in $0 == "mac" ? nil : FakeBrain() } : nil)
     }
     func until(_ what: @MainActor () -> Bool) async { for _ in 0..<400 where !what() { try? await Task.sleep(for: .milliseconds(10)) }; #expect(what()) }
     func say(_ said: String) async -> Turn? { phone.say(said); await until { !phone.isBusy }; return phone.turns.last }
@@ -109,10 +109,12 @@ private final class Safe: @unchecked Sendable { var all: [String: String] = [:] 
             for await one in line.incoming {
                 feed.yield(one)
                 switch one {
-                case .ask(let id, let said) where said.contains("WhatsApp"): line.send(.step(id: id, "Opened WhatsApp")); line.send(.agree(id: id, title: "Send this to Sam?", message: "Hi", yes: "Send"))
-                case .ask(let id, _): line.send(.missing(id: id, "Which list?"))
-                case .yes(let id, let yes): line.send(.ended(id: id, words: yes ? "Sent" : "I didn't send it", went: yes))
-                case .words(let id, let words): line.send(.ended(id: id, words: "Added to \(words ?? "")", went: true))
+                case .ask(let id, let said) where said.contains("WhatsApp"): line.send(.step(id: id, "Opened WhatsApp")); line.send(.agree(id: id, question: 4, title: "Send this to Sam?", message: "Hi", yes: "Send"))
+                case .ask(let id, let said) where said.contains("locked"): line.send(.locked(id: id))
+                case .think(let id, _, let prompt, _): line.send(.ended(id: id, words: "About \(prompt)", went: true))
+                case .ask(let id, _): line.send(.missing(id: id, question: 5, "Which list?"))
+                case .yes(let id, 4, let yes): line.send(.ended(id: id, words: yes ? "Sent" : "I didn't send it", went: yes))
+                case .words(let id, 5, let words): line.send(.ended(id: id, words: "Added to \(words ?? "")", went: true))
                 default: break
                 }
             }
@@ -138,6 +140,11 @@ private final class Safe: @unchecked Sendable { var all: [String: String] = [:] 
     one.phone.say("Shopping")
     await one.until { !one.phone.isBusy }
     #expect(one.phone.turns.last?.answer == "Added to Shopping")
+    // Behind a locked screen the Mac presses nothing, but can still answer.
+    #expect(await one.say("on my Mac, open the locked one")?.answer == "Your Mac is locked, so I can't use its apps")
+    one.phone.settings.brain = "mac"
+    let answer = await one.say("why is a door locked")
+    #expect(answer?.ending == .answered && answer?.answer.hasSuffix("why is a door locked") == true)
     // The line breaks in the middle.
     one.phone.say("on my Mac, WhatsApp Sam hi")
     await one.until { one.phone.agreeing != nil }

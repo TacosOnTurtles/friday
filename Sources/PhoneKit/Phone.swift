@@ -76,8 +76,10 @@ public final class Phone {
     private var work: Task<Void, Never>?
     @ObservationIgnored private var hearing: Task<Void, Never>?
     @ObservationIgnored private var call: LinkGuest.Call?
-    @ObservationIgnored private var onMac: (id: Int, turn: UUID, go: CheckedContinuation<Void, Never>)?
+    @ObservationIgnored private var onMac: (id: Int, turn: UUID, think: Planner.Sent?, go: CheckedContinuation<Void, Never>)?
     @ObservationIgnored private var count = 0
+    /// Which of the Mac's questions waits for you.
+    @ObservationIgnored private var asked = 0
     private var bySpeech = false
     private let vault: Vault
 
@@ -159,7 +161,7 @@ public final class Phone {
         if missing != nil {
             if WakeWord.isNeverMind(said) || ["stop", "cancel"].contains(plain) { return stop() }
             // The Mac asked.
-            if let onMac, let call { missing = nil; call.send(.words(id: onMac.id, said)); return show(.thinking(said)) }
+            if let onMac, let call { missing = nil; call.send(.words(id: onMac.id, question: asked, said)); return show(.thinking(said)) }
             if let whole {
                 (missing, self.whole) = (nil, nil)
                 turns.removeLast()
@@ -253,7 +255,7 @@ public final class Phone {
             var link = URLComponents(string: "shortcuts://run-shortcut")!
             link.queryItems = [.init(name: "name", value: name)]
             await open(link.string ?? "", "Started the shortcut \(name)", or: "I couldn't open Shortcuts")
-        case .mac(let said): try await onMac(id, said)
+        case .mac(let said): try await onMac(id) { .ask(id: $0, said: said) }
         case .missing(let question, let whole):
             self.whole = whole
             missing = question
@@ -300,9 +302,9 @@ public final class Phone {
             if case .site(let site)? = Quick.read("google \(question.tidy)") { change(id) { ($0.link, $0.linkName) = (site.url, "Search the web") } }
             return end(id, "I can't look that up myself, but I can search for it.", .answered)
         }
-        guard let (name, brain) = try brain() else { return try await onMac(id, question) }
-        if name == "apple", Order.isBeyond(question) { return end(id, "I can't do that on the iPhone." + (pairing == nil ? " Settings shows what I can do." : " For your Mac, start with \u{201C}on my Mac\u{201D}."), .failed) }
         let before = turns.dropLast().suffix(6).filter { $0.ending == .answered }.map { Planner.Exchange(question: $0.said, answer: $0.answer) }
+        guard let (name, brain) = try brain() else { return try await onMac(id, orOnly: PhoneTalk.prompt(question, before: Array(before), isSmall: false)) { .ask(id: $0, said: question) } }
+        if name == "apple", Order.isBeyond(question) { return end(id, "I can't do that on the iPhone." + (pairing == nil ? " Settings shows what I can do." : " For your Mac, start with \u{201C}on my Mac\u{201D}."), .failed) }
         let sent = PhoneTalk.prompt(question, before: Array(before), isSmall: name == "apple")
         change(id) { $0.by = brain.name }
         let answer = try await brain.answer(system: sent.system, prompt: sent.prompt)
@@ -312,7 +314,10 @@ public final class Phone {
     }
 
     private func look(_ question: String, _ png: Data, words: String, _ id: UUID) async throws {
-        guard let (name, brain) = try brain() else { return try await onMac(id, question, png) }
+        guard let (name, brain) = try brain() else {
+            let sent = PhoneTalk.aboutPicture(question)
+            return try await onMac(id) { .think(id: $0, system: sent.system, prompt: sent.prompt, png: png) }
+        }
         change(id) { $0.by = brain.name }
         let answer: BrainAnswer
         if name == "apple" {
@@ -379,7 +384,8 @@ public final class Phone {
         }
     }
 
-    private func onMac(_ id: UUID, _ said: String, _ png: Data? = nil) async throws {
+    /// `orOnly`: what a locked Mac can still answer.
+    private func onMac(_ id: UUID, orOnly think: Planner.Sent? = nil, _ message: (Int) -> ToMac) async throws {
         change(id) { $0.by = "Mac" }
         show(.working("Asking your Mac", proven: 0, of: 1))
         let line = try await macLine()
@@ -387,8 +393,8 @@ public final class Phone {
         count += 1
         let number = count
         await withCheckedContinuation { go in
-            onMac = (number, id, go)
-            line.send(png.map { .picture(id: number, question: said, png: $0) } ?? .ask(id: number, said: said))
+            onMac = (number, id, think, go)
+            line.send(message(number))
         }
     }
 
@@ -404,20 +410,26 @@ public final class Phone {
         guard let onMac else { return }
         switch message {
         case .hello: break
-        case .doing(let id, let words) where id == onMac.id: show(.working(words, proven: 0, of: 1))
+        case .doing(let id, let words) where id == onMac.id:
+            // Answered on the Mac itself, or too late.
+            (agreeing, missing) = (nil, nil)
+            show(.working(words, proven: 0, of: 1))
         case .step(let id, let words) where id == onMac.id: change(onMac.turn) { $0.steps.append(words) }; show(.working(words, proven: 0, of: 1))
-        case .agree(let id, let title, let words, let yes) where id == onMac.id:
+        case .locked(let id) where id == onMac.id:
+            if let think = onMac.think, let call { call.send(.think(id: id, system: think.system, prompt: think.prompt, png: nil)) } else { end(onMac.turn, "Your Mac is locked, so I can't use its apps", .failed); letGo() }
+        case .agree(let id, let question, let title, let words, let yes) where id == onMac.id:
+            asked = question
             agreeing = Agreeing(title: title, message: words, yes: yes)
             show(waiting)
             ask(words.map { "\(title) It says: \($0)" } ?? title)
-        case .missing(let id, let question) where id == onMac.id:
-            missing = question
+        case .missing(let id, let number, let question) where id == onMac.id:
+            (asked, missing) = (number, question)
             show(waiting)
             ask(question)
         case .ended(let id, let words, let went) where id == onMac.id:
             (agreeing, missing) = (nil, nil)
             let steps = turns.first { $0.id == onMac.turn }?.steps ?? []
-            end(onMac.turn, words, went ? (steps.isEmpty ? .answered : .done) : .failed)
+            end(onMac.turn, went ? words : words.sentence, went ? (steps.isEmpty ? .answered : .done) : .failed)
             letGo()
         default: break
         }
@@ -436,7 +448,7 @@ public final class Phone {
         guard agreeing != nil, let onMac, let call else { return }
         cancelListening(); mouth.hush()
         agreeing = nil
-        call.send(.yes(id: onMac.id, yes))
+        call.send(.yes(id: onMac.id, question: asked, yes))
         show(.working(yes ? "Going on" : "Leaving it", proven: 0, of: 1))
     }
 
