@@ -142,6 +142,20 @@ if CommandLine.arguments.contains("themes") {
     one(.ocean, true, true, .home); one(.rose, false, true, .home); one(.sand, false, false, .home); one(.ocean, false, false, .brain)
     takeAll()
 }
+// Every theme on glass, over desktops as the Mac blurs them: the theme must win. The brown is from a real screenshot.
+if CommandLine.arguments.contains("glass") {
+    app.setActivationPolicy(.accessory)
+    let night = !CommandLine.arguments.contains("day")
+    let desktops: [(String, Double, Double, Double)] = night ? [("brown", 70, 55, 34), ("blue", 34, 56, 112), ("bright", 118, 118, 118)] : [("brown", 222, 200, 176), ("blue", 176, 200, 236), ("bright", 250, 250, 250)]
+    let (name, r, g, b) = desktops.first { CommandLine.arguments.contains($0.0) } ?? desktops[0]
+    Desktop.standIn = Color(red: r / 255, green: g / 255, blue: b / 255)
+    for palette in Palette.allCases {
+        let model = made(night, palette, glass: true)
+        model.page = .general
+        place(MainWindow(model), "glass-\(night ? "night" : "day")-\(name)-\(palette.rawValue)", night: night)
+    }
+    takeAll()
+}
 let only = CommandLine.arguments.dropFirst()
 // The star, the sparks and the snow, a few moments after another. Only real windows show them.
 if only.first == "sky" {
