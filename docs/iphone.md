@@ -1,6 +1,6 @@
 # Friday on your iPhone
 
-**Early, and only tried in Apple's iPhone simulator so far.** There is no download: you build it on your own Mac.
+**Early.** It opens on a real iPhone 13 with iOS 27; most of it was only tried in Apple's iPhone simulator so far. There is no download: you build it on your own Mac.
 
 ## What it does
 
@@ -14,7 +14,7 @@
 | A photo | "What does this letter want from me?" | Apple's AI only gets the words in the photo. Your key or your Mac gets the photo |
 | **Things in other Mac apps** | "On my Mac, make a note: buy milk" | your Mac's |
 
-**It can't press buttons in other iPhone apps.** Apple allows no app to do that. This is why you press send yourself.
+**It can't press buttons in other iPhone apps.** Apple gives apps no permission for that, so you press send yourself. On iOS 27, a Mac with Apple's developer tools can press things on an iPhone in Developer Mode. Friday doesn't use that yet.
 
 ## Ways to start it
 
@@ -23,7 +23,15 @@
 - The button for Control Center, which also fits the Action button
 - Siri: "Talk to Friday", or "Ask Friday"
 
-It can't always listen for "Hey Friday". Apple doesn't let apps start the microphone while they are closed.
+- **"Hey Friday"**: turn it on in **Settings > Voice**. It works while Friday is open. A second switch keeps it listening in other apps and while the iPhone is locked
+
+With the second switch the orange dot stays on, and it uses more battery. If you swipe Friday away or restart the iPhone, open Friday once: Apple lets no closed app use the microphone. While the iPhone is locked, it doesn't read your calendar, write or call anybody, or start anything on your Mac.
+
+"Hey Friday" is new and has not been tried by voice on a real iPhone yet.
+
+## Voices
+
+In **Settings > Voice > Friday's voice** you can download three more lifelike voices: Supertonic (220 MB, Hindi too), Phonon (175 MB) and Kokoro (750 MB, needs a newer iPhone). In the background, and until such a voice is ready, Apple's voice speaks. These have not been tried on a real iPhone yet.
 
 ## Put it on your iPhone
 

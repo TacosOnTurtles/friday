@@ -55,7 +55,7 @@ struct Home: View {
             Text(phone.isListening ? (heard.isEmpty ? "I'm listening" : heard) : greeting)
                 .font(.title.weight(.semibold)).multilineTextAlignment(.center).lineLimit(5).minimumScaleFactor(0.7).contentTransition(.opacity)
                 .padding(.horizontal, 28)
-            Text(phone.isListening ? "Tap the star when you're done" : "Tap the star and talk")
+            Text(phone.isListening ? "Tap the star when you're done" : phone.waking == .on ? "Tap the star, or say \u{201C}Hey Friday\u{201D}" : "Tap the star and talk")
                 .font(.subheadline).foregroundStyle(theme.quiet).padding(.top, 8)
             Spacer(minLength: 0)
             Spacer(minLength: 0)

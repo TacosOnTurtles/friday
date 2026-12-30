@@ -1,4 +1,5 @@
 import AVFoundation
+#if os(macOS)
 import CoreAudio
 import FridayCore
 
@@ -55,7 +56,9 @@ public final class Microphone {
     }
 }
 
-/// Made outside of any actor, because the Mac calls it on its own sound thread.
+#endif
+
+/// Made outside of any actor, because the system calls it on its own sound thread.
 func tap(_ convert: Converter, _ hear: @escaping @Sendable ([Float]) -> Void) -> AVAudioNodeTapBlock {
     { buffer, _ in
         let samples = convert(buffer)
@@ -63,18 +66,18 @@ func tap(_ convert: Converter, _ hear: @escaping @Sendable ([Float]) -> Void) ->
     }
 }
 
-/// Only ever used from the sound thread.
-final class Converter: @unchecked Sendable {
+/// Turns a microphone's sound into what the models want. Only ever used from the sound thread.
+public final class Converter: @unchecked Sendable {
     let converter: AVAudioConverter, to: AVAudioFormat
 
     /// `onlyFirst`: with echo removal there are many channels, and the first one is your voice.
-    init?(_ from: AVAudioFormat, _ to: AVAudioFormat, onlyFirst: Bool = false) {
+    public init?(_ from: AVAudioFormat, _ to: AVAudioFormat, onlyFirst: Bool = false) {
         guard let converter = AVAudioConverter(from: from, to: to) else { return nil }
         if onlyFirst, from.channelCount > 1 { converter.channelMap = [0] }
         (self.converter, self.to) = (converter, to)
     }
 
-    func callAsFunction(_ buffer: AVAudioPCMBuffer) -> [Float] {
+    public func callAsFunction(_ buffer: AVAudioPCMBuffer) -> [Float] {
         let room = AVAudioFrameCount(Double(buffer.frameLength) * to.sampleRate / buffer.format.sampleRate) + 32
         guard let out = AVAudioPCMBuffer(pcmFormat: to, frameCapacity: room) else { return [] }
         nonisolated(unsafe) var given = false

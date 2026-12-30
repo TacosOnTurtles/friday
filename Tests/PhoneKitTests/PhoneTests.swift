@@ -16,6 +16,7 @@ import Testing
     func agenda(_ day: Order.Day) async throws -> String { throw PhoneTrouble("I'm not allowed to see your calendar") }
     func number(of who: String) async -> (name: String, number: String)? { people[who.lowercased()] }
     func open(_ url: URL) async -> Bool { opened.append(url.absoluteString); return true }
+    var isInFront = true, isLocked = false
 }
 @MainActor private final class FakeEars: PhoneEars {
     var says: [String] = []
@@ -26,6 +27,21 @@ import Testing
     var said: [String] = []
     func say(_ words: String, voice: String, speed: Double) async { said.append(words) }
     func hush() {}
+    var sounds: [PhoneSound] = []
+    func play(_ sound: PhoneSound) { sounds.append(sound) }
+}
+@MainActor private final class FakeWaker: PhoneWaker {
+    var room: AsyncStream<Overheard>.Continuation?, isMine = true, trouble: String?
+    func open(_ language: String) async throws -> AsyncStream<Overheard> {
+        if let trouble { throw PhoneTrouble(trouble) }
+        let (stream, room) = AsyncStream.makeStream(of: Overheard.self)
+        self.room = room
+        return stream
+    }
+    func close() { room?.finish(); room = nil }
+    func learn(_ sentences: [[Float]]) async throws -> [Float] { [Float(sentences.count)] }
+    func isSame(_ sound: [Float], as mine: [Float]) async -> Bool { isMine }
+    func hears(_ words: String) { room?.yield(Overheard(words, sound: Array(repeating: 0, count: 20000))) }
 }
 private struct FakeBrain: Brain {
     let name = "Fake"
@@ -34,11 +50,11 @@ private struct FakeBrain: Brain {
 private final class Safe: @unchecked Sendable { var all: [String: String] = [:] }
 
 @MainActor private struct Stage {
-    let hands = FakeHands(), ears = FakeEars(), mouth = FakeMouth(), folder = URL.temporaryDirectory.appending(path: UUID().uuidString), safe = Safe()
+    let hands = FakeHands(), ears = FakeEars(), mouth = FakeMouth(), waker = FakeWaker(), folder = URL.temporaryDirectory.appending(path: UUID().uuidString), safe = Safe()
     let phone: Phone
     init(brain: Bool = true) {
         let safe = safe
-        phone = Phone(hands: hands, ears: ears, mouth: mouth, store: PhoneStore(folder), vault: .init(read: { safe.all[$0] }, save: { safe.all[$1] = $0 }, forget: { safe.all[$0] = nil }), brain: brain ? { @Sendable in $0 == "mac" ? nil : FakeBrain() } : nil)
+        phone = Phone(hands: hands, ears: ears, mouth: mouth, waker: waker, store: PhoneStore(folder), vault: .init(read: { safe.all[$0] }, save: { safe.all[$1] = $0 }, forget: { safe.all[$0] = nil }), brain: brain ? { @Sendable in $0 == "mac" ? nil : FakeBrain() } : nil)
     }
     func until(_ what: @MainActor () -> Bool) async { for _ in 0..<400 where !what() { try? await Task.sleep(for: .milliseconds(10)) }; #expect(what()) }
     func say(_ said: String) async -> Turn? { phone.say(said); await until { !phone.isBusy }; return phone.turns.last }
@@ -219,4 +235,83 @@ private final class Safe: @unchecked Sendable { var all: [String: String] = [:] 
     #expect(await one.say("text 98765 11111 saying see you at five")?.answer == "Your message to 98765 11111 is written in Messages. You press send.")
     #expect(one.hands.opened.last == "sms:9876511111&body=See%20you%20at%20five")
     #expect(await one.say("call 98765 11111")?.answer == "Calling 98765 11111" && one.hands.opened.last == "tel:9876511111")
+}
+
+@Test @MainActor func itComesWhenYouCallIt() async {
+    let one = Stage()
+    one.phone.settings.welcomed = true
+    #expect(one.phone.waking == .off && one.waker.room == nil)
+    one.phone.settings.heyFriday = true
+    await one.until { one.phone.waking == .on }
+    // Not for Friday, or about the day.
+    one.waker.hears("Pass me the salt please")
+    one.waker.hears("Friday works for me")
+    one.waker.hears("Hey Friday, set a timer for ten minutes")
+    await one.until { one.hands.did == ["timer 600"] && !one.phone.isBusy }
+    #expect(one.phone.turns.count == 1 && one.phone.history.count == 1)
+    // Only its name: then it listens for the rest.
+    await one.until { !one.mouth.said.isEmpty }
+    try? await Task.sleep(for: .milliseconds(450))
+    one.ears.says = ["remind me to buy milk"]
+    one.waker.hears("Hey Friday")
+    await one.until { one.hands.did.last == "remind Buy milk" }
+    one.phone.settings.heyFriday = false
+    #expect(one.phone.waking == .off && one.waker.room == nil)
+}
+
+@Test @MainActor func awayItListensOnlyIfYouSaidSo() async {
+    let one = Stage()
+    one.phone.settings.welcomed = true
+    one.phone.settings.heyFriday = true
+    await one.until { one.phone.waking == .on }
+    one.hands.isInFront = false
+    one.phone.wentAway()
+    #expect(one.phone.waking == .off)
+    one.phone.settings.heyFridayAway = true
+    await one.until { one.phone.waking == .on }
+    // It can't open another app from there, so that waits for you.
+    one.waker.hears("Hey Friday, call Mum")
+    await one.until { one.phone.turns.last?.answer.hasPrefix("That needs another app") == true }
+    #expect(one.hands.opened.isEmpty)
+    one.hands.isInFront = true
+    one.phone.cameBack()
+    await one.until { one.hands.opened == ["tel:+919876543210"] }
+}
+
+@Test @MainActor func lockedItTellsNobodyYourPlans() async {
+    let one = Stage()
+    one.hands.isLocked = true
+    for said in ["what's on my calendar today", "call Mum", "text Mum: hi", "on my Mac, open Notes"] { #expect(await one.say(said)?.answer == "Unlock your iPhone for that", "\(said)") }
+    #expect(await one.say("set a timer for ten minutes")?.answer == "Timer set" && one.hands.opened.isEmpty)
+}
+
+@Test @MainActor func onlyYourVoiceCounts() async throws {
+    let one = Stage()
+    one.phone.settings.welcomed = true
+    one.phone.settings.heyFriday = true
+    await one.until { one.phone.waking == .on }
+    let lesson = Task { try await one.phone.learnMyVoice() }
+    for line in Phone.lines { await one.until { one.phone.lesson?.line == line }; try await Task.sleep(for: .milliseconds(20)); one.waker.hears(line) }
+    try await lesson.value
+    #expect(one.phone.knowsMyVoice && one.phone.settings.onlyMyVoice && one.phone.lesson == nil && one.phone.turns.isEmpty)
+    one.waker.isMine = false
+    one.waker.hears("Hey Friday, set a timer for ten minutes")
+    try await Task.sleep(for: .milliseconds(80))
+    #expect(one.phone.turns.isEmpty)
+    one.waker.isMine = true
+    one.waker.hears("Hey Friday, set a timer for ten minutes")
+    await one.until { one.hands.did == ["timer 600"] }
+    one.phone.forgetMyVoice()
+    #expect(!one.phone.knowsMyVoice && !FileManager.default.fileExists(atPath: one.folder.appending(path: "voice.json").path))
+}
+
+@Test @MainActor func aRefusedMicrophoneIsSaidAndTriedAgain() async {
+    let one = Stage()
+    one.phone.settings.welcomed = true
+    one.waker.trouble = "Not allowed"
+    one.phone.settings.heyFriday = true
+    await one.until { one.phone.waking == .trouble("Not allowed") }
+    one.waker.trouble = nil
+    one.phone.cameBack()
+    await one.until { one.phone.waking == .on }
 }

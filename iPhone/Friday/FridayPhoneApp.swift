@@ -7,7 +7,7 @@ import UIKit
 struct FridayPhoneApp: App {
     @State private var phone = Self.phone
     /// One for the app and for Siri.
-    static let phone = Phone(hands: Hands { await UIApplication.shared.open($0) }, ears: Hearing(), mouth: Speaking())
+    static let phone = Phone(hands: Hands { await UIApplication.shared.open($0) }, ears: Hearing(), mouth: Speaking(), waker: Waker())
 
     init() { TalkIntent.act = { Self.phone.settings.welcomed = true; if !Self.phone.isListening { Self.phone.listen() } } }
 

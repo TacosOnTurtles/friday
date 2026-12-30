@@ -64,7 +64,9 @@ Only in Apple's simulator (iPhone 17, iOS 26.5), on 30 December 2026:
 - Worked: a reminder, an event, a 20-second timer that rang, a question to Apple's AI, a question about a picture with words in it, the widget, day and night, very large text, a text message ready to send, and "no" to the microphone
 - It found the Mac app by itself with the code, sent "what is 48 times 12", and showed each step and the end. The end was "it didn't come to the front", because a message from the Mac was in the way. **So a whole task on the Mac, asked for on an iPhone, hasn't worked yet**
 - A question for the Mac's AI came back to the iPhone in 6 seconds, and so did one about a photo of flowers
-- Not tried: a real iPhone, talking, Siri, the Action button, the camera, a call, WhatsApp, and your yes on the iPhone to a real question from the Mac (only to a made-up one)
+- On a real iPhone 13 with iOS 27.3.1: it was installed, and it opens. Nothing else is proven there yet
+- "Hey Friday", only your voice, and what a locked iPhone refuses: only with made-up sentences in tests. The three voices to download: only that they build
+- Not tried: on that iPhone, talking, Siri, the Action button, the camera, a call, WhatsApp, and your yes on the iPhone to a real question from the Mac (only to a made-up one)
 
 ## Not tried for real
 

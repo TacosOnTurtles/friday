@@ -2,6 +2,9 @@ import Contacts
 import EventKit
 import PhoneKit
 import SwiftUI
+#if os(iOS)
+import UIKit
+#endif
 #if canImport(AlarmKit)
 import AlarmKit
 #endif
@@ -15,6 +18,13 @@ public final class Hands: PhoneHands {
     public init(open: @escaping (URL) async -> Bool) { opens = open }
 
     public func open(_ url: URL) async -> Bool { await opens(url) }
+    #if os(iOS)
+    public var isInFront: Bool { UIApplication.shared.applicationState != .background }
+    public var isLocked: Bool { !UIApplication.shared.isProtectedDataAvailable }
+    #else
+    public var isInFront: Bool { true }
+    public var isLocked: Bool { false }
+    #endif
 
     // MARK: Reminders and calendar
 

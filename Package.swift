@@ -44,7 +44,7 @@ let package = Package(
         .target(name: "PhoneKit", dependencies: ["FridayCore", "Brains", "MacLink", "StarUI"]),
         .testTarget(name: "PhoneKitTests", dependencies: ["PhoneKit", "MacLink", "Brains", "FridayCore"]),
         // Its screens, and what touches the iPhone. It builds on a Mac too, so that it can be drawn there.
-        .target(name: "PhoneUI", dependencies: ["PhoneKit", "StarUI", "FridayCore", "Brains", "MacLink"]),
+        .target(name: "PhoneUI", dependencies: ["PhoneKit", "StarUI", "FridayCore", "Brains", "MacLink", "Voice"]),
         .testTarget(name: "PhoneUITests", dependencies: ["PhoneUI", "PhoneKit"]),
         // Friday's windows. They only show things, so they can be drawn without Friday running.
         .target(name: "FridayUI", dependencies: ["FridayCore", "StarUI"]),

@@ -7,6 +7,10 @@
 	<key>ITSAppUsesNonExemptEncryption</key><false/>
 	<key>NSAlarmKitUsageDescription</key><string>To set the timers and alarms you ask for.</string>
 	<key>NSBonjourServices</key><array><string>_friday._tcp</string></array>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
 	<key>UILaunchScreen</key><dict><key>UIColorName</key><string>Launch</string></dict>
 </dict>
 </plist>

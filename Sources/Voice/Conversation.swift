@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 import FridayCore
 
@@ -272,3 +273,4 @@ extension Optional where Wrapped: Sendable {
         return await change(value)
     }
 }
+#endif

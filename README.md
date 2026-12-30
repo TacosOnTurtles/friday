@@ -36,7 +36,7 @@ You say what you want. An AI writes the whole plan once, plain code on your Mac 
 
 > **This is the branch `claude-subscription`.** Its brain can be your own Claude subscription, through Claude Code on your Mac, and it shows your Claude usage. The downloads don't have that; it is only for our own Macs.
 
-**On your iPhone too:** reminders, timers, questions, and "on my Mac...". It is new, tried only in the simulator, and you build it yourself: [Friday on your iPhone](docs/iphone.md).
+**On your iPhone too:** reminders, timers, questions, and "on my Mac...". It is new, hardly tried on a real iPhone yet, and you build it yourself: [Friday on your iPhone](docs/iphone.md).
 
 More in [Start](docs/start.md). From source, it is one command: `./friday`. It needs Apple's Command Line Tools, not Xcode, and an "Apple Development" certificate to sign with.
 
