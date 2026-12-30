@@ -127,7 +127,7 @@ struct UsagePage: View {
     let model: AppModel
 
     var body: some View {
-        Scroller(name: "Usage", about: "What is left of your Claude plan, and what Friday itself uses.") {
+        Scroller(name: "Usage", about: model.planUse != nil || model.settings.brain == "claude-plan" ? "What is left of your Claude plan, and what Friday itself uses." : "What Friday itself uses.") {
             if let use = model.planUse {
                 HStack(spacing: 12) {
                     if let window = use.fiveHours { Ring(name: "5 hours", window: window) }
