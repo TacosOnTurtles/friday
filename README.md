@@ -34,7 +34,7 @@ You say what you want. An AI writes the whole plan once, plain code on your Mac 
 2. **Set it up.** Friday asks for one permission (Accessibility), offers to download its voice (about 1 GB), and takes your own API key.
 3. **Try it.** Hold the right ⌘ key and talk, or type in the window: *"make a note: buy milk"*. Press **Esc twice** to stop it at any moment.
 
-> **This is the branch `claude-subscription`.** Its brain can be your own Claude subscription, through Claude Code on your Mac, or your own ChatGPT plan, through the ChatGPT app on your Mac. It shows your Claude usage. The downloads don't have that; it is only for our own Macs.
+> **This is the branch `claude-subscription`.** It has everything in `main`, and its brain can be your own Claude subscription: through Claude Code on your Mac, and through the Claude app on your iPhone. It shows your Claude usage. The downloads don't have that; it is only for our own Macs. Your ChatGPT plan has its own branch, `chatgpt-subscription`.
 
 **On your iPhone too:** reminders, timers, questions, and "on my Mac...". It is new, hardly tried on a real iPhone yet, and you build it yourself: [Friday on your iPhone](docs/iphone.md).
 

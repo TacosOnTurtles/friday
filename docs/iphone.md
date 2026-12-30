@@ -92,8 +92,6 @@ You make the shortcut once. **Settings > Who answers** shows it too:
 
 It answered on a real iPhone 13 on 30 December 2026. If the Claude app asks for a new sign-in, sign in there first.
 
-**The ChatGPT app can't do this.** Its "Ask ChatGPT" only opens the app: it has no place for a question and gives no answer back (version 1.2026.342, iOS 27.3). For your ChatGPT plan, connect your Mac and pick it there.
-
 ## Put it on your iPhone
 
 You need Xcode (free, from the App Store) and an iPhone with iOS 18 or later. Timers, alarms and Apple's AI need iOS 26, and that AI needs an iPhone with Apple Intelligence.
