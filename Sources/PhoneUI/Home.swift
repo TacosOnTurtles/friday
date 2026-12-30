@@ -43,7 +43,7 @@ struct Home: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(phone.isListening ? "I'm done talking" : phone.isBusy ? "Stop" : "Talk to Friday")
-        .onGeometryChange(for: CGPoint.self) { let box = $0.frame(in: .named("room")); return CGPoint(x: box.midX, y: box.midY) } action: { (star, starSize) = ($0, size) }
+        .onGeometryChange(for: CGPoint.self) { let box = $0.frame(in: .global); return CGPoint(x: box.midX, y: box.midY) } action: { (star, starSize) = ($0, size) }
     }
 
     // MARK: At rest

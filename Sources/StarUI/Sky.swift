@@ -230,6 +230,8 @@ public struct Sky: Equatable {
     public var scale = 1.0
     /// The Mac's Reduce Motion: only the glow is left.
     public var isCalm = false
+    /// There are words to read in front of it.
+    public var isQuiet = false
     /// Less of everything while the Mac saves power.
     public var share = ProcessInfo.processInfo.isLowPowerModeEnabled ? 0.5 : 1
 

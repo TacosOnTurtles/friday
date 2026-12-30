@@ -67,7 +67,7 @@ public final class Hands: PhoneHands {
     private func ring(_ title: String, at date: Date, _ words: String, image: String) async throws -> Did {
         guard #available(iOS 26, *) else { throw PhoneTrouble("Timers and alarms need iOS 26. I can set a reminder instead") }
         let manager = AlarmManager.shared
-        guard try await manager.requestAuthorization() == .authorized else { throw PhoneTrouble(refused("Alarms")) }
+        guard (try? await manager.requestAuthorization()) == .authorized else { throw PhoneTrouble(refused("Alarms")) }
         let alert = AlarmPresentation.Alert(title: "\(title)", stopButton: AlarmButton(text: "Stop", textColor: .white, systemImageName: "stop.fill"))
         let look = AlarmAttributes<Nothing>(presentation: AlarmPresentation(alert: alert), tintColor: Color(red: 0.55, green: 0.8, blue: 1))
         let id = UUID()

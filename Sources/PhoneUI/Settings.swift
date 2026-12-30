@@ -331,7 +331,7 @@ struct WelcomeSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             Spacer(minLength: 0)
-            LivingStar(.listening(""), light: theme.light, size: 210).padding(.vertical, -24)
+            LivingStar(.listening(""), light: theme.light, size: 300).padding(.vertical, -50)
             Text("Hi, I'm Friday").font(.largeTitle.weight(.bold))
             VStack(alignment: .leading, spacing: 20) {
                 line("star", "Tap the star and talk", "Or type, if you can't talk now.")

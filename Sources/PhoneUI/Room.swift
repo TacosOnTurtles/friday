@@ -25,7 +25,6 @@ public struct PhoneRoom: View {
     public var body: some View {
         Home(phone: phone, burst: $burst, star: $star, starSize: $starSize, sheet: $sheet)
             .background { ground.ignoresSafeArea() }
-            .coordinateSpace(.named("room"))
             .dressed(theme)
             .sheet(item: $sheet) { one in
                 Group {
@@ -53,16 +52,13 @@ public struct PhoneRoom: View {
     }
 
     private var ground: some View {
-        // The picture is as big as the whole screen, but the star was measured below the status bar.
-        GeometryReader { space in
-            var sky = Sky(center: starSize > 0 ? CGPoint(x: star.x, y: star.y + space.safeAreaInsets.top) : nil, starSize: starSize, light: phone.star.light(theme.light), isNight: theme.isNight)
-            let _ = (sky.energy, sky.burst, sky.weather, sky.isCalm) = (phone.isListening ? min(1, 0.4 + phone.voice) : phone.isBusy ? 0.7 : 0, burst, phone.settings.air(), calm)
-            theme.ground.overlay {
+        // Both the star and this are measured from the corner of the whole screen.
+        var sky = Sky(center: starSize > 0 ? star : nil, starSize: starSize, light: phone.star.light(theme.light), isNight: theme.isNight)
+        (sky.isQuiet, sky.energy, sky.burst, sky.weather, sky.isCalm) = (!phone.turns.isEmpty, phone.isListening ? min(1, 0.4 + phone.voice) : phone.isBusy ? 0.7 : 0, burst, phone.settings.air(), calm)
+        return theme.ground.overlay {
                 RadialGradient(stops: [.init(color: theme.light.color(theme.isNight ? 0.2 : 0.3), location: 0), .init(color: theme.light.color(theme.isNight ? 0.06 : 0.12), location: 0.4), .init(color: theme.light.color(0), location: 1)], center: .init(x: 0.5, y: 0.1), startRadius: 0, endRadius: 720)
             }
-            .overlay { SkyView(sky).ignoresSafeArea() }
-            .ignoresSafeArea()
-        }
+            .overlay { SkyView(sky) }
     }
 }
 
