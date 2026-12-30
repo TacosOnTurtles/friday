@@ -27,7 +27,7 @@
 
 With the second switch the orange dot stays on, and it uses more battery. If you swipe Friday away or restart the iPhone, open Friday once: Apple lets no closed app use the microphone. While the iPhone is locked, it doesn't read your calendar, write or call anybody, or start anything on your Mac.
 
-"Hey Friday" is new and has not been tried by voice on a real iPhone yet.
+On a real iPhone 13, "Hey Friday" works while Friday is open. In other apps and locked it did not at first; a fix is in, and not proven yet. If you swipe Friday away, the iPhone stops it, and nothing can wake it until you open it again.
 
 ## Voices
 
@@ -50,7 +50,7 @@ You make the shortcut once. **Settings > Who answers** shows it too:
 - It counts toward [your plan's limits](https://support.claude.com/en/articles/10263469-use-claude-app-intents-shortcuts-and-widgets-on-ios), and that app picks the model.
 - Of a photo, only the words go along.
 
-**Not proven yet:** on a real iPhone, "Ask Claude" took the question and has an answer that a shortcut can use. The first try ended with the Claude app asking for a new sign-in, so no answer has been seen yet.
+It answered on a real iPhone 13 on 30 December 2026. If the Claude app asks for a new sign-in, sign in there first.
 
 **The ChatGPT app can't do this.** Its "Ask ChatGPT" only opens the app: it has no place for a question and gives no answer back (version 1.2026.342, iOS 27.3). For your ChatGPT plan, connect your Mac and pick it there.
 

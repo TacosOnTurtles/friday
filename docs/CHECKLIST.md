@@ -241,7 +241,7 @@ Built on 30 December 2026, all in Swift, with the core, themes, star and weather
 - [ ] **Kokoro's voice on the phone.** Apple's voice speaks for now.
 - [x] **A question on the iPhone, answered by the Mac's brain.** In the simulator, in 6 seconds.
 - [x] **The Claude usage section:** the Mac sends the numbers, and the phone shows them with their age (only the branch `claude-subscription` has numbers to send).
-- [ ] **"Ask Claude" through a shortcut,** without the Mac (same branch). *Built. On a real iPhone the question reached the Claude app, which asked for a new sign-in. No answer seen yet.*
+- [x] **"Ask Claude" through a shortcut,** without the Mac (same branch). *It answered on a real iPhone.*
 - [x] **"Ask ChatGPT" the same way** (same branch): tried on a real iPhone, and it can't work. That action only opens the app. Taken out again.
 - [x] **Your ChatGPT plan on the Mac** (same branch), through Codex inside the ChatGPT app. 18 of 20 plain requests right.
 
