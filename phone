@@ -28,6 +28,7 @@ P
 )
 [ -n "$phone" ] || { echo "No iPhone found. Connect it with a cable, unlock it, and tap Trust." >&2; exit 1; }
 echo "Building for your iPhone. The first time takes a few minutes."
-build -configuration Release -destination "id=$phone" -allowProvisioningUpdates
+# A new number each time. With the old one, iOS may keep its old list of what Friday offers in Shortcuts.
+build -configuration Release -destination "id=$phone" -allowProvisioningUpdates CURRENT_PROJECT_VERSION=$(($(date +%s) / 60))
 xcrun devicectl device install app --device "$phone" .build/phone/Build/Products/Release-iphoneos/Friday.app
 echo "Friday is on your iPhone."
