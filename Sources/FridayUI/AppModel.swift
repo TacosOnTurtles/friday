@@ -375,7 +375,7 @@ public final class AppModel {
 
     var isBusy: Bool {
         switch bar {
-        case .thinking, .working, .asking: true
+        case .thinking, .working, .asking, .needing: true
         case .hidden, .listening, .done, .stopped: false
         }
     }

@@ -76,7 +76,7 @@ struct Home: View {
         switch model.bar {
         case .listening(let words): return words.isEmpty ? "I'm listening" : words
         case .thinking, .working: return model.said
-        case .asking(let words, _, _): return words
+        case .asking(let words, _, _), .needing(let words, _): return words
         case .done(let words), .stopped(let words): return words
         case .hidden: break
         }

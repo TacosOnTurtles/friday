@@ -7,6 +7,8 @@ import SwiftUI
 final class StarBar: NSObject {
     let model = BarModel()
     var isAtTop = false
+    /// While Friday is tried out unseen.
+    var isOff = false
     var isShared = false { didSet { panel?.sharingType = isShared ? .readOnly : .none } }
     private let onStop: () -> Void
     private let onAnswer: (Bool) -> Void
@@ -19,7 +21,7 @@ final class StarBar: NSObject {
     init(onStop: @escaping () -> Void, onAnswer: @escaping (Bool) -> Void) { (self.onStop, self.onAnswer) = (onStop, onAnswer) }
 
     func show(_ state: BarState) {
-        guard state != model.state else { return }
+        guard state != model.state, !isOff else { return }
         // At rest there is no window and nothing runs.
         if panel == nil { guard state != .hidden else { return }; open() }
         model.show(state)

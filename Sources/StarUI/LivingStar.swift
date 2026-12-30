@@ -23,7 +23,7 @@ extension BarState {
     /// A question, an end and a stop have their own colour.
     public func light(_ usual: Light) -> Light {
         switch self {
-        case .asking: .amber
+        case .asking, .needing(_, false): .amber
         case .done: .mint
         case .stopped: .coral
         default: usual
@@ -75,7 +75,7 @@ final class StarLayers: Moving {
         // The measures of the star in the bar, which is 46 points wide with its light.
         let unit = size.width / 46, middle = CGPoint(x: size.width / 2, y: size.height / 2)
         let energy = switch look.state {
-        case .listening: 0.32 + 0.68 * min(1, max(0, look.voice)).squareRoot()
+        case .listening, .needing(_, true): 0.32 + 0.68 * min(1, max(0, look.voice)).squareRoot()
         case .thinking: 0.5
         default: 0.42
         }

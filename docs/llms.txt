@@ -62,6 +62,12 @@ Then say one of them again with other words in it, such as "make a note: call th
 
 After an answer you can go on for 10 seconds without saying its name.
 
+**When something is missing, it asks you.** "Plan a trip to France" gets "Where are you flying from?", out loud. The pill shows the question, and "I'm listening" when it is your turn. Just say the answer: there is nothing to press, and Friday's window stays closed. If it hears nothing it asks once more, and then leaves it. "Never mind" ends it. Later you can still say "Hey Friday, from Mumbai".
+
+If you typed, the pill has an **Answer** button, and you can also type the answer in the menu bar. Only without a microphone does the window open.
+
+**Before it sends, deletes, pays or signs in,** the pill has two buttons, and "yes" or "no" out loud works too.
+
 ## The voice
 
 Pick these in **Voice**. All of them run on your Mac.
@@ -157,6 +163,7 @@ A slim dark pill with round ends, like the one on your Mac. It turns while Frida
 - The floating window is iOS's own, the one for videos. It has iOS's corners, and it stays on the screen while you are away from Friday: an app can't open it later. A tap on it can't open another app.
 - **On the Lock Screen it shows no words**, only whether Friday listens, thinks or is done. While the iPhone is unlocked, the pill shows what you said and the answer. iOS can be some seconds late in telling Friday that you locked it, so an answer from just before may stay readable that long.
 - If you called with the first way and another app is needed, the pill asks for one tap: iOS lets only the app on the screen open another one. You can also open Friday within 5 minutes, and it goes on.
+- If something is missing, it asks out loud and listens, with the question on the pill. If it hears nothing it asks once more, and then leaves it. So a question never waits for a tap. While Friday is open, the question stays there, and you can type.
 - iOS asks you once to allow it, and takes it away after some hours. Opening Friday brings it back.
 
 On a real iPhone 13, "Hey Friday" works while Friday is open. With Friday not in front it kept running and heard all three calls in a test on 30 December 2026, but "only my voice" turned two of them away; the third set a timer. That check is looser now, and not tried again yet. Now and then it lets another voice in, or turns you away: Settings > Voice says when. The pill itself was only looked at in the simulator so far.

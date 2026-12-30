@@ -206,7 +206,7 @@ public final class Phone {
         case .listening: return .listening
         case .thinking: return .thinking
         case .working: return .working
-        case .asking: return .asking
+        case .asking, .needing: return .asking
         case .stopped: return .failed
         }
         return switch waking { case .on: .ready; case .starting: .starting; case .off, .trouble: .deaf }
@@ -218,7 +218,7 @@ public final class Phone {
         guard !hands.isLocked, let last = turns.last else { return nil }
         let words: String? = switch glance {
         case .thinking, .working: last.said.isEmpty ? nil : "\u{201C}\(last.said)\u{201D}"
-        case .asking: agreeing?.title ?? missing
+        case .asking, .listening: agreeing?.title ?? missing
         case .done, .failed: last.answer.isEmpty ? nil : last.answer
         default: nil
         }
@@ -246,10 +246,10 @@ public final class Phone {
         if isListening { return stopListening() }
         guard work == nil || missing != nil || agreeing != nil else { return }
         mouth.hush()
-        isListening = true
+        (isListening, wasStopped) = (true, false)
         show(.listening(""))
         hearing = Task {
-            var last = ""
+            var last = "", isWell = true
             do {
                 for try await heard in ears.listen(settings.language) {
                     switch heard {
@@ -258,7 +258,7 @@ public final class Phone {
                     case .loud(let loud): voice = loud
                     }
                 }
-            } catch is CancellationError {} catch { tell(Self.plain(error)); last = "" }
+            } catch is CancellationError {} catch { tell(Self.plain(error)); (last, isWell) = ("", false) }
             (isListening, voice) = (false, 0)
             let isMine = !Task.isCancelled
             hearing = nil
@@ -267,12 +267,45 @@ public final class Phone {
             let said = last.trimmingCharacters(in: .whitespacesAndNewlines)
             // You said its name again, because iOS had heard it but Friday wasn't there yet. That isn't what you want from it.
             if isCalled, WakeWord.request(in: said) == "" { return listen() }
-            if said.isEmpty { if case .listening = star { show(waiting) } } else { say(said, bySpeech: true) }
+            // "I'll answer": the answer itself comes next.
+            if missing != nil, !said.isEmpty, WakeWord.reply(in: said) == nil { return listen() }
+            guard said.isEmpty else { return say(said, bySpeech: true) }
+            if case .listening = star { show(waiting) }
+            if isWell, !wasStopped { askAgain("I didn't hear you.") }
         }
     }
 
     /// What was heard so far counts.
-    public func stopListening() { ears.stop() }
+    public func stopListening() { wasStopped = true; ears.stop() }
+
+    /// By your finger, so you don't want to be asked again.
+    private var wasStopped = false
+    /// It has asked the question that waits a second time.
+    private var askedAgain = false
+    /// Nobody answered this one. "From Mumbai", a minute later, still makes sense.
+    private var left: (turn: UUID, question: String)?
+
+    /// You spoke before, so you may have no hand free. It asks once more, and then leaves it.
+    private func askAgain(_ why: String) {
+        guard bySpeech, let question = agreeing?.title ?? missing else { return }
+        guard askedAgain else {
+            askedAgain = true
+            Task {
+                await speak("\(why) \(question)")
+                if agreeing != nil || missing != nil, !isListening { listen() }
+            }
+            return
+        }
+        // In front of you, it may wait: you can tap or type.
+        guard !hands.isInFront else { return }
+        // No answer means no.
+        if agreeing != nil { return agree(false) }
+        (missing, whole) = (nil, nil)
+        if let onMac, let call { call.send(.words(id: onMac.id, question: asked, nil)); return show(.working("Leaving it", proven: 0, of: 1)) }
+        guard let last = turns.last else { return }
+        left = (last.id, question)
+        end(last.id, "I got no answer, so I left it", .failed)
+    }
 
     private func cancelListening() {
         hearing?.cancel(); hearing = nil
@@ -452,7 +485,7 @@ public final class Phone {
         let plain = said.lowercased().tidy
         if agreeing != nil {
             // Anything unclear isn't a yes.
-            guard let clear = WakeWord.answer(in: said) else { return show(waiting) }
+            guard let clear = WakeWord.answer(in: said) else { show(waiting); return askAgain("Please say yes or no.") }
             return agree(clear)
         }
         if missing != nil {
@@ -630,10 +663,10 @@ public final class Phone {
         case .missing(let question, let whole):
             if gathered != nil { throw PhoneTrouble("\(question) Please say that part again") }
             self.whole = whole
-            missing = question
+            (missing, askedAgain) = (question, false)
             show(.asking(question, message: "", yes: "Answer"))
             await speak(question)
-            if bySpeech, missing != nil { work = nil; listen() }
+            if bySpeech, missing != nil { work = nil; if !isListening { listen() } }
         case .ask(let question): try await answer(question, id)
         }
     }
@@ -697,7 +730,7 @@ public final class Phone {
             if question.first(#"\b(weather|forecast|temperature|rain)"#) != nil, let weather = PhoneApp.named("weather") { return try await perform(.open(weather), question, id) }
             return try await perform(.find(.web, question.tidy), question, id)
         }
-        let before = Array(turns.dropLast().suffix(6).filter { [.answered, .done].contains($0.ending) && !$0.said.isEmpty }.map { Planner.Exchange(question: $0.said, answer: $0.answer) })
+        let before = Array(turns.dropLast().suffix(6).filter { [.answered, .done].contains($0.ending) && !$0.said.isEmpty || $0.id == left?.turn }.map { Planner.Exchange(question: $0.said, answer: $0.id == left?.turn ? left?.question ?? "" : $0.answer) })
         // A locked iPhone gets answers, but nothing is started.
         var isPlan = !hands.isLocked
         let sent = hands.isLocked ? PhoneTalk.prompt(question, before: before, isSmall: false) : PhonePlan.prompt(question, before: before, hasMac: pairing != nil, usual: usual)
@@ -929,10 +962,11 @@ public final class Phone {
 
     /// Says a question, and listens for the answer if you spoke before.
     private func ask(_ words: String) {
+        askedAgain = false
         guard bySpeech else { return }
         Task {
             await speak(words)
-            if agreeing != nil || missing != nil { listen() }
+            if agreeing != nil || missing != nil, !isListening { listen() }
         }
     }
 

@@ -16,11 +16,13 @@ typealias Choices = FridayUI.Settings
 /// Friday, the app: a star in the menu bar, one window, the star bar, ears and a mouth.
 @MainActor
 final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopoverDelegate {
-    private let store = Store()
+    private lazy var store = script?.requests.contains("talk") == true ? Store(.temporaryDirectory.appending(path: "friday-try")) : Store()
     private var settingsFile: URL { store.folder.appending(path: "settings.json") }
     let model: AppModel
     /// For trying it out without anybody there.
     var script: (requests: [String], pictures: URL)?
+    /// Then nothing is said out loud, no microphone opens, and no AI is asked.
+    var pretend: PretendTalk?
     var isWorking: Bool { work != nil }
     /// While somebody else uses the Mac: nothing on the screen, and the keyboard stays theirs.
     var isUnseen: Bool { script?.requests.first == "unseen" }
@@ -60,6 +62,10 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
     private var yes: CheckedContinuation<Bool, Never>?
     private var words: CheckedContinuation<String?, Never>?
     private var askNumber = 0
+    /// Asks for words out loud and listens. And the end of waiting for them.
+    private var hearing: Task<Void, Never>?, leaving: Task<Void, Never>?
+    /// What you answered last. The pill shows that then, so that you see it was heard right.
+    private var replied: String?
     /// You spoke, so Friday may speak back.
     private var bySpeech = false
     /// How the task that runs now is being done.
@@ -88,6 +94,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
             return NSApp.terminate(nil)
         }
         NSApp.mainMenu = menu()
+        bar.isOff = isUnseen
         connect()
         load()
         model.local = Self.localModels()
@@ -313,6 +320,12 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
     }
 
     private var canHear: Bool { model.isHere(model.settings.ears.rawValue) }
+    /// It can take an answer by voice right now.
+    private var hearsYou: Bool { pretend != nil || canHear && Microphone.isAllowed }
+
+    private func say(_ words: String) async { if let pretend { await pretend.say(words) } else { await talk.say(words) } }
+    private func listen(for seconds: Double) async -> String? { if let pretend { await pretend.listen(for: seconds) } else { await talk.listen(for: seconds) } }
+    private func ring(_ kind: Chime.Kind) { if model.settings.sounds, pretend == nil { chime.play(kind) } }
 
     private func setKeys() {
         keys.removeAll()
@@ -340,6 +353,8 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
             if talkLive() { break }
             guard canListen() else { break }
             bySpeech = true
+            // What you hold the key for is the answer.
+            if words != nil { hearing?.cancel(); hearing = nil; talk.stopListening() }
             talk.hold()
             if holding.isLocked {
                 ripening = Task {
@@ -372,6 +387,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         if let live, work == nil { return live.end() }
         if work == nil, talkLive() { return }
         guard canListen(), work == nil || words != nil || yes != nil else { return }
+        if words != nil, let question = model.missing { return hear(question, aloud: false) }
         heardName()
         Task {
             if let heard = await talk.listen(for: 7) { said(heard) } else { heardNothing() }
@@ -381,15 +397,21 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
     private func heardName() {
         bySpeech = true
         guard work == nil else { return }
-        if model.settings.sounds { chime.play(.listen) }
+        ring(.listen)
         show(.listening(""))
     }
 
-    private func heardNothing() { if work == nil { show(.hidden) } }
+    private func heardNothing() {
+        if work == nil { show(.hidden) }
+        // The key was only tapped, and the question still waits.
+        if words != nil, hearing == nil, let question = model.missing { hear(question, aloud: false) }
+    }
 
     /// Words from your voice. What they mean depends on what Friday is doing.
     private func said(_ heard: String) {
-        if yes != nil { if let clear = WakeWord.answer(in: heard) { answer(clear) } } else if words != nil { reply(heard) } else if work != nil {
+        if yes != nil { if let clear = WakeWord.answer(in: heard) { answer(clear) } } else if words != nil {
+            if let said = WakeWord.reply(in: heard) { reply(said) } else { heardNothing() }
+        } else if work != nil {
             if WakeWord.answer(in: heard) == false { stop("you said stop") } else if let new = WakeWord.correction(in: heard) { correct(new) } else { start(heard, bySpeech: true) }
         } else {
             goneOn = 0
@@ -421,7 +443,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         one.talked = { [weak self] in self?.talked.append((Date(), $0)) }
         one.used = { [weak self] in self?.count($1, from: $0) }
         one.work = { [weak self] in await self?.workLive($0) ?? "Friday was closed." }
-        if model.settings.sounds { chime.play(.listen) }
+        ring(.listen)
         show(first.isEmpty ? .listening("") : .thinking(first))
         let before = talked.suffix(4).map(\.exchange)
         Task {
@@ -471,11 +493,11 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
 
     // MARK: Doing
 
-    private func start(_ said: String, bySpeech: Bool) {
+    func start(_ said: String, bySpeech: Bool) {
         guard work == nil else {
             // It waits its turn.
             if queue.count < 5 { queue.append((said, bySpeech)) }
-            if model.settings.sounds { chime.play(.listen) }
+            ring(.listen)
             return
         }
         goesOnUntil = nil
@@ -489,12 +511,14 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         hiding?.cancel()
         popover.performClose(nil)
         model.said = said
+        replied = nil
         model.steps = []
         model.answer = nil
         model.next = "Getting ready"
         show(.thinking(said))
         let stop = StopSignal(), settings = model.settings, began = Date()
-        var engine = Engine { try await BrainChoice.make(settings.brain, model: settings.models[settings.brain]) }
+        let pretend = pretend
+        var engine = Engine { if let pretend { pretend } else { try await BrainChoice.make(settings.brain, model: settings.models[settings.brain]) } }
         engine.live = LiveChoice.steps(settings)
         way = nil
         engine.store = store
@@ -563,7 +587,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         case .thinking:
             model.next = "Thinking"
             tellPhone { .doing(id: $0, "Thinking") }
-            show(.thinking(model.said))
+            show(.thinking(replied ?? model.said))
         case .looking(let app):
             model.next = "Looking at \(app)"
             tellPhone { .doing(id: $0, "Looking at \(app)") }
@@ -600,9 +624,13 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         if case .answered = outcome {
             model.answer = words
             talked.append((Date(), .init(question: said, answer: words)))
-        } else if ending == .done { talked.append((Date(), .init(question: said, answer: "Done\(app.isEmpty ? "" : " in \(app)"): \(words)"))) }
-        show(ending == .done ? .done(words) : .stopped(ending == .unanswered ? "I got no answer, so I left it" : words))
-        if model.settings.sounds { chime.play(ending == .done ? .done : .stop) }
+        } else if ending == .done { talked.append((Date(), .init(question: said, answer: "Done\(app.isEmpty ? "" : " in \(app)"): \(words)"))) } else if ending == .unanswered {
+            // "Hey Friday, from Mumbai", a minute later, still makes sense.
+            talked.append((Date(), .init(question: said, answer: words)))
+        }
+        let shown = ending == .unanswered ? "I got no answer, so I left it" : words
+        show(ending == .done ? .done(shown) : .stopped(shown))
+        ring(ending == .done ? .done : .stop)
         model.lastSent = try? String(contentsOf: store.lastSent, encoding: .utf8)
         refreshLearned()
         if model.settings.keepsHistory {
@@ -620,8 +648,8 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         let speaks = shouldSpeak && !isForPhone
         Task {
             // Long enough to read it: about three words a second.
-            let reading = Double(words.split(separator: " ").count) / 3
-            if speaks { await talk.say(words) }
+            let reading = Double(shown.split(separator: " ").count) / 3
+            if speaks { await say(shown) }
             guard work == nil else { return }
             if !queue.isEmpty {
                 try? await Task.sleep(for: .seconds(speaks ? 0.3 : 1.2))
@@ -629,7 +657,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
                 let one = queue.removeFirst()
                 return start(one.said, bySpeech: one.bySpeech)
             }
-            if speaks, ending != .stopped { return goOn() }
+            if speaks, ending != .stopped, ending != .unanswered { return goOn() }
             hideSoon(after: speaks ? 1 : ending == .done ? max(2.2, 1.5 + reading) : max(5, 1.5 + reading))
         }
     }
@@ -671,17 +699,17 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         model.question = question
         show(.asking(short, message: question.what ?? "", yes: question.risk == .send ? "Send" : "Yes"))
         tellPhone { .agree(id: $0, question: mine, title: short, message: question.what, yes: question.risk == .send ? "Send" : "Yes") }
-        if model.settings.sounds { chime.play(.ask) }
+        ring(.ask)
         let limit = Task {
             try? await Task.sleep(for: .seconds(model.settings.answerSeconds))
             if !Task.isCancelled, askNumber == mine { answer(false) }
         }
         let hearing = Task {
-            guard bySpeech, canHear, Microphone.isAllowed else { return }
-            if shouldSpeak { await talk.say(question.what.map { "\(short) It says: \($0)" } ?? short) }
+            guard bySpeech, hearsYou else { return }
+            if shouldSpeak { await say(question.what.map { "\(short) It says: \($0)" } ?? short) }
             // Anything unclear isn't a yes. It listens again until the time is over.
             while !Task.isCancelled, askNumber == mine, yes != nil {
-                guard let heard = await talk.listen(for: 8) else {
+                guard let heard = await listen(for: 8) else {
                     // Without a microphone it comes back at once.
                     try? await Task.sleep(for: .milliseconds(300))
                     continue
@@ -700,10 +728,12 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
     }
 
     /// The two buttons in the star bar.
-    private func pressed(_ agreed: Bool) {
+    func pressed(_ agreed: Bool) {
         if yes != nil { return answer(agreed) }
-        guard words != nil else { return }
-        agreed ? open(.home) : stop("you pressed Cancel")
+        guard words != nil, let question = model.missing else { return }
+        guard agreed else { return stop("you pressed Cancel") }
+        // It goes on right here. Friday's window only comes if it can't hear you.
+        hearsYou ? hear(question, aloud: false) : open(.home)
     }
 
     private func answer(_ agreed: Bool) {
@@ -717,27 +747,55 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         model.missing = question
         wordsNumber += 1
         tellPhone { .missing(id: $0, question: wordsNumber, question) }
-        show(.asking(question, message: "", yes: "Answer"))
-        if model.settings.sounds { chime.play(.ask) }
-        let hearing = Task {
-            // Asked for on the iPhone, it is answered there. The bar here has a button too.
-            guard forPhone == nil else { return }
-            guard bySpeech, canHear, Microphone.isAllowed else { return open(.home) }
-            if shouldSpeak { await talk.say(question) }
-            let heard = await talk.listen(for: 12)
-            if !Task.isCancelled { heard == nil ? open(.home) : reply(heard) }
+        ring(.ask)
+        let said = await withCheckedContinuation { (go: CheckedContinuation<String?, Never>) in
+            guard work != nil else { return go.resume(returning: nil) }
+            words = go
+            if forPhone == nil, bySpeech, hearsYou { return hear(question, aloud: shouldSpeak) }
+            // You typed, so it doesn't start to listen by itself. Asked for on the iPhone, it is answered there, or here.
+            show(.asking(question, message: forPhone != nil ? "Your iPhone asks you too" : hearsYou ? "Press Answer and say it, or type it in the menu bar" : "", yes: "Answer"))
+            leaveLater()
+            if forPhone == nil, !hearsYou { open(.home) }
         }
-        let limit = Task {
-            try? await Task.sleep(for: .seconds(45))
+        hearing?.cancel()
+        hearing = nil
+        leaving?.cancel()
+        talk.stopListening()
+        talk.hush()
+        model.missing = nil
+        replied = said
+        if work != nil { show(.thinking(said ?? model.said)); tellPhone { .doing(id: $0, "Thinking") } }
+        return said
+    }
+
+    /// Asks on the pill and listens there. Nothing opens, and nothing has to be pressed.
+    private func hear(_ question: String, aloud: Bool) {
+        hearing?.cancel()
+        talk.stopListening()
+        leaveLater()
+        let mine = wordsNumber
+        show(.needing(question, isListening: !aloud))
+        hearing = Task {
+            let ask = AskAloud(patience: pretend?.patience ?? 12, show: { [weak self] isListening in
+                guard let self, !Task.isCancelled, words != nil, mine == wordsNumber else { return }
+                if isListening { ring(.listen) }
+                show(.needing(question, isListening: isListening))
+            }, say: aloud ? { [weak self] in await self?.say($0) } : nil, listen: { [weak self] in await self?.listen(for: $0) })
+            let said = await ask.answer(to: question)
+            guard !Task.isCancelled, words != nil, mine == wordsNumber else { return }
+            if said != nil { bySpeech = true }
+            // In Friday's window you may be typing it.
+            if said != nil || !isSeen { reply(said) }
+        }
+    }
+
+    /// Nobody waits for ever.
+    private func leaveLater() {
+        leaving?.cancel()
+        leaving = Task {
+            try? await Task.sleep(for: .seconds(90))
             if !Task.isCancelled { reply(nil) }
         }
-        let said = await withCheckedContinuation { go in work == nil ? go.resume(returning: nil) : (words = go) }
-        hearing.cancel()
-        limit.cancel()
-        talk.stopListening()
-        model.missing = nil
-        if work != nil { show(.thinking(model.said)); tellPhone { .doing(id: $0, "Thinking") } }
-        return said
     }
 
     private func reply(_ said: String?) {
@@ -752,11 +810,12 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
     private func show(_ state: BarState) {
         hiding?.cancel()
         model.bar = state
-        // In Friday's own window you already see it.
-        let isSeen = window?.isKeyWindow == true && model.page == .home && model.isSetUp
         bar.show(isSeen ? .hidden : state)
         item?.button?.appearsDisabled = false
     }
+
+    /// In Friday's own window you already see it.
+    private var isSeen: Bool { window?.isKeyWindow == true && model.page == .home && model.isSetUp }
 
     private func hideSoon(after seconds: Double = 4) {
         hiding?.cancel()

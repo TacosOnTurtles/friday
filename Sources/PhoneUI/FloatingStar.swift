@@ -68,7 +68,7 @@ public final class FloatingStar: NSObject, @preconcurrency AVPictureInPictureCon
 
     private func show(_ glance: StarGlance, _ words: String?) {
         (sight.glance, sight.words) = (glance, words)
-        let size = [.done, .failed, .asking].contains(glance) && (words?.count ?? 0) > 60 ? Self.high : Self.slim
+        let size = [.done, .failed, .asking, .listening].contains(glance) && (words?.count ?? 0) > 60 ? Self.high : Self.slim
         if inside.preferredContentSize != size { inside.preferredContentSize = size }
     }
 
