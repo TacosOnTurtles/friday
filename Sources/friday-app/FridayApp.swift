@@ -77,7 +77,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // A second Friday would press and listen twice.
-        if let other = NSRunningApplication.runningApplications(withBundleIdentifier: "dev.friday.app").first(where: { $0 != .current && $0.activationPolicy != .prohibited && $0.isFinishedLaunching }) {
+        if let other = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "dev.friday.app").first(where: { $0 != .current && $0.activationPolicy != .prohibited && $0.isFinishedLaunching }) {
             other.activate()
             return NSApp.terminate(nil)
         }
