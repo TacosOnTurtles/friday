@@ -38,7 +38,7 @@ enum Picture {
 
     /// Covers what may be private, twice over: what the app says is there, and all words the Mac itself can
     /// read in the picture. Places are in points from the top left.
-    static func cover(_ image: CGImage, size: CGSize, covering covers: [CGRect], numbering marks: [Int: CGRect], mayShow: (String) -> Bool) throws -> Data {
+    static func cover(_ image: CGImage, size: CGSize, covering covers: [CGRect], numbering marks: [Int: CGRect], longest: Double = 1400, cursor: CGRect? = nil, mouse: CGPoint? = nil, mayShow: (String) -> Bool) throws -> Data {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = false
@@ -49,7 +49,7 @@ enum Picture {
             let box = found.boundingBox
             all.append(CGRect(x: box.minX * size.width, y: (1 - box.maxY) * size.height, width: box.width * size.width, height: box.height * size.height).insetBy(dx: -3, dy: -2))
         }
-        let scale = min(1, 1400 / max(size.width, size.height, 1)) * 2
+        let scale = min(1, longest / max(size.width, size.height, 1)) * 2
         guard let context = CGContext(
             data: nil, width: Int(size.width * scale), height: Int(size.height * scale), bitsPerComponent: 8, bytesPerRow: 0,
             space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
@@ -67,6 +67,16 @@ enum Picture {
             let line = CTLineCreateWithAttributedString(NSAttributedString(string: "\(number)", attributes: [.font: NSFont.boldSystemFont(ofSize: 11), .foregroundColor: NSColor.red]))
             context.textPosition = CGPoint(x: place.minX, y: place.maxY + 4)
             CTLineDraw(line, context)
+        }
+        if let cursor {
+            context.setStrokeColor(CGColor(red: 0.1, green: 0.4, blue: 1, alpha: 1))
+            context.setLineWidth(3)
+            context.stroke(flipped(cursor).insetBy(dx: -4, dy: -4))
+        }
+        if let mouse {
+            context.setStrokeColor(CGColor(red: 1, green: 0.1, blue: 0.6, alpha: 1))
+            context.setLineWidth(3)
+            context.strokeEllipse(in: flipped(CGRect(x: mouse.x - 13, y: mouse.y - 13, width: 26, height: 26)))
         }
         guard let done = context.makeImage(), let png = NSBitmapImageRep(cgImage: done).representation(using: .png, properties: [:]) else { throw NothingFound("I couldn't cover the picture") }
         return png

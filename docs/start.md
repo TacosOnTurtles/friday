@@ -36,6 +36,7 @@ Without a key, Friday still does the small things and what it has already learne
 | "what is 48 times 12" | It presses the buttons in Calculator and tells you the answer |
 | "in Reminders, add buy bread" | An app it was never prepared for |
 | "open YouTube" or "search for pasta recipes" | No AI needed |
+| "what should I fill here?", with a form in front | She looks at that window once and answers. Needs **Screen Recording** in **Safety**, and a restart of Friday after you turn it on |
 | "how is my Mac doing" | Memory, processor, battery and disk |
 | "whatsapp myself: buy milk" | It types the message, then asks before it sends |
 

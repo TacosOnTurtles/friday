@@ -9,6 +9,8 @@ public struct Engine: Sendable {
     public enum Event: Equatable, Sendable {
         case opening(String)
         case thinking
+        /// Takes one picture of this app's window, for your question.
+        case looking(String)
         /// One finished step in plain words, and how many of the known steps are proven.
         case step(String, proven: Int, of: Int)
         case learned(String)
@@ -58,6 +60,9 @@ public struct Engine: Sendable {
     /// A test puts its own here, so that no browser opens.
     var openSite: @Sendable (Site, [InstalledApp], Set<String>) async throws -> String
 
+    /// A test puts its own here, so that no picture is taken.
+    var frontWindow: @Sendable (Set<String>) async throws -> FrontWindow = { try await FrontWindow.now(blocked: $0) }
+
     public init(brain: @escaping @Sendable () async throws -> any Brain) {
         self.brain = brain
         openSite = { try await FrontApp.open($0, among: $1, blocked: $2) }
@@ -92,8 +97,9 @@ public struct Engine: Sendable {
         guard !said.isEmpty else { return (.unanswered("You said nothing"), "") }
         let installed = InstalledApp.all()
         let quick = Quick.read(said, apps: installed.map(\.name))
-        let known = quick == nil ? Self.app(for: said, among: installed) : nil
-        if quick == nil, known == nil, let reply = SmallTalk.reply(to: said) { return (.answered(reply, usedAI: false), "") }
+        let looks = quick == nil && Glance.asked(said)
+        let known = quick == nil && !looks ? Self.app(for: said, among: installed) : nil
+        if quick == nil, known == nil, !looks, let reply = SmallTalk.reply(to: said) { return (.answered(reply, usedAI: false), "") }
 
         let task = Mutex<Task<Outcome, Never>?>(nil)
         let watch = UserWatch(stop) { task.withLock { $0?.cancel() } }
@@ -119,6 +125,7 @@ public struct Engine: Sendable {
         let work = Task.detached { () -> Outcome in
             do {
                 if let quick { return try await perform(quick, among: installed, stop: stop, with: yours) }
+                if looks { return try await look(said, with: yours) }
                 var words = said, app = known
                 if app == nil {
                     switch try await route(said, among: installed, with: yours) {
@@ -192,6 +199,7 @@ public struct Engine: Sendable {
             try Task.checkCancellation()
             switch route {
             case .answer(let words): return .end(.answered(words, usedAI: true))
+            case .look: return .end(try await look(([said] + exchanges.map(\.answer)).joined(separator: "\n"), asksFirst: true, with: you))
             case .site(let address):
                 guard let url = Site.address(address) else { return .end(.cannot("I don't know that website")) }
                 return .end(.done(try await openSite(Site(url: url, name: url.host() ?? address), installed, blocked), usedAI: true))
@@ -205,6 +213,30 @@ public struct Engine: Sendable {
                 exchanges.append(.init(question: missing, answer: more))
             }
         }
+    }
+
+    // MARK: Looking at your screen
+
+    /// One picture of the window in front, one answer. Nothing is pressed, and what the picture says can't start anything.
+    func look(_ said: String, asksFirst: Bool = false, with you: You) async throws -> Outcome {
+        do {
+            // Which window it is comes first, so that your yes is for that one.
+            let window = try await frontWindow(blocked)
+            let brain = try await brain()
+            if asksFirst {
+                guard await you.agree(Question(risk: nil, description: "Look at \(window.app)? One picture of its window goes to \(brain.name)")) else { return .stopped("I didn't look") }
+            }
+            try Task.checkCancellation()
+            you.tell(.looking(window.app))
+            you.tell(.way(.once))
+            let picture = try await window.picture()
+            try Task.checkCancellation()
+            let sent = Glance.request(said, of: window.app, before: before)
+            try store.save(Data("\(sent.description)\n(and one picture of the window of \(window.app), \(max(1, picture.count / 1000)) KB. It isn't kept.)".utf8), store.lastSent)
+            let answer = try await brain.answer(system: sent.system, prompt: sent.prompt, picture: picture)
+            answered(brain.name, answer)
+            return .answered(Glance.read(answer.text), usedAI: true)
+        } catch let why as QuickTrouble { return .cannot("\(why)") } catch is CantSee { return .cannot("This AI can't look at pictures. You can pick another in Brain and keys") }
     }
 
     /// The AI only says a name. Plain code finds it among the apps that are here.

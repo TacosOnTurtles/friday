@@ -191,7 +191,7 @@ public enum Permission: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .accessibility: "To read buttons and press them for you. Friday can't work without it."
         case .microphone: "To hear you. Sound stays on this Mac unless you turn on live talk."
-        case .screen: "Optional. For one picture of a window when its buttons have no names. Private things are covered first."
+        case .screen: "Optional. To look at the window in front when you ask about it, and at one whose buttons have no names. Never by herself."
         }
     }
     var icon: String {

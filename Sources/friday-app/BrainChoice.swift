@@ -9,7 +9,7 @@ enum BrainChoice {
     static func all() -> [Service] {
         func one(_ id: String, _ name: String, _ about: String, _ company: String, _ models: [Service.Model]) -> Service {
             var service = Service(id: id, name: name, about: about, job: .brain,
-                sends: "Your words and the names of an app's own buttons go to \(company). When an app's buttons have no names, and Screen Recording is on, one picture of its window goes too, with private things covered.",
+                sends: "Your words and the names of an app's own buttons go to \(company). When an app's buttons have no names, and Screen Recording is on, one picture of its window goes too, with private things covered. If you ask about your screen, one picture of the window in front goes, with everything in it.",
                 needsKey: true, hasKey: KeyStore.has(id))
             service.models = models
             return service

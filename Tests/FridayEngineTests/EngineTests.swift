@@ -120,3 +120,59 @@ private actor Asked {
     var all: [Question] = []
     func add(_ one: Question) { all.append(one) }
 }
+
+/// An AI that can see. It keeps the pictures it was given.
+private actor Seer: Brain {
+    nonisolated let name = "Seer"
+    private(set) var pictures: [Data] = [], prompts: [String] = []
+    private let first: String
+    init(first: String = "look") { self.first = first }
+    func answer(system: String, prompt: String) async throws -> BrainAnswer { BrainAnswer(text: first) }
+    func answer(system: String, prompt: String, picture: Data) async throws -> BrainAnswer {
+        pictures.append(picture)
+        prompts.append(prompt)
+        return BrainAnswer(text: "It wants your **work email**.")
+    }
+}
+
+private func looking(_ brain: any Brain, _ store: Store) -> Engine {
+    var engine = Engine { brain }
+    engine.store = store
+    engine.frontWindow = { blocked in
+        if blocked.contains("test.bank") { throw NoLook() }
+        return FrontWindow(app: "Google Chrome") { Data("picture".utf8) }
+    }
+    return engine
+}
+private struct NoLook: Error {}
+
+@Test func whenYouAskHerToLookSheLooksOnce() async throws {
+    let store = Store(URL.temporaryDirectory.appending(path: "friday-test-\(UUID().uuidString)"))
+    defer { try? FileManager.default.removeItem(at: store.folder) }
+    let brain = Seer()
+    let outcome = try await looking(brain, store).look("What should I fill here?", with: .init(tell: { _ in }, agree: { _ in Issue.record("you already asked"); return false }, answer: { _ in nil }))
+    #expect(outcome == .answered("It wants your work email.", usedAI: true))
+    #expect(await brain.pictures.count == 1)
+    let sent = try String(contentsOf: store.lastSent, encoding: .utf8)
+    #expect(sent.contains("What should I fill here?") && sent.contains("one picture of the window of Google Chrome"))
+}
+
+@Test func whenTheAIWantsToLookYouAreAskedFirst() async throws {
+    let store = Store(URL.temporaryDirectory.appending(path: "friday-test-\(UUID().uuidString)"))
+    defer { try? FileManager.default.removeItem(at: store.folder) }
+    for yes in [false, true] {
+        let brain = Seer(), asked = Asked()
+        let way = try await looking(brain, store).route("is this one any good?", among: apps, with: .init(tell: { _ in }, agree: { await asked.add($0); return yes }, answer: { _ in nil }))
+        #expect(way == .end(yes ? .answered("It wants your work email.", usedAI: true) : .stopped("I didn't look")))
+        #expect(await brain.pictures.count == (yes ? 1 : 0))
+        #expect(await asked.all.map(\.description) == ["Look at Google Chrome? One picture of its window goes to Seer"])
+    }
+}
+
+@Test func anAIThatCantSeeSaysSo() async throws {
+    let store = Store(URL.temporaryDirectory.appending(path: "friday-test-\(UUID().uuidString)"))
+    defer { try? FileManager.default.removeItem(at: store.folder) }
+    let outcome = try await looking(Script([]), store).look("look at my screen", with: .init(tell: { _ in }, agree: { _ in true }, answer: { _ in nil }))
+    guard case .cannot(let why) = outcome else { Issue.record("\(outcome)"); return }
+    #expect(why.contains("can't look at pictures"))
+}
