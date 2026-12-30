@@ -197,7 +197,7 @@ As Freefall does it: a version tag makes GitHub build the app, test it, sign it 
 
 - [x] **11.1 One command makes a disk image** (`Friday.dmg`) with a version number. *Done when: it opens and runs on this Mac.* *`./release`: 12 MB, and it checks itself. The app from it was opened without a window on the screen: it drew its pages, showed version 0.1.0 and answered.*
 - [ ] **11.2 Apple's approval.** Without it, other people's Macs block the app. *Needs the paid Apple Developer Program. This Mac has only a development certificate. Yours to decide.*
-- [ ] **11.3 GitHub does it by itself** for each tag: tests, disk image, checksum, notes from the commits, as a draft.
+- [x] **11.3 GitHub does it by itself** for each tag: tests, disk image, checksum and notes, as a draft. *Version 0.1.0 was made this way on 30 Dec 2026. The notes are written by hand, in `docs/releases`. The downloaded copy matched its checksum, opened and answered.*
 - [ ] **11.4 The app says when there is a newer version.**
 - [ ] **11.5 Homebrew,** once the download is public.
 
