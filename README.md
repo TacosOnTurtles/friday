@@ -4,7 +4,7 @@
 </h1>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.1.0-5aa9ff" alt="Version 0.1.0">
+  <img src="https://img.shields.io/badge/version-0.2.0-5aa9ff" alt="Version 0.2.0">
   <img src="https://img.shields.io/badge/status-early-orange" alt="Status: early">
   <img src="https://img.shields.io/badge/macOS-15%2B-black?logo=apple" alt="macOS 15 or later">
   <img src="https://img.shields.io/badge/Mac-Apple%20silicon-black" alt="Apple silicon only">
@@ -62,7 +62,7 @@ The AI only ever *suggests*. The permit, the checker and the question before sen
 
 Assistants like Skydive and Freefall are built around a loop: look at the screen, ask the AI, act, look again. Friday puts two faster ways in front of that loop.
 
-| | OpenAI Skydive | Freefall 0.4.0 | **Friday 0.1.0** |
+| | OpenAI Skydive | Freefall 0.4.0 | **Friday 0.2.0** |
 |---|---|---|---|
 | Something you did before | asks the AI again ¹ | asks the AI again, apart from a few instant commands ² | **repeats it with no AI** |
 | Something new, in an app it knows | a loop | a loop | **the AI is asked once** |
