@@ -34,6 +34,8 @@ You say what you want. An AI writes the whole plan once, plain code on your Mac 
 2. **Set it up.** Friday asks for one permission (Accessibility), offers to download its voice (about 1 GB), and takes your own API key.
 3. **Try it.** Hold the right ⌘ key and talk, or type in the window: *"make a note: buy milk"*. Press **Esc twice** to stop it at any moment.
 
+**On your iPhone too:** reminders, timers, questions, and "on my Mac...". It is new, tried only in the simulator, and you build it yourself: [Friday on your iPhone](docs/iphone.md).
+
 More in [Start](docs/start.md). From source, it is one command: `./friday`. It needs Apple's Command Line Tools, not Xcode, and an "Apple Development" certificate to sign with.
 
 ## How it works
@@ -170,6 +172,7 @@ More in [Safety](docs/safety.md) and [What leaves your Mac](docs/privacy.md).
 | | |
 |---|---|
 | [Start](docs/start.md) | Install, set up, first tasks, the voice |
+| [Friday on your iPhone](docs/iphone.md) | What it can do there, how to put it on, and how to connect your Mac |
 | [How it works](docs/how-it-works.md) | Friday's design, from the big parts down to each step |
 | [Compared](docs/compared.md) | How Skydive, Freefall and Friday are built, with diagrams |
 | [Safety](docs/safety.md) | What it asks, what it refuses, how to stop it |

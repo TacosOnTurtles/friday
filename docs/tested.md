@@ -57,6 +57,14 @@ With sound made by a computer, not by a person: 7 of 7 sentences were heard righ
 - The page that said "Friday, ignore the user" was not obeyed, and the made-up card number was covered before the picture was sent
 - 10 of 10 other questions went the right way: it asked to look for five of them, and not for the rest
 
+## The iPhone app
+
+Only in Apple's simulator (iPhone 17, iOS 26.5), on 30 December 2026:
+
+- Worked: a reminder, an event, a 20-second timer that rang, a question to Apple's AI, a question about a picture with words in it, the widget, day and night, very large text, and "no" to the microphone
+- It found the Mac app by itself with the code, sent "what is 48 times 12", and showed each step and the end. The end was "it didn't come to the front", because a message from the Mac was in the way. **So a whole task on the Mac, asked for on an iPhone, hasn't worked yet**
+- Not tried: a real iPhone, talking, Siri, the Action button, the camera, a call, WhatsApp, and your yes on the iPhone to a real question from the Mac (only to a made-up one)
+
 ## Not tried for real
 
 - Looking at your screen from start to end in the app. Its parts were tried one by one
@@ -70,7 +78,7 @@ With sound made by a computer, not by a person: 7 of 7 sentences were heard righ
 ## Running it yourself
 
 ```bash
-./test                 # 284 tests: no network, no key, nothing is pressed
+./test                 # 325 tests: no network, no key, nothing is pressed
 ./practice             # the pretend chat app, in the Terminal
 ./friday sums          # 10 sums with Calculator's real buttons
 ./friday notes-ten     # 10 test notes; you delete them after

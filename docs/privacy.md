@@ -18,6 +18,17 @@ Friday has no server and no account, and it reports nothing to us. Things go out
 
 What each company keeps, and for how long, is in its own terms.
 
+## On your iPhone
+
+| When | Who gets it | What |
+|---|---|---|
+| Reminders, events, timers, alarms | nobody else; Apple's own apps keep them | |
+| A question, with Apple's AI | nobody. It runs on the iPhone | |
+| A question or photo, with your own key | that company | Your words, the date, what you two said just before, and the photo |
+| "On my Mac..." or "Your Mac" answers | your Mac, over an encrypted line with no server in between | Your words, or the photo. From there, the first table counts |
+
+Your voice becomes text on the iPhone. Contacts are only read to find the person you name.
+
 ## What stays
 
 - **Your voice,** unless live talk is on. It becomes text on your Mac.

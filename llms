@@ -9,7 +9,7 @@ trap 'rm -f "$new"' EXIT
   echo "# Friday"
   echo
   echo "> A voice assistant for the Mac. An AI writes the plan once, plain code carries it out and proves every step, and what worked is repeated with no AI. Version $(cat VERSION), early: see \"Tested\" for what was really tried. MIT licence."
-  for page in start how-it-works compared safety privacy keys help tested; do
+  for page in start iphone how-it-works compared safety privacy keys help tested; do
     printf '\n\n---\n<!-- docs/%s.md -->\n\n' "$page"
     cat "docs/$page.md"
   done

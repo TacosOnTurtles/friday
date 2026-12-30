@@ -228,13 +228,18 @@ Asked for on 30 December 2026, after real use: "What should I fill here?" in a b
 
 ## After the Mac: iPhone
 
-In this order:
+Built on 30 December 2026, all in Swift, with the core, themes, star and weather of the Mac app. How to use it: [iphone.md](iphone.md).
 
-1. **Try on a real iPhone:** the core builds, Kokoro speaks, and a shortcut can ask Claude. If one fails, the plan changes here.
-2. **Talk and answer:** a button, Siri, speech to text on the phone, a spoken answer.
-3. **Things iPhone allows:** reminders, calendar, opening apps and links, a message you send yourself. An app can't press buttons in other apps there.
-4. **Through your Mac:** say it on the phone, and Friday does it on the Mac.
-5. **The look:** the same star and themes, a widget, and the Claude usage section.
+- [x] **Understands without AI:** reminders, events, timers, alarms, messages, calls, maps, sites, shortcuts. About 60 sentences are tested, and one wrong letter is forgiven.
+- [x] **Proves it:** a reminder, event or alarm is read back before it says "done", and can be undone.
+- [x] **Answers with Apple's own AI,** on the phone, with no key. Your own key or your Mac are the other choices.
+- [x] **The look:** the star, 8 themes, the weather, day and night, very large text, a widget.
+- [x] **Siri, Control Center and the Action button:** built. Not tried, because the simulator can't.
+- [x] **The line to the Mac:** found by itself, encrypted, off until you turn it on, one iPhone. Every question from the Mac has its own number, so a late yes can't answer the next one.
+- [ ] **A whole task on the Mac, asked for on the iPhone.** The request, the steps and the end came through; the task itself was stopped by a message on the Mac's screen.
+- [ ] **On a real iPhone:** talking, Siri, the camera, WhatsApp, and how warm it gets.
+- [ ] **Kokoro's voice on the phone.** Apple's voice speaks for now.
+- [ ] **The Claude usage section, and "Ask Claude" through a shortcut** (branch `claude-subscription`).
 
 What we know already:
 
