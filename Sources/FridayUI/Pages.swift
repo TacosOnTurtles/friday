@@ -242,9 +242,13 @@ struct GeneralPage: View {
                     }
                 }
             }
-            Part("Star and sky") {
+            Pictures(name: "Weather", note: "By season: snow in winter, cherry blossom in spring, sun in summer and leaves in autumn. It rests while the window is hidden.") {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 4), spacing: 14) {
+                    ForEach(Settings.Air.allCases, id: \.self) { air in WeatherCard(air: air, isOn: model.settings.weather == air) { model.settings.weather = air } }
+                }
+            }
+            Part("Star") {
                 SwitchRow("Sparks through the window", "They fly off the star. With Reduce motion on in System Settings, nothing moves.", isOn: $model.settings.sparks)
-                Row("Snow", "In winter it comes by itself, from December to February.") { Choice(options: [(Settings.Snow.winter, "In winter"), (.always, "Always"), (.never, "Never")], value: $model.settings.snow) }
             }
             Part("Star bar") {
                 HStack(spacing: 14) {
@@ -275,6 +279,74 @@ private struct Pictures<Content: View>: View {
             if let note { Text(note).font(.note).foregroundStyle(theme.faint).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4) }
         }
         .layoutValue(key: Columns.IsCard.self, value: true)
+    }
+}
+
+/// The weather itself, small.
+private struct WeatherCard: View {
+    @Environment(\.theme) private var theme
+    @Environment(\.accessibilityReduceMotion) private var calm
+    let air: Settings.Air, isOn: Bool
+    let pick: () -> Void
+    @State private var over = false
+
+    private var name: String {
+        switch air {
+        case .season: "By season"
+        case .snow: "Snow"
+        case .blossom: "Cherry blossom"
+        case .autumn: "Autumn"
+        case .rain: "Rain"
+        case .sun: "Sun"
+        case .eerie: "Eerie"
+        case .none: "None"
+        }
+    }
+
+    private static func icon(_ air: Settings.Air) -> String {
+        switch air {
+        case .season: "calendar"
+        case .snow: "snowflake"
+        case .blossom: "camera.macro"
+        case .autumn: "leaf.fill"
+        case .rain: "cloud.rain.fill"
+        case .sun: "sun.max.fill"
+        case .eerie: "cloud.fog.fill"
+        case .none: "circle.slash"
+        }
+    }
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        Button(action: pick) {
+            VStack(spacing: 8) {
+                ZStack {
+                    theme.isGlass ? theme.glassGround : theme.ground
+                    RadialGradient(colors: [theme.light.color(theme.isNight ? 0.24 : 0.4), .clear], center: .top, startRadius: 0, endRadius: 90)
+                    if air == .season {
+                        LazyVGrid(columns: [GridItem(.fixed(26)), GridItem(.fixed(26))], spacing: 9) {
+                            ForEach([Settings.Air.snow, .blossom, .sun, .autumn], id: \.self) { Image(systemName: Self.icon($0)).font(.system(size: 15)) }
+                        }.foregroundStyle(theme.glow)
+                    } else if air == .none || calm {
+                        Image(systemName: Self.icon(air)).font(.system(size: 20)).foregroundStyle(air == .none ? theme.faint : theme.glow)
+                    } else {
+                        SkyView(sky)
+                    }
+                }
+                .frame(height: 78).clipShape(shape)
+                .overlay { shape.strokeBorder(theme.line, lineWidth: 0.5) }
+                .overlay { shape.inset(by: -3.5).stroke(isOn ? theme.glow : over ? theme.glow.opacity(0.4) : .clear, lineWidth: 2) }
+                Text(name).font(.system(size: 12, weight: isOn ? .semibold : .medium)).foregroundStyle(isOn ? theme.words : theme.quiet)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain).onHover { over = $0 }.accessibilityLabel(name).accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+
+    private var sky: Sky {
+        var sky = Sky(center: nil, starSize: 10, light: theme.light, isNight: theme.isNight)
+        (sky.weather, sky.scale) = (air.weather, 0.5)
+        return sky
     }
 }
 

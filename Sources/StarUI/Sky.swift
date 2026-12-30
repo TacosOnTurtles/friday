@@ -2,13 +2,13 @@ import QuartzCore
 import SwiftUI
 
 /// What fills the window behind everything: light from the star, sparks that fly off it and drift through
-/// the whole room, and snow. The Mac's graphics do the moving, so the app itself has almost nothing to do.
+/// the whole room, and the weather. The Mac's graphics do the moving, so the app itself has almost nothing to do.
 @MainActor
 final class SkyLayers: Moving {
     let root = CALayer()
     private let bloom = CAGradientLayer(), inner = CAGradientLayer(), flares = CALayer(), ring = CAGradientLayer()
     private let sparks = CAEmitterLayer(), blast = CAEmitterLayer()
-    private var snow: [CAEmitterLayer] = []
+    private let weather = WeatherLayers()
     private var last: Sky?
     private var size = CGSize.zero
 
@@ -28,7 +28,7 @@ final class SkyLayers: Moving {
             flares.addSublayer(ray)
         }
         for layer in [sparks, blast] { (layer.emitterShape, layer.emitterMode) = (.circle, .outline) }
-        for layer in [bloom, inner, flares, ring, sparks, blast] { root.addSublayer(layer) }
+        for layer in [weather.back, bloom, inner, flares, ring, sparks, blast, weather.front] { root.addSublayer(layer) }
         root.masksToBounds = true
     }
 
@@ -72,12 +72,11 @@ final class SkyLayers: Moving {
         sparks.birthRate = hasStar && sky.flies && !sky.isCalm ? Float((0.8 + 1.6 * sky.energy) * sky.share) : 0
         CATransaction.commit()
 
-        if before?.snows != sky.snows || before?.isNight != sky.isNight || before?.light != light || before?.isCalm != sky.isCalm || wasEmpty { makeSnow(sky) }
-        for layer in snow {
-            layer.frame = CGRect(origin: .zero, size: size)
-            layer.emitterPosition = CGPoint(x: size.width / 2, y: -12)
-            layer.emitterSize = CGSize(width: size.width + 120, height: 1)
-        }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        if before?.weather != sky.weather || before?.isNight != sky.isNight || before?.light != light || before?.isCalm != sky.isCalm || wasEmpty { weather.make(sky) }
+        weather.place(size, sky)
+        CATransaction.commit()
         breathe(!sky.isCalm && hasStar)
         if let before, before.burst != sky.burst, hasStar, !sky.isCalm { burst(sky) }
     }
@@ -161,51 +160,18 @@ final class SkyLayers: Moving {
         blast.birthRate = 0
         for layer in [sparks, blast] { layer.renderMode = sky.isNight ? .additive : .oldestFirst }
     }
-
-    /// Three depths: far is small and slow, near is big, soft and quick.
-    private func makeSnow(_ sky: Sky) {
-        snow.forEach { $0.removeFromSuperlayer() }
-        snow = []
-        guard sky.snows, !sky.isCalm else { return }
-        let color = sky.isNight ? sky.light.whiter(0.85) : sky.light.deeper(0.25)
-        let depths: [(picture: CGImage?, rate: Double, speed: Double, size: Double, alpha: Double, sway: Double, seconds: Double)] = [
-            (Drawn.dot, 16, 24, 0.055, 0.5, 7, 9), (Drawn.dot, 7, 38, 0.1, 0.62, 13, 7.4), (Drawn.flake, 1.3, 46, 0.3, 0.6, 20, 8.3), (Drawn.dot, 1, 66, 0.34, 0.16, 30, 6.1),
-        ]
-        for one in depths {
-            let layer = CAEmitterLayer(), cell = CAEmitterCell()
-            (cell.contents, cell.color) = (one.picture, color.cg(one.alpha * (sky.isNight ? 1 : 0.9)))
-            cell.birthRate = Float(one.rate * sky.share)
-            (cell.velocity, cell.velocityRange) = (one.speed, one.speed * 0.3)
-            (cell.emissionLongitude, cell.emissionRange) = (.pi / 2, 0.25)
-            (cell.lifetime, cell.lifetimeRange) = (Float(900 / one.speed), 2)
-            (cell.scale, cell.scaleRange) = (one.size, one.size * 0.5)
-            (cell.spin, cell.spinRange) = (0, 0.8)
-            // Fainter towards the ground, where the words and the buttons are.
-            cell.alphaSpeed = -Float(one.alpha * one.speed / 1000)
-            (layer.emitterShape, layer.emitterMode, layer.emitterCells) = (.line, .surface, [cell])
-            // As if it had been snowing for a while.
-            layer.beginTime = root.convertTime(CACurrentMediaTime(), from: nil) - 24
-            // The wind.
-            let wind = CAKeyframeAnimation(keyPath: "transform.translation.x")
-            (wind.values, wind.duration, wind.calculationMode) = ([0, one.sway, -one.sway * 0.6, one.sway * 0.4, 0], one.seconds * 1.7, .cubic)
-            (wind.repeatCount, wind.isRemovedOnCompletion) = (.infinity, false)
-            layer.add(wind, forKey: "wind")
-            root.addSublayer(layer)
-            snow.append(layer)
-        }
-    }
 }
 
 /// The small pictures that fly around.
 enum Drawn {
     static let side = 64
-    private static func draw(_ work: (CGContext) -> Void) -> CGImage? {
+    static func draw(_ work: (CGContext) -> Void) -> CGImage? {
         guard let page = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         page.translateBy(x: 32, y: 32)
         work(page)
         return page.makeImage()
     }
-    private static func glow(_ page: CGContext, _ stops: [(Double, Double)]) {
+    static func glow(_ page: CGContext, _ stops: [(Double, Double)]) {
         let colors = stops.map { CGColor(red: 1, green: 1, blue: 1, alpha: $0.0) } as CFArray
         guard let shade = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: stops.map { CGFloat($0.1) }) else { return }
         page.drawRadialGradient(shade, startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: 32, options: [])
@@ -259,16 +225,15 @@ public struct Sky: Equatable {
     /// One more is one burst.
     public var burst = 0
     public var flies = true
-    public var snows = false
+    public var weather: Weather?
+    /// Below 1: a small picture of it.
+    public var scale = 1.0
     /// The Mac's Reduce Motion: only the glow is left.
     public var isCalm = false
     /// Less of everything while the Mac saves power.
     public var share = ProcessInfo.processInfo.isLowPowerModeEnabled ? 0.5 : 1
 
     public init(center: CGPoint?, starSize: Double, light: Light, isNight: Bool) { (self.center, self.starSize, self.light, self.isNight) = (center, starSize, light, isNight) }
-
-    /// Snow by itself from December to February.
-    public static func isWinter(_ day: Date = .now) -> Bool { [12, 1, 2].contains(Calendar(identifier: .gregorian).component(.month, from: day)) }
 }
 
 public struct SkyView {
