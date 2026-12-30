@@ -547,6 +547,20 @@ private final class Safe: @unchecked Sendable { var all: [String: String] = [:] 
     #expect(one.phone.turns.map(\.answer) == ["That's 10"] && one.ears.says.count == 1)
 }
 
+@Test @MainActor func calledJustAfterItHeardYouItselfItGoesOnWithoutATap() async {
+    let one = Stage()
+    (one.phone.settings.welcomed, one.phone.settings.heyFriday, one.phone.settings.heyFridayAway) = (true, true, true)
+    (one.hands.showsStar, one.hands.isInFront) = (true, false)
+    one.phone.updateWaking()
+    await one.until { one.phone.waking == .on && one.waker.room != nil }
+    one.waker.room?.yield(Overheard("Hey Friday, open WhatsApp", sound: [], since: .now))
+    await one.until { one.phone.offered != nil }
+    #expect(await one.phone.calledFromOutside(stays: 0.2) == true && one.phone.turns.count == 1)
+    one.hands.isInFront = true
+    one.phone.cameBack()
+    await one.until { one.hands.opened == ["whatsapp://"] }
+}
+
 @Test @MainActor func beforeTheWelcomeACallOpensTheApp() async {
     let one = Stage()
     one.phone.settings.welcomed = false

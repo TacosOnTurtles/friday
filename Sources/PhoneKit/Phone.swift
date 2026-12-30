@@ -280,6 +280,8 @@ public final class Phone {
     public func calledFromOutside(stays: Double = 6) async -> Bool {
         guard settings.welcomed else { return true }
         guard !isCalled else { return false }
+        // Its own ears were quicker, and it asks for the tap already. Now it may go on without.
+        if offered != nil, let last = turns.last, last.date.timeIntervalSinceNow > -10 { return true }
         (isCalled, comes) = (true, nil)
         defer { isCalled = false }
         let last = turns.last?.id
