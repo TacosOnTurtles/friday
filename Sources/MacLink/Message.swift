@@ -1,0 +1,61 @@
+import CryptoKit
+import Foundation
+
+/// What the iPhone says to the Mac.
+public enum ToMac: Codable, Equatable, Sendable {
+    /// The first thing said. The Mac takes nothing before it.
+    case hello(version: Int, phone: String)
+    /// Do this, as if you had said it to the Mac.
+    case ask(id: Int, said: String)
+    /// A question about one picture, for the Mac's AI. Nothing is pressed.
+    case picture(id: Int, question: String, png: Data)
+    /// Your yes or no.
+    case yes(id: Int, Bool)
+    /// Your words, or nothing if you had none.
+    case words(id: Int, String?)
+    case stop(id: Int)
+}
+
+/// And the answers.
+public enum ToPhone: Codable, Equatable, Sendable {
+    case hello(version: Int, mac: String, brain: String)
+    case doing(id: Int, String)
+    case step(id: Int, String)
+    /// Waits for a yes. No answer is a no.
+    case agree(id: Int, title: String, message: String?, yes: String)
+    case missing(id: Int, String)
+    case ended(id: Int, words: String, went: Bool)
+}
+
+public let linkVersion = 1
+
+/// One secret for one iPhone. It travels once, from the Mac's screen to the phone's camera, never over the network.
+public struct Pairing: Equatable, Sendable {
+    public let secret: Data
+    public let mac: String
+
+    public init(mac: String) {
+        secret = SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }
+        self.mac = String(mac.prefix(40))
+    }
+
+    /// What the picture code says.
+    public var code: String {
+        var parts = URLComponents()
+        (parts.scheme, parts.host) = ("friday-pair", "1")
+        parts.queryItems = [.init(name: "key", value: secret.base64EncodedString().replacing("+", with: "-").replacing("/", with: "_").replacing("=", with: "")), .init(name: "mac", value: mac)]
+        return parts.string ?? ""
+    }
+
+    public init?(code: String) {
+        guard code.count < 300, let parts = URLComponents(string: code.trimmingCharacters(in: .whitespacesAndNewlines)), parts.scheme == "friday-pair", parts.host == "1" else { return nil }
+        func value(_ name: String) -> String? { parts.queryItems?.first { $0.name == name }?.value }
+        guard let key = value("key")?.replacing("-", with: "+").replacing("_", with: "/"), let secret = Data(base64Encoded: key + String(repeating: "=", count: (4 - key.count % 4) % 4)), secret.count == 32 else { return nil }
+        (self.secret, mac) = (secret, String((value("mac") ?? "Mac").prefix(40)))
+    }
+
+    /// The name on the network. It tells the phone which Mac is yours, and tells others nothing.
+    public var place: String { "friday-" + SHA256.hash(data: Data("place".utf8) + secret).prefix(6).map { String(format: "%02x", $0) }.joined() }
+    /// The key of the line. The secret itself is never used for two things.
+    var lineKey: Data { HKDF<SHA256>.deriveKey(inputKeyMaterial: SymmetricKey(data: secret), info: Data("friday line 1".utf8), outputByteCount: 32).withUnsafeBytes { Data($0) } }
+}

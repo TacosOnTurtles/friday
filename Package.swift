@@ -36,6 +36,9 @@ let package = Package(
         .executableTarget(name: "friday-app", dependencies: ["FridayCore", "MacHands", "Brains", "FridayEngine", "FridayUI", "StarUI", "Voice"]),
         // The star and its bar. SwiftUI only, so an iPhone app can use it too.
         .target(name: "StarUI"),
+        // The locked line between the iPhone and the Mac.
+        .target(name: "MacLink"),
+        .testTarget(name: "MacLinkTests", dependencies: ["MacLink"]),
         // The iPhone app's thinking.
         .target(name: "PhoneKit", dependencies: ["FridayCore", "Brains"]),
         .testTarget(name: "PhoneKitTests", dependencies: ["PhoneKit"]),

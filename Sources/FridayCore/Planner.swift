@@ -182,6 +182,8 @@ public struct Planner: Sendable {
         public let system: String
         public let prompt: String
         public var description: String { "INSTRUCTIONS\n\n\(system)\n\nREQUEST\n\n\(prompt)\n" }
+
+        public init(system: String, prompt: String) { (self.system, self.prompt) = (system, prompt) }
     }
 
     public enum Reply: Equatable, Sendable {
