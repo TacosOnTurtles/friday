@@ -1,0 +1,35 @@
+# A version tag builds Friday, tests it and puts the disk image in a draft release. A person publishes it.
+#   1. Change VERSION, write docs/releases/v<version>.md and commit.
+#   2. git tag v<version> && git push origin v<version>
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+concurrency:
+  group: ${{ github.ref }}
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tag matches VERSION, and there are notes
+        run: |
+          [ "$TAG" = "v$(cat VERSION)" ]
+          [ -f "docs/releases/$TAG.md" ]
+      - name: The plain text docs are up to date
+        run: ./llms --check
+      - run: swift --version
+      - name: Tests
+        run: ./test
+      - name: Disk image
+        run: ./release
+      - name: Draft release
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --verify-tag --title "Friday $TAG" --notes-file "docs/releases/$TAG.md"
+          gh release upload "$TAG" dist/Friday-macOS.dmg dist/SHA256SUMS --clobber

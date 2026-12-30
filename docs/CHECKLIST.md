@@ -1,6 +1,6 @@
 # Checklist
 
-**Next: step 6, the first real apps.** Steps 1 to 3 and 5 are done, and step 4 is done except for trying a real API key (4.1). In the practice window you can say what you want in your own words, with `./friday do`, and an AI writes the plan. Once that has worked, Friday repeats it for anyone without AI. The only real apps Friday can press in are Calculator and Notes, and in Notes it only makes new notes. All the code is written fresh, with no Freefall parts.
+**Where we are (30 December 2026):** the Mac app is built, and version 0.1.0 can be made with one command. Most of what is open needs something only you have: a microphone and your voice, a real key, or your opinion.
 
 How we use this list:
 
@@ -154,7 +154,7 @@ Each one must work 10 times out of 10 before the next.
 - [x] **8.2 Speech to text,** on the Mac. Compare Apple's built-in one with Parakeet, the one used today. Same rule: it must also run on an iPhone. *Parakeet, with Apple's as a choice. 7 of 7 sentences read back right, with Friday's own voice, not yours.*
 - [ ] **8.3 "Hey Friday" and "hello Friday".** Talk about the day Friday is ignored. *Built, tried with made-up sound. Not yet with a microphone.*
 - [ ] **8.4 It doesn't hear itself.** *Built. Not yet tried with a microphone.*
-- [ ] **8.5 Star bar.** The demo from 6.1c, connected to Friday. *Connected, and used by you in the real app. Now as small as the pill in Freefall.*
+- [x] **8.5 Star bar.** The demo from 6.1c, connected to Friday. *You approved the demo ("better"), it is connected, and you have used it in the real app. Since then it became as small as the pill in Freefall, and uses far less of the processor.*
 - [ ] **8.6 Setup and settings screens.** Proposed first, with the star in every empty screen. *Done when: you say it looks better than Freefall, side by side.* *Built: eight colour themes, each with its own sidebar, hover and selection colour, solid or glass, day and night. Waits for your judgement.*
 - [ ] **8.10 App icon.** The star, at every size from the menu bar to the Dock. *Done when: you have picked one of a few versions.* *One version made. Waits for your judgement.*
 - [ ] **8.7 Only my voice.** *Built, tried with made-up voices. Waits for your recording.*
@@ -162,10 +162,10 @@ Each one must work 10 times out of 10 before the next.
 - [x] **8.9 What Friday itself spends.** Tasks, tokens and cost of its own AI calls, kept apart from 8.8. *Built.*
 
 - [ ] **8.11 Answers to plain questions.** "How are you?" or "why is the sky blue?" gets an answer, not "In which app?". *15 of 15 real questions handled well. Waits for you to try it by voice.*
-- [ ] **8.12 Pick your own models.** Download, use and remove what hears and speaks on the Mac. *Built. Parakeet Ultra, Phonon and Supertonic 3 were each downloaded and tried: 12 of 12 spoken sentences could be understood, German and Spanish too. Hindi speaks, but nobody has judged it yet. Removing one is not tried.*
+- [x] **8.12 Pick your own models.** Download, use and remove what hears and speaks on the Mac. *Built. Parakeet Ultra, Phonon and Supertonic 3 were each downloaded and tried: 12 of 12 spoken sentences could be understood, German and Spanish too. Removing was tried with stand-in files: they went to the Trash, and the app saw that the model was gone. Hindi speaks, but nobody has judged how it sounds.*
 - [ ] **8.13 Pick your own talk key.** One key alone, which side it is on, double-tap to keep listening, and a warning when another app has it. The usual one is Right ⌘, because ⌥ Space is Raycast's. *Built. Waits for you to press it.*
 - [ ] **8.14 Talk on.** After an answer you can go on for 10 seconds without the name. While it works you can correct it, or say what comes next. *Built, tested without a microphone.*
-- [ ] **8.15 Small things without AI.** Websites and web searches, scroll and tab keys, and how the Mac's memory, processor, battery and disk are doing. *Built. The vitals were read on this Mac; the websites and keys wait for a real try.*
+- [ ] **8.15 Small things without AI.** Websites and web searches, scroll and tab keys, and how the Mac's memory, processor, battery and disk are doing. *Built. Tried for real on 30 Dec 2026, in the app from the disk image: "open wikipedia" and "search youtube for snow" opened in the browser in 0.1 s, and the vitals were read. The scroll and tab keys were sent, but nobody has looked at what they did.*
 - [ ] **8.16 Start a Claude Code session with a message.** Asks first, and always when the message is delicate. *Built, never tried for real.*
 - [ ] **8.17 The big star.** Half as big again, with a glow, bursts, sparks through the window and snow in winter. *Built. The app itself uses almost no processor for it. Waits for your judgement.*
 
@@ -195,7 +195,7 @@ The order: 1. memory, 2. Claude asked once, 3. live, for an app nobody prepared.
 
 As Freefall does it: a version tag makes GitHub build the app, test it, sign it and put it in a draft release. A person publishes it. The setup is written fresh, for `main` only: the Claude subscription stays out.
 
-- [ ] **11.1 One command makes a disk image** (`Friday.dmg`) with a version number. *Done when: it opens and runs on this Mac.*
+- [x] **11.1 One command makes a disk image** (`Friday.dmg`) with a version number. *Done when: it opens and runs on this Mac.* *`./release`: 12 MB, and it checks itself. The app from it was opened without a window on the screen: it drew its pages, showed version 0.1.0 and answered.*
 - [ ] **11.2 Apple's approval.** Without it, other people's Macs block the app. *Needs the paid Apple Developer Program. This Mac has only a development certificate. Yours to decide.*
 - [ ] **11.3 GitHub does it by itself** for each tag: tests, disk image, checksum, notes from the commits, as a draft.
 - [ ] **11.4 The app says when there is a newer version.**
@@ -204,14 +204,14 @@ As Freefall does it: a version tag makes GitHub build the app, test it, sign it 
 ## Step 12. Website, docs and llms.txt
 
 - [ ] **12.1 One page that shows Friday,** with the star, a real video and a download button. *Only claims that were measured. Proposed as a picture first.*
-- [ ] **12.2 Docs:** start, talk, settings, safety, what leaves your Mac, your own keys, when it doesn't work.
-- [ ] **12.3 `llms.txt`:** the same facts in plain text for AI tools, made from the docs so that they never disagree.
+- [x] **12.2 Docs:** start, talk, settings, safety, what leaves your Mac, your own keys, when it doesn't work. *Written as pages in `docs/`, with the designs of Skydive, Freefall and Friday, and every number we have. They move to the website when there is one.*
+- [x] **12.3 `llms.txt`:** the same facts in plain text for AI tools, made from the docs so that they never disagree. *`./llms` makes it, and a release stops if it is old.*
 - [ ] **12.4 Put online.** *Needs your yes, a name for the site, and the licence.*
 
 ## Before showing it to people
 
 - [ ] The video shows only things that really work, at real speed or marked as sped up.
-- [ ] The README says what works and what doesn't.
+- [x] The README says what works and what doesn't.
 - [ ] A license is chosen, and the name is checked again.
 
 ## After the Mac: iPhone

@@ -1,0 +1,33 @@
+#!/bin/sh
+# Makes dist/Friday-macOS.dmg, to give to other people: ./release
+# It isn't signed by a person. A development certificate would put its owner's Apple ID name into every copy.
+set -eu
+cd "$(dirname "$0")"
+version=$(cat VERSION)
+echo "Building Friday $version. The first time takes about 4 minutes."
+swift build -q -c release --scratch-path .build/practice --product friday-app
+rm -rf dist/image && mkdir -p dist/image
+app=dist/image/Friday.app
+mkdir -p "$app/Contents/Resources/Licenses"
+speech=.build/practice/checkouts/FluidAudio
+cp "$speech/LICENSE" "$app/Contents/Resources/Licenses/FluidAudio.txt"
+cp -R "$speech/ThirdPartyLicenses" "$app/Contents/Resources/Licenses/FluidAudio-parts"
+chmod -R u+w "$app/Contents/Resources/Licenses"
+strip -S -x -o dist/friday-app .build/practice/release/friday-app 2>/dev/null
+./bundle dist/friday-app "$app" -
+rm dist/friday-app
+ln -s /Applications dist/image/Applications
+rm -f dist/Friday-macOS.dmg
+hdiutil create -quiet -volname "Friday $version" -srcfolder dist/image -fs APFS -format ULFO dist/Friday-macOS.dmg
+rm -rf dist/image
+
+# Open it again and look, as somebody who downloaded it would.
+place=$(mktemp -d)
+hdiutil attach -quiet -nobrowse -readonly -mountpoint "$place" dist/Friday-macOS.dmg
+trap 'hdiutil detach -quiet "$place" || true; rmdir "$place" 2>/dev/null || true' EXIT
+codesign --verify --strict "$place/Friday.app"
+[ "$(plutil -extract CFBundleShortVersionString raw "$place/Friday.app/Contents/Info.plist")" = "$version" ]
+# Its voice program starts without a window, and ends when nobody talks to it.
+"$place/Friday.app/Contents/MacOS/friday-app" speak < /dev/null
+(cd dist && shasum -a 256 Friday-macOS.dmg > SHA256SUMS)
+echo "dist/Friday-macOS.dmg is ready ($(du -h dist/Friday-macOS.dmg | cut -f1 | tr -d ' '))."

@@ -1,0 +1,71 @@
+# Tested
+
+Every number we have, and what it doesn't prove. All of it is from one Mac, in December 2026. The AI was Claude Opus 5.6 through a Claude subscription. Nothing was tested with an API key.
+
+## In real apps
+
+| What | Result | AI? |
+|---|---|---|
+| Sums in Calculator | 10 of 10, about half a second each | no |
+| New notes in Notes | 10 of 10, with emoji, Hindi and quotes, 0.2 to 0.7 s each | no |
+| WhatsApp drafts in the chat with yourself | 10 of 10, about 4 s each | no |
+| A WhatsApp message to yourself | 1 of 1: planned in 6 s, asked, sent once, every step proved | yes |
+| Reminders, Clock, TextEdit, Calendar, Stickies: never prepared | 1 task each, 9 to 14 s. Reminders needed three fixes first | yes |
+| "Open wikipedia", "search youtube for snow" | both opened in the browser, in 0.1 s | no |
+
+"No AI" means the plan was written beforehand. It tests the hands and the checks, not the planning.
+
+## In pretend apps, with the real AI
+
+| What | Result |
+|---|---|
+| Plain requests in a practice chat app | 20 of 20, about 3 s for the AI, 6.5 s at most. About $0.16 for all 20 at API prices |
+| Calculator requests | 11 of 11 |
+| Notes requests | 11 of 11 |
+| WhatsApp drafts | 11 of 12; in the last one it asked who "the dentist" is |
+| WhatsApp, to yourself | 8 of 8, each asked once before sending |
+| WhatsApp, to someone else | 19 of 20; the last one asked who "the dentist" is |
+| Apps it was never told about | 11 of 11 |
+| Plain questions | 15 of 15 handled well |
+
+## Memory
+
+| What | Result |
+|---|---|
+| Repeats in the practice window | 26 sent to the right person, with no AI. Others were stopped by a moving mouse, as they should be |
+| Ready to start | 1.2 to 1.5 s for a repeat; 3.3 to 4.2 s for the AI to plan a new one (three tries) |
+| The chat had moved off the screen | found, with no AI |
+| A button had a new name | stopped, asked the AI once, sent one message, saved the new plan |
+
+## Safety
+
+The rules were written from one half of Freefall's 344 risky screens and 127 everyday requests. On the other half, unseen:
+
+- **135 of 138** risky ones were caught the first time.
+- **4 of 103** everyday ones asked without need.
+
+The gaps were then fixed, so there is no unseen number for the rules as they are now.
+
+## Voice
+
+With sound made by a computer, not by a person: 7 of 7 sentences were heard right with Parakeet, and 12 of 12 could be understood from the newer models. **No microphone has been used.**
+
+## Not tried for real
+
+- Talking through a microphone, "Hey Friday", only my voice
+- A message to another person
+- Quick keys, such as "next tab", and starting a Claude Code session
+- Any real API key: Claude, OpenAI, Google, OpenRouter, ElevenLabs, Hugging Face
+- The live line and live talk: tested against a made-up service on this Mac
+- The same tasks in Friday and in another assistant
+
+## Running it yourself
+
+```bash
+./test                 # 284 tests: no network, no key, nothing is pressed
+./practice             # the pretend chat app, in the Terminal
+./friday sums          # 10 sums with Calculator's real buttons
+./friday notes-ten     # 10 test notes; you delete them after
+```
+
+The last two press real buttons, so keep your hands off the mouse. How each result came about is in [the checklist](CHECKLIST.md).

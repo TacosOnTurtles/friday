@@ -1,0 +1,15 @@
+# Runs every test on a pull request, or when started by hand.
+# While the repository is private, each minute on a Mac counts ten times, so not on every push.
+name: Tests
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./test
