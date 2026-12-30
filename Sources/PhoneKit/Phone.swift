@@ -203,7 +203,7 @@ public final class Phone {
         case .listening: return .listening
         case .thinking: return .thinking
         case .working: return .working
-        case .asking: return .asking
+        case .asking, .needing: return .asking
         case .stopped: return .failed
         }
         return switch waking { case .on: .ready; case .starting: .starting; case .off, .trouble: .deaf }

@@ -60,6 +60,7 @@ public struct BarView<Behind: View>: View {
             LightOnGlass(model: model, bar: bar, center: center, radius: radius)
             StarLight(model: model, center: center)
             ForEach(model.lines) { line in words(line) }
+            if model.note.value > 0.01 { note }
             if model.stop.value > 0.01 { stopButton }
             if model.card.value > 0.01, case .asking(_, let message, let yes) = model.asked { question(message, yes) }
         }
@@ -132,6 +133,19 @@ public struct BarView<Behind: View>: View {
                 .background(alignment: .leading) { Color.black.frame(width: max(0, bar.maxX - 16 - model.stop.value * 18)) })
             .mask(Rectangle().frame(width: bar.width, height: bar.height).position(x: bar.midX, y: bar.midY))
             .accessibilityHidden(line.gone != nil)
+    }
+
+    /// Under a question: it is your turn now.
+    private var note: some View {
+        Text("I'm listening")
+            .font(.system(size: 11.5, weight: .medium))
+            .foregroundStyle(model.light.color(0.95))
+            .fixedSize()
+            .frame(width: 90, height: 14, alignment: .leading)
+            .opacity(max(0, model.note.value * 1.6 - 0.6) * model.glass.value)
+            .position(x: bar.minX + BarModel.words + 45, y: bar.maxY - 16)
+            .mask(RoundedRectangle(cornerRadius: radius, style: .circular)
+                .frame(width: bar.width, height: bar.height).position(x: bar.midX, y: bar.midY))
     }
 
     /// New words fade in one by one. While Friday thinks, the star's light passes over them.

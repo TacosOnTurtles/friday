@@ -70,6 +70,24 @@ import Testing
     #expect(after(1, .listening("")).size.height < after(1, .thinking("hi")).size.height, "without words it is only a small star")
 }
 
+@Test @MainActor func aQuestionShowsWhenItIsYourTurn() {
+    let asks = BarState.needing("Where are you flying from?", isListening: false), listens = BarState.needing("Where are you flying from?", isListening: true)
+    let model = after(1, .thinking("Plan my vacation"), asks)
+    #expect(model.light == .amber && model.note.value < 0.01 && model.card.value < 0.01, "it is still asking, and there are no buttons")
+    #expect(asks.canStop && !asks.isAsking)
+    let height = model.size.height
+    model.show(listens)
+    for _ in 0..<60 { model.step(1 / 60) }
+    #expect(model.light == .ice && model.note.value > 0.99 && model.size.height > height)
+    #expect(model.lines.count == 1, "the words stay where they are")
+    let quiet = model.energy.value
+    model.voice = 0.8
+    for _ in 0..<60 { model.step(1 / 60) }
+    #expect(model.energy.value > quiet, "the star moves with your voice")
+    let long = after(1, .needing("Which of the two airports in Paris do you want to fly to, and is it fine if you have to change planes on the way?", isListening: true))
+    #expect(long.size.width < 340 && long.size.height > model.size.height && long.size.height <= 170)
+}
+
 @Test @MainActor func spokenWordsAreAddedToTheSameLine() {
     let model = after(0.1, .listening("tell"), .listening("tell Maya"), .thinking("tell Maya"))
     #expect(model.lines.count == 1)
