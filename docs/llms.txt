@@ -133,7 +133,12 @@ iOS lets no closed app use the microphone. But its own **Vocal Shortcuts** can l
 
 Say "Hey Friday", wait for the star, then say what you want. You stay in the app you are in. For "open WhatsApp", Friday comes to the front by itself and goes on, without a tap (iOS 26 or later). The same shortcut fits the Action button and Back Tap.
 
-**The action works in Apple's simulator, with Friday fully closed. Vocal Shortcuts are not in the simulator, so saying it out loud this way has not been tried yet.** [Apple about Vocal Shortcuts](https://support.apple.com/guide/iphone/use-vocal-shortcuts-iph7f242ea2c/ios)
+**It worked on a real iPhone 13 on 30 December 2026:** with Friday closed, "Hey Friday", then "open WhatsApp", and WhatsApp opened without a tap.
+
+- **Two signs come up, one after the other.** The first is the iPhone's own: it shows the phrase it heard. No setting turns that off. Friday's pill waits until it is gone.
+- **The screen must be on.** Apple's Vocal Shortcuts stop listening when the screen goes dark, unless the iPhone is charging.
+
+[Apple about Vocal Shortcuts](https://support.apple.com/guide/iphone/use-vocal-shortcuts-iph7f242ea2c/ios)
 
 ## The star outside of Friday
 
@@ -147,7 +152,7 @@ A slim dark pill with round ends, like the one on your Mac. It turns while Frida
 
 - iOS decides the width of the pill, about 95% of the screen, and shows it for some seconds.
 - The floating window is iOS's own, the one for videos. It has iOS's corners, and it stays on the screen while you are away from Friday: an app can't open it later. A tap on it can't open another app.
-- **On the Lock Screen it never shows your words or an answer**, only whether Friday listens, thinks or is done. While the iPhone is unlocked, the pill shows both.
+- **On the Lock Screen it shows no words**, only whether Friday listens, thinks or is done. While the iPhone is unlocked, the pill shows what you said and the answer. iOS can be some seconds late in telling Friday that you locked it, so an answer from just before may stay readable that long.
 - If you called with the first way and another app is needed, the pill asks for one tap: iOS lets only the app on the screen open another one. You can also open Friday within 5 minutes, and it goes on.
 - iOS asks you once to allow it, and takes it away after some hours. Opening Friday brings it back.
 
@@ -663,7 +668,7 @@ What each company keeps, and for how long, is in its own terms.
 
 Your voice becomes text on the iPhone. With "Hey Friday" on, the microphone stays open there too: what isn't meant for Friday is turned into words on the iPhone and forgotten at once. **Settings > Privacy** shows exactly what was sent last. Contacts are only read to find the person you name.
 
-**The star over other apps** shows what Friday heard and answered, so somebody next to you can read it. On the Lock Screen it never shows words. You can turn it off in **Settings > Voice**.
+**The star over other apps** shows what Friday heard and answered, so somebody next to you can read it. On the Lock Screen it shows no words, but an answer from just before you locked the iPhone may stay for some seconds. You can turn it off in **Settings > Voice**.
 
 **Vocal Shortcuts** belong to iOS, not to Friday. If you set one up, Apple's software listens for the phrase, [on the iPhone](https://support.apple.com/guide/iphone/use-vocal-shortcuts-iph7f242ea2c/ios). Friday's microphone only starts after it.
 
@@ -846,7 +851,7 @@ In Apple's simulator (iPhone 13, 17 and 17 Pro, iOS 26.5) unless it says a real 
 - The pill over other apps, under the notch and out of the Dynamic Island: looked at over Safari and the Home Screen. One tap on it opened Maps. The small floating window: only in an iPad simulator, because the iPhone ones don't have it
 - "Hey Friday" with Friday fully closed, as an action in Shortcuts: it listened over the other app, answered a sum there, and opened Maps by itself, without a tap or a question from iOS. What it "heard" was made up, because the simulator had no microphone. Pressed straight from Friday's own row in Shortcuts, iOS 26.5's simulator says "Unable to run App Shortcut". [Others see that with every app](https://developer.apple.com/forums/thread/836585)
 - On a real iPhone 13, from the Home Screen with Friday behind: "Hey Friday, open WhatsApp" was heard with the right words, and the pill came up and asked for the tap
-- Not tried: saying "Hey Friday" through the iPhone's Vocal Shortcuts. The simulator doesn't have them
+- On a real iPhone 13, with Friday closed, through the iPhone's Vocal Shortcuts: "Hey Friday" started it, and "open WhatsApp" opened WhatsApp without a tap. Apple's own sign and Friday's pill came up at the same time. The pill waits now, seen only in the simulator so far
 - What a locked iPhone refuses: only with made-up sentences in tests. The three voices to download: only that they build
 - Not tried: on that iPhone, Siri, the Action button, the camera, a call, and your yes on the iPhone to a real question from the Mac (only to a made-up one)
 

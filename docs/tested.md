@@ -72,7 +72,7 @@ In Apple's simulator (iPhone 13, 17 and 17 Pro, iOS 26.5) unless it says a real 
 - The pill over other apps, under the notch and out of the Dynamic Island: looked at over Safari and the Home Screen. One tap on it opened Maps. The small floating window: only in an iPad simulator, because the iPhone ones don't have it
 - "Hey Friday" with Friday fully closed, as an action in Shortcuts: it listened over the other app, answered a sum there, and opened Maps by itself, without a tap or a question from iOS. What it "heard" was made up, because the simulator had no microphone. Pressed straight from Friday's own row in Shortcuts, iOS 26.5's simulator says "Unable to run App Shortcut". [Others see that with every app](https://developer.apple.com/forums/thread/836585)
 - On a real iPhone 13, from the Home Screen with Friday behind: "Hey Friday, open WhatsApp" was heard with the right words, and the pill came up and asked for the tap
-- Not tried: saying "Hey Friday" through the iPhone's Vocal Shortcuts. The simulator doesn't have them
+- On a real iPhone 13, with Friday closed, through the iPhone's Vocal Shortcuts: "Hey Friday" started it, and "open WhatsApp" opened WhatsApp without a tap. Apple's own sign and Friday's pill came up at the same time. The pill waits now, seen only in the simulator so far
 - What a locked iPhone refuses: only with made-up sentences in tests. The three voices to download: only that they build
 - Not tried: on that iPhone, Siri, the Action button, the camera, a call, and your yes on the iPhone to a real question from the Mac (only to a made-up one)
 

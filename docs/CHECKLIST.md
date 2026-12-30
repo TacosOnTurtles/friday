@@ -250,7 +250,7 @@ What we know already:
 - [ ] **"Hey Friday" on the iPhone.** Built, with a switch for other apps and the locked iPhone. On a real iPhone it heard three calls of three and set a timer; "only my voice" turned two away, and is looser now. This way needs Friday to have been opened once.
 - [x] **A brain on the iPhone.** More than one thing in a sentence, sums, everyday orders, and an AI's plan that plain code checks and does. *44 of 60 everyday sentences weren't understood before; now 8.*
 - [ ] **The star's pill outside of Friday:** under the notch, out of the Dynamic Island, on the Lock Screen, or in a small floating window. Built, and looked at in the simulator. *Done when: it is seen on a real iPhone.*
-- [ ] **"Hey Friday" when Friday is closed,** through the iPhone's Vocal Shortcuts. The action works in the simulator with Friday fully closed. *Done when: it is said out loud on a real iPhone and opens WhatsApp.*
+- [x] **"Hey Friday" when Friday is closed,** through the iPhone's Vocal Shortcuts. *Said out loud on a real iPhone 13, it opened WhatsApp without a tap.*
 - [ ] **Voices to download, and only your voice.** Built, not yet tried on a real iPhone.
 - [ ] **Press in other iPhone apps, from the Mac.** On iOS 27, Apple's developer tools on a Mac can touch an iPhone in Developer Mode. Read about, not tried.
 - [ ] **Claude usage section.** The Mac reads the numbers and sends them to the phone. The phone shows them with their age.
