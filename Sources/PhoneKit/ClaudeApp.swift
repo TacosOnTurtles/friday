@@ -1,0 +1,30 @@
+import Foundation
+
+/// Asks the Claude app on this iPhone, through a shortcut that you make once. Only in the branch `claude-subscription`.
+/// Friday has no login of its own: the Claude app answers, with your plan, and Shortcuts brings the words back.
+public enum ClaudeApp {
+    public static let id = "claudeapp"
+    /// What the shortcut must be called.
+    public static let shortcut = "Friday Claude"
+
+    public enum Back: Equatable, Sendable { case answer(String), trouble(String), cancelled }
+
+    static func link(_ words: String, _ number: UUID) -> URL? {
+        func text(_ words: String) -> String { words.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "" }
+        func back(_ how: String) -> String { text("friday://claude/\(how)?id=\(number.uuidString)") }
+        return URL(string: "shortcuts://x-callback-url/run-shortcut?name=\(text(shortcut))&input=text&text=\(text(words))&x-success=\(back("answer"))&x-error=\(back("trouble"))&x-cancel=\(back("cancelled"))")
+    }
+
+    /// Any app or website can open such a link, so only the number of the question that waits counts.
+    static func read(_ url: URL) -> (number: UUID, back: Back)? {
+        guard url.scheme == "friday", url.host() == "claude", let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems else { return nil }
+        func value(_ name: String) -> String? { items.first { $0.name == name }?.value }
+        guard let number = value("id").flatMap(UUID.init(uuidString:)) else { return nil }
+        switch url.lastPathComponent {
+        case "answer": return (number, .answer(value("result") ?? ""))
+        case "trouble": return (number, .trouble(value("errorMessage") ?? ""))
+        case "cancelled": return (number, .cancelled)
+        default: return nil
+        }
+    }
+}
