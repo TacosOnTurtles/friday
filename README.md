@@ -1,49 +1,204 @@
-# Friday
+<h1 align="center">
+  <img src="docs/images/star.png" alt="Friday's star" width="112"><br>
+  Friday
+</h1>
 
-A voice assistant for the Mac. You say what you want, and Friday does it in your apps.
+<p align="center">
+  <img src="https://img.shields.io/badge/version-0.1.0-5aa9ff" alt="Version 0.1.0">
+  <img src="https://img.shields.io/badge/status-early-orange" alt="Status: early">
+  <img src="https://img.shields.io/badge/macOS-15%2B-black?logo=apple" alt="macOS 15 or later">
+  <img src="https://img.shields.io/badge/Mac-Apple%20silicon-black" alt="Apple silicon only">
+  <img src="https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white" alt="Swift 6">
+</p>
 
-**Status: early, and still being tested.** There is an app with a window, a menu bar star and a star bar. In tests so far, each real app was tried only a few times: Calculator, Notes, WhatsApp (sending only to yourself), Clock, Reminders, TextEdit, Calendar and Stickies worked. Other apps may or may not.
+<p align="center"><b>The Mac assistant that thinks once, proves every step, and remembers.</b></p>
 
-Not tried for real yet: talking to it through a microphone, going on without its name, opening websites and quick keys by voice, starting a Claude Code session, sending to another person, and the OpenAI, Google, OpenRouter, ElevenLabs and Hugging Face keys. The live connection to OpenAI or Google, and live talk, were only tested against a made-up service: no real key and no microphone.
+<p align="center">
+  <img src="docs/images/star-bar.gif" alt="Friday's star bar: it hears 'tell Maya I'll be late', opens her chat, types the message, asks before sending, and says it was sent." width="560"><br>
+  <sub>The real star bar with a made-up task, at real speed.</sub>
+</p>
 
-## How it should work
+You say what you want. An AI writes the whole plan once, plain code on your Mac carries it out and checks every step, and what worked is saved. The next time, Friday does it **with no AI at all**.
 
-1. You say what you want.
-2. If Friday has done it before, it repeats the saved steps, with no AI.
-3. If it's new, an AI model writes the whole plan once. A question that needs no app is simply answered.
-4. Friday carries out the plan on your Mac and checks every step.
-5. It asks you before it sends, deletes or pays for anything.
+> **This is an early version.** Each real app was tried only a few times, and voice hasn't been tried with a microphone. [What works and what doesn't](#what-works-today) is written down honestly, so read that first.
 
-The design, the test results behind it and the build order are in [docs/PLAN.md](docs/PLAN.md).
+<p align="center">
+  <img src="docs/images/home.png" alt="Friday's window: a glowing star, snow, and a box to type in." width="720"><br>
+  <sub>The app's own pages, with made-up content.</sub>
+</p>
 
-## Trying it
+## Quickstart
 
-    ./practice
+1. **Install.** Download `Friday-macOS.dmg` from the [releases page](https://github.com/sidgaikwad/friday/releases) and drag Friday to Applications. The Mac blocks it the first time, because Apple hasn't checked it: open **System Settings > Privacy & Security** and click **Open Anyway**.
+2. **Set it up.** Friday asks for one permission (Accessibility), offers to download its voice (about 1 GB), and takes your own API key.
+3. **Try it.** Hold the right ⌘ key and talk, or type in the window: *"make a note: buy milk"*. Press **Esc twice** to stop it at any moment.
 
-This lists some situations in the pretend chat app. Pick one to watch Friday handle it.
+More in [Start](docs/start.md). From source, it is one command: `./friday`. It needs Apple's Command Line Tools, not Xcode, and an "Apple Development" certificate to sign with.
 
-    ./practice-window
+## How it works
 
-This opens a real window with made-up chats, for you to click in. Its Send button sends nothing.
+```mermaid
+flowchart LR
+    YOU(["You"]) --> MEM{"1. Done<br/>before?"}
+    MEM -->|"yes: no AI"| PERMIT
+    MEM -->|"no"| KNOWN{"An app it<br/>knows well?"}
+    KNOWN -->|"yes"| ONCE["2. AI, asked once<br/>writes the whole plan"]
+    KNOWN -->|"no"| STEPS["3. AI, step by step<br/>live, or your usual AI"]
+    ONCE --> PERMIT{"Permit<br/>allowed?"}
+    STEPS --> PERMIT
+    PERMIT --> DO["Hands<br/>press and type"]
+    DO --> CHECK{"Checker<br/>did it work?"}
+    CHECK -->|"proved: next step"| PERMIT
+    CHECK -->|"all proved"| SAVE["Remember it,<br/>names left out"]
+    SAVE -.-> MEM
+```
 
-    ./friday
+The AI only ever *suggests*. The permit, the checker and the question before sending are plain code on your Mac, and no AI can switch them off. The full design, step by step, is in [How it works](docs/how-it-works.md).
 
-This builds and opens the app. Its setup asks for the Accessibility permission, and offers a download of about 1 GB for hearing and speaking on the Mac.
+## Why it is built this way
 
-    ./friday do "tell Maya I'll be late"
+Assistants like Skydive and Freefall are built around a loop: look at the screen, ask the AI, act, look again. Friday puts two faster ways in front of that loop.
 
-The second takes your own words in the Terminal, and needs your own Claude API key first (`./friday brain key`, kept in the Mac's Keychain): Claude writes the plan, and Friday runs it and asks before it sends. It can also do sums in Calculator (`./friday do "what is 48 times 12"`) and make new notes in Notes (`./friday do "make a note: buy milk"`), type a draft in WhatsApp without sending it (`./friday do "tell Maya on WhatsApp I'll be late"`), or send a WhatsApp message to yourself after you say yes (`./friday do "whatsapp myself: buy milk"`). It can also try other apps. Terminals, password managers, System Settings and a few more are always off limits. To stop it, press Esc twice or move the mouse.
+| | OpenAI Skydive | Freefall 0.4.0 | **Friday 0.1.0** |
+|---|---|---|---|
+| Something you did before | asks the AI again ¹ | asks the AI again, apart from a few instant commands ² | **repeats it with no AI** |
+| Something new, in an app it knows | a loop | a loop | **the AI is asked once** |
+| Something new, in any app | live video loop | screen loop | a few steps at a time, as a loop |
+| What the AI gets | live video of your whole screen | your screen as pictures, and button names | **your words and button names** ³ |
+| How it knows a step worked | the AI watches | checks after each step | **plain code proves what the step promised** |
+| What it may do | safety checks look for danger | allowed unless it looks risky | **refused unless your own words allow it** |
+| Open source | not stated | yes, MIT | not yet: no licence chosen |
+| Runs on | macOS 26, Windows | macOS, Windows and Linux previews | macOS 15 |
 
-Once a request has worked, Friday saves its steps with blanks for the name and the message, and can repeat it for anyone without AI. The names and messages themselves aren't saved. `./friday tasks` shows what is saved, and `./friday forget 1` deletes one.
+<sub>¹ OpenAI doesn't mention a way to repeat a task without the model. ² Freefall's engine can hold named routines, but its Mac app doesn't use them in 0.4.0. ³ One covered picture of a window, only if it is stuck and you gave the permission. Sources and dates: [Compared](docs/compared.md).</sub>
 
-## Running the tests
+### Where the intelligence is
 
-    ./test
+A bigger AI model is something anybody can buy. Friday's own part is what happens around it:
 
-It needs a Mac with Apple's Command Line Tools. The full Xcode app isn't needed.
+1. **It learns.** *"Tell Maya I'll be late"* becomes *"tell ‹who› ‹what›"*, so the next one works for Ben too, with no AI, no wait and no cost.
+2. **It knows what it did.** Every step comes with its proof, such as *the open chat is Maya's*. "Done" has to be shown, not claimed.
+3. **It knows what it doesn't know.** Two chats called Alex? It stops and says so. It never picks one.
+4. **It repairs itself.** If a button got a new name, the saved steps stop, the AI is asked once, and the new plan takes the old one's place.
+5. **It can't be talked into things.** The permit is made from *your* words. A message on the screen that says "send this to everyone" changes nothing.
+
+### The best case and the worst case
+
+- **Best case:** a task you did before. No AI, and no waiting for one.
+- **Usual case:** a new task in an app it knows. One question to the AI instead of one per step.
+- **Worst case:** an unknown app. Then Friday works in a loop as the others do, live or step by step, so its design falls back to theirs.
+
+**Is it equal in the worst case today? In design yes, in results not proven.** Three real gaps: Friday sees names and not video, so a drawing or a game is out of its reach. In an unknown app it refuses to send, delete or pay. And the live way hasn't been tried with a real key. Nobody has run the same tasks through all three yet, so we don't say that Friday is faster or more often right.
+
+## Features
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/asking.png" alt="Friday asks: Send this to Maya?"></td>
+<td width="50%"><img src="docs/images/learned.png" alt="The Learned page, with saved tasks and blanks."></td>
+</tr>
+<tr>
+<td><b>Asks before it matters.</b> It shows who and what. No answer means no.</td>
+<td><b>Remembers what worked,</b> with blanks where the names were.</td>
+</tr>
+<tr>
+<td><img src="docs/images/activity.png" alt="The Activity page, with times and which tasks used no AI."></td>
+<td><img src="docs/images/privacy.png" alt="The Privacy page, with what leaves the Mac and what stays."></td>
+</tr>
+<tr>
+<td><b>Shows its work:</b> how each task went, how long it took, and whether AI was used.</td>
+<td><b>Says what leaves the Mac,</b> and shows you exactly what was sent.</td>
+</tr>
+</table>
+
+**Doing things**
+- **Any app,** with nothing to set up. Calculator, Notes and WhatsApp have extra care built in.
+- **Small things with no AI:** open a website, search the web or YouTube, scroll, tabs, and "how is my Mac doing?".
+- **Plain questions** get an answer, without opening an app.
+- **Start a Claude Code session** by saying what it should do.
+
+**Talking**
+- **"Hey Friday",** or hold one key. The usual one is the right ⌘; you can choose another.
+- **Hearing and speaking run on your Mac.** Pick from [several models](docs/start.md#the-voice), Hindi and Marathi too.
+- **Go on talking** after an answer, correct it while it works, or say what comes next.
+- **Only my voice,** if you want it to ignore others.
+- **Live talk,** optional, with your own OpenAI or Google key.
+
+**Being yours**
+- **Your own keys** for Claude, OpenAI, Google Gemini, OpenRouter, ElevenLabs and Hugging Face, kept in the Mac's Keychain. [More about keys](docs/keys.md).
+- **Eight colour themes,** solid or glass, day and night. Nothing stays on the screen when it is idle.
+- **What it spends,** per brain and per day.
+
+<p align="center"><img src="docs/images/themes.png" alt="Four of the eight themes: Midnight, Purple, Rose and Lavender." width="720"></p>
+
+## What works today
+
+| | How sure |
+|---|---|
+| Sums in Calculator | 10 of 10, in the real app |
+| New notes in Notes | 10 of 10, in the real app |
+| WhatsApp drafts to yourself | 10 of 10, in the real app |
+| WhatsApp message to yourself | worked, one real message |
+| WhatsApp message to someone else | 19 of 20 in a pretend WhatsApp; never tried with a real person |
+| Reminders, Clock, TextEdit, Calendar, Stickies | one task each, all worked in the end |
+| Repeats with no AI | 26 sent to the right person, in the practice window |
+| Voice models | made-up sound only; **no microphone yet** |
+| Websites, quick keys, Claude Code | built; **not tried for real yet** |
+| Your own keys, live connection, live talk | built; **not tried with a real key yet** |
+
+All numbers, how they were measured and what they don't prove: [Tested](docs/tested.md).
+
+## Safety
+
+- **Asks before it sends, deletes, pays or signs in.** This can't be turned off. It knows those buttons by their words, in 12 languages, so stay close when money is involved.
+- **Esc twice stops it.** So does moving the mouse.
+- **Never touches** terminals, code editors, password managers or System Settings. You can add more apps.
+- **Never types a password,** and never answers the Mac's own permission questions.
+- **Never sends twice.** If it isn't sure that a message went out, it stops and tells you.
+
+More in [Safety](docs/safety.md) and [What leaves your Mac](docs/privacy.md).
+
+## Docs
+
+| | |
+|---|---|
+| [Start](docs/start.md) | Install, set up, first tasks, the voice |
+| [How it works](docs/how-it-works.md) | Friday's design, from the big parts down to each step |
+| [Compared](docs/compared.md) | How Skydive, Freefall and Friday are built, with diagrams |
+| [Safety](docs/safety.md) | What it asks, what it refuses, how to stop it |
+| [What leaves your Mac](docs/privacy.md) | What goes to which company, and what never does |
+| [Your own keys](docs/keys.md) | Every service, and what each key adds |
+| [When it doesn't work](docs/help.md) | The usual problems and what to do |
+| [Tested](docs/tested.md) | Every number we have |
+| [Checklist](docs/CHECKLIST.md) and [plan](docs/PLAN.md) | What is built, what is next, and why |
+
+## For developers
+
+```bash
+./friday            # build and open the app
+./test              # run every test; no network, no key, nothing is pressed
+./practice          # watch Friday handle a pretend chat app, in the Terminal
+./practice-window   # a real window with made-up chats; its Send button sends nothing
+./release           # make dist/Friday-macOS.dmg
+```
+
+All Swift, one program, about 15,600 lines. See [Contributing](CONTRIBUTING.md) and [Security](SECURITY.md).
+
+## What comes next
+
+1. Try it with a real microphone and real keys.
+2. Run the same tasks through Friday and Freefall, and publish both results.
+3. Apple's approval, so that Macs open it without a warning.
+4. A website, then Friday for iPhone.
 
 ## Credit
 
 Hearing and speaking use [FluidAudio](https://github.com/FluidInference/FluidAudio) (Apache 2.0), Parakeet (CC BY 4.0, NVIDIA; Redux and Ultra by Moondream) and Kokoro (Apache 2.0). If you download them in Friday, also Phonon (Apache 2.0, Gradium) and Supertonic 3 (OpenRAIL-M, Supertone; its licence forbids some uses).
 
-Some of these ideas come from studying [Freefall](https://github.com/walidboulanouar/freefall) (MIT license). There is no Freefall app code here. Some of its test examples are used to test Friday's safety rules; they are in [Tests/FridayCoreTests/FreefallCases](Tests/FridayCoreTests/FreefallCases), with Freefall's license.
+Some of these ideas come from studying [Freefall](https://github.com/walidboulanouar/freefall) (MIT). There is no Freefall app code here. Some of its test examples are used to test Friday's safety rules; they are in [Tests/FridayCoreTests/FreefallCases](Tests/FridayCoreTests/FreefallCases), with Freefall's licence.
+
+Friday isn't connected to OpenAI, Anthropic, Google, Apple, WhatsApp or Freefall. Their names belong to them.
+
+## Licence
+
+None yet, so nobody else may reuse this code for now.
