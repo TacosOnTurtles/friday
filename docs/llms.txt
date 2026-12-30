@@ -122,23 +122,26 @@ With the second switch the orange dot stays on, and it uses more battery. If you
 
 In **Settings > Voice > Friday's voice** you can download three more lifelike voices: Supertonic (220 MB, Hindi too), Phonon (175 MB) and Kokoro (750 MB, needs a newer iPhone). In the background, and until such a voice is ready, Apple's voice speaks. These have not been tried on a real iPhone yet.
 
-## Your Claude or ChatGPT app, without the Mac
+## Your Claude app, without the Mac
 
-Only in the branch `claude-subscription`. Friday has no login of its own. It hands your question to a shortcut, the Claude or ChatGPT app on your iPhone answers with your own plan, and the shortcut brings the answer back.
+Only in the branch `claude-subscription`. Friday has no login of its own. It hands your question to a shortcut, the Claude app on your iPhone answers with your own plan, and the shortcut brings the answer back.
 
-You make the shortcut once. **Settings > Who answers** shows it too, for each app:
+You make the shortcut once. **Settings > Who answers** shows it too:
 
 1. In Shortcuts, tap **+**.
-2. Search for the app, and add **Ask Claude** or **Ask ChatGPT**.
-3. Tap its message. In the row above the keyboard, swipe left and tap **Shortcut Input**.
-4. Tap the name on top, then **Rename**: `Friday Claude` or `Friday ChatGPT`.
-5. Back in Friday, tap **Try it**. If Shortcuts asks whether text may be shared, tap **Always Allow**.
+2. Search for Claude, and add **Ask Claude**. Tap its arrow and turn off **Show When Run**.
+3. Tap **Message**. In the row above the keyboard, swipe left and tap **Shortcut Input**.
+4. Search for **Stop and Output** and add it. Tap **Result**, so that it shows a blue **Ask Claude**, once.
+5. Tap the name on top, then **Rename**: `Friday Claude`.
+6. Back in Friday, tap **Try it**. If Shortcuts asks whether text may be shared, tap **Always Allow**.
 
 - Shortcuts comes up for a moment with each question. So Friday must be open: from another app or while locked, it asks you to open it first.
 - It counts toward [your plan's limits](https://support.claude.com/en/articles/10263469-use-claude-app-intents-shortcuts-and-widgets-on-ios), and that app picks the model.
 - Of a photo, only the words go along.
 
-**Not proven yet:** Anthropic's page doesn't say whether "Ask Claude" hands its answer on to a shortcut, and we found no page from OpenAI about "Ask ChatGPT". If an app doesn't, this can't work with it, and Friday tells you that it came back empty.
+**Not proven yet:** on a real iPhone, "Ask Claude" took the question and has an answer that a shortcut can use. The first try ended with the Claude app asking for a new sign-in, so no answer has been seen yet.
+
+**The ChatGPT app can't do this.** Its "Ask ChatGPT" only opens the app: it has no place for a question and gives no answer back (version 1.2026.342, iOS 27.3). For your ChatGPT plan, connect your Mac and pick it there.
 
 ## Put it on your iPhone
 
@@ -642,7 +645,7 @@ What each company keeps, and for how long, is in its own terms.
 | Reminders, events, timers, alarms | nobody else; Apple's own apps keep them | |
 | A question, with Apple's AI | nobody. It runs on the iPhone | |
 | A question or photo, with your own key | that company | Your words, the date, what you two said just before, and the photo |
-| A question, when the Claude or ChatGPT app answers (only this branch) | Apple's Shortcuts on the iPhone, then that app, so Anthropic or OpenAI | Your words, the date and what you two said just before. Of a photo, only its words. That app may keep it as a chat |
+| A question, when the Claude app answers (only this branch) | Apple's Shortcuts on the iPhone, then that app, so Anthropic | Your words, the date and what you two said just before. Of a photo, only its words. That app may keep it as a chat |
 | "On my Mac..." or "Your Mac" answers | your Mac, over an encrypted line with no server in between | Your words, or the photo. From there, the first table counts |
 
 Your voice becomes text on the iPhone. With "Hey Friday" on, the microphone stays open there too: what isn't meant for Friday is turned into words on the iPhone and forgotten at once. **Settings > Privacy** shows exactly what was sent last. Contacts are only read to find the person you name.
@@ -828,7 +831,7 @@ Only in Apple's simulator (iPhone 17, iOS 26.5), on 30 December 2026:
 - A question for the Mac's AI came back to the iPhone in 6 seconds, and so did one about a photo of flowers
 - On a real iPhone 13 with iOS 27.3.1: it was installed, and it opens. Nothing else is proven there yet
 - "Hey Friday", only your voice, and what a locked iPhone refuses: only with made-up sentences in tests. The three voices to download: only that they build
-- The Claude app through a shortcut: in the simulator, which has no Claude app, the question reached a stand-in shortcut, and a missing shortcut was explained. An answer never came back there, because Apple's shortcut runner crashed twice at that point. **So no answer from the Claude app has been seen yet**
+- The Claude app through a shortcut: in the simulator, which has no Claude app, the question reached a stand-in shortcut, and a missing shortcut was explained. An answer never came back there, because Apple's shortcut runner crashed twice at that point. On a real iPhone 13 (iOS 27.3) the question reached the Claude app, which asked for a new sign-in. **So no answer from the Claude app has been seen yet**
 - Not tried: on that iPhone, talking, Siri, the Action button, the camera, a call, WhatsApp, and your yes on the iPhone to a real question from the Mac (only to a made-up one)
 
 ## Not tried for real

@@ -74,7 +74,7 @@ Only in Apple's simulator (iPhone 17, iOS 26.5), on 30 December 2026:
 - A question for the Mac's AI came back to the iPhone in 6 seconds, and so did one about a photo of flowers
 - On a real iPhone 13 with iOS 27.3.1: it was installed, and it opens. Nothing else is proven there yet
 - "Hey Friday", only your voice, and what a locked iPhone refuses: only with made-up sentences in tests. The three voices to download: only that they build
-- The Claude app through a shortcut: in the simulator, which has no Claude app, the question reached a stand-in shortcut, and a missing shortcut was explained. An answer never came back there, because Apple's shortcut runner crashed twice at that point. **So no answer from the Claude app has been seen yet**
+- The Claude app through a shortcut: in the simulator, which has no Claude app, the question reached a stand-in shortcut, and a missing shortcut was explained. An answer never came back there, because Apple's shortcut runner crashed twice at that point. On a real iPhone 13 (iOS 27.3) the question reached the Claude app, which asked for a new sign-in. **So no answer from the Claude app has been seen yet**
 - Not tried: on that iPhone, talking, Siri, the Action button, the camera, a call, WhatsApp, and your yes on the iPhone to a real question from the Mac (only to a made-up one)
 
 ## Not tried for real
