@@ -1,6 +1,6 @@
 # Friday on your iPhone
 
-**Early.** It opens on a real iPhone 13 with iOS 27; most of it was only tried in Apple's iPhone simulator so far. There is no download: you build it on your own Mac.
+**Early.** It runs on a real iPhone 13 with iOS 27, but much of it was only tried in Apple's iPhone simulator so far. There is no download: you build it on your own Mac.
 
 ## What it does
 
@@ -11,6 +11,9 @@
 | Messages, WhatsApp, Telegram, Mail | "Text Mum I'm late", or "WhatsApp Mum saying hi". It writes the message. **You press send**. Wrong app? Say "on WhatsApp" | none |
 | Other apps | "Open WhatsApp", "open my WhatsApp chat with Mum" | none |
 | Calls, maps, websites, your own shortcuts | It opens the right place | none |
+| Sums and units | "What's 18 percent of 2450?" | none |
+| More than one thing | "Set a timer for 10 minutes and open WhatsApp" | none, if it knows each part |
+| Said in your own way | The AI you picked writes a small plan. Plain code checks it and does it | yes |
 | Questions | "Why is the sky blue?" | Apple's own, on the iPhone. Or your key, or your Mac |
 | A photo | "What does this letter want from me?" | Apple's AI only gets the words in the photo. Your key or your Mac gets the photo |
 | **Things in other Mac apps** | "On my Mac, make a note: buy milk" | your Mac's |
@@ -25,13 +28,40 @@
 - Siri: "Talk to Friday", or "Ask Friday"
 
 - **"Hey Friday"**: turn it on in **Settings > Voice**. It works while Friday is open. A second switch keeps it listening in other apps and while the iPhone is locked. A breath after its name is fine. **Friday on your Mac hears it too:** if both are near, both answer, so turn it off on one of them
-- **From another app or the Home Screen,** Friday can't open an app by itself: iOS allows that only to the app on the screen. So it shows a note, "Tap to go on in WhatsApp", without names or words. One tap and it goes on. iOS asks you once to allow notes; without them, open Friday within 5 minutes and it goes on too
-- **A star on the Lock Screen** while it listens there. It says whether Friday can hear you, is thinking or is done, and never shows your words or an answer. iOS asks you once to allow it. On an iPhone with a Dynamic Island it is there too, over other apps; an iPhone without one can only show it on the Lock Screen. iOS takes it away after some hours; opening Friday brings it back
-- **The pill from the Mac,** inside the app: thinking, working, done, with a stop button
+- **"Hey Friday" when Friday is closed**: only the iPhone itself can listen then. See below
 
-With the second switch the orange dot stays on, and it uses more battery. If you swipe Friday away or restart the iPhone, open Friday once: Apple lets no closed app use the microphone. While the iPhone is locked, it doesn't read your calendar, write or call anybody, or start anything on your Mac.
+With the second switch the orange dot stays on, and it uses more battery. If you swipe Friday away or restart the iPhone, open Friday once, or use the way below. While the iPhone is locked, it doesn't read your calendar, write or call anybody, or start anything on your Mac.
 
-On a real iPhone 13, "Hey Friday" works while Friday is open. With Friday not in front it kept running and heard all three calls in a test on 30 December 2026, but "only my voice" turned two of them away; the third set a timer. That check is looser now, and not tried again yet. Now and then it lets another voice in, or turns you away: Settings > Voice says when. If you swipe Friday away, the iPhone stops it, and nothing can wake it until you open it again.
+## When Friday is closed
+
+iOS lets no closed app use the microphone. But its own **Vocal Shortcuts** can listen for a phrase and then run Friday's "Hey Friday" action. You set it up once. **Settings > Voice > When Friday is closed too** shows it as well:
+
+1. On the iPhone, open **Settings > Accessibility > Vocal Shortcuts**.
+2. Tap **Set Up**, then **Continue**.
+3. Find Friday in the list and pick **Hey Friday**. Not there? In Shortcuts, tap **+**, add the action **Hey Friday**, and pick that shortcut.
+4. Type `Hey Friday` as the phrase, and say it when it asks.
+
+Say "Hey Friday", wait for the star, then say what you want. You stay in the app you are in. For "open WhatsApp", Friday comes to the front by itself and goes on, without a tap (iOS 26 or later). The same action fits the Action button and Back Tap.
+
+**The action works in Apple's simulator, with Friday fully closed. Vocal Shortcuts are not in the simulator, so saying it out loud this way has not been tried yet.** [Apple about Vocal Shortcuts](https://support.apple.com/guide/iphone/use-vocal-shortcuts-iph7f242ea2c/ios)
+
+## The star outside of Friday
+
+A slim dark pill with round ends, like the one on your Mac. It turns while Friday thinks, and shows what it heard and what it did.
+
+| | Where | |
+|---|---|---|
+| iPhone without a Dynamic Island | On top, under the notch | It comes up when something happens, then goes away |
+| iPhone with a Dynamic Island | It grows out of the island | At rest only a small star stays there |
+| Small floating window | Where you put it | Off. **Settings > Voice > Star in a small window too** |
+
+- iOS decides the width of the pill, about 95% of the screen, and shows it for some seconds.
+- The floating window is iOS's own, the one for videos. It has iOS's corners, and it stays on the screen while you are away from Friday: an app can't open it later. A tap on it can't open another app.
+- **On the Lock Screen it never shows your words or an answer**, only whether Friday listens, thinks or is done. While the iPhone is unlocked, the pill shows both.
+- If you called with the first way and another app is needed, the pill asks for one tap: iOS lets only the app on the screen open another one. You can also open Friday within 5 minutes, and it goes on.
+- iOS asks you once to allow it, and takes it away after some hours. Opening Friday brings it back.
+
+On a real iPhone 13, "Hey Friday" works while Friday is open. With Friday not in front it kept running and heard all three calls in a test on 30 December 2026, but "only my voice" turned two of them away; the third set a timer. That check is looser now, and not tried again yet. Now and then it lets another voice in, or turns you away: Settings > Voice says when. The pill itself was only looked at in the simulator so far.
 
 ## Voices
 
