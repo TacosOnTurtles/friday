@@ -1,3 +1,4 @@
+import CoreML
 import FluidAudio
 import Foundation
 
@@ -9,7 +10,12 @@ public actor VoicePrint {
 
     private func load() async throws -> DiarizerManager {
         if let manager { return manager }
-        let models = try await DiarizerModels.downloadIfNeeded()
+        let how = MLModelConfiguration()
+        #if os(iOS)
+        // In the background an iPhone refuses its graphics chip, and then everybody would be a stranger.
+        how.computeUnits = .cpuOnly
+        #endif
+        let models = try await DiarizerModels.downloadIfNeeded(configuration: how)
         let new = DiarizerManager()
         new.initialize(models: models)
         manager = new

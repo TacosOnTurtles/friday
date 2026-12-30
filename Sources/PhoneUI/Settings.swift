@@ -175,7 +175,7 @@ extension VoicePage {
                 switch phone.waking {
                 case .trouble(let why): Text(why)
                 case .starting: Text("Getting ready")
-                default: Text(phone.settings.heyFridayAway ? "The orange dot stays on, and it uses more battery. If you swipe Friday away, or restart the iPhone, open Friday once. Locked, I only do what anybody may hear." : "Then say it in one go: \u{201C}Hey Friday, set a timer for 10 minutes\u{201D}. It works while Friday is open.")
+                default: Text(phone.settings.heyFridayAway ? "The orange dot stays on, and it uses more battery. Go to the Home Screen, but don't swipe Friday away: then an iPhone stops it, and you must open it once. Locked, I only do what anybody may hear." : "Then say it in one go: \u{201C}Hey Friday, set a timer for 10 minutes\u{201D}. It works while Friday is open.")
                 }
             }
         }
