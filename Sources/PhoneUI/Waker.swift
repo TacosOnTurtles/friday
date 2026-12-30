@@ -62,6 +62,8 @@ public final class Waker: PhoneWaker {
         do { return try await print.learn(sentences) } catch { throw PhoneTrouble("I need the internet once for this, to get a small model of 13 MB") }
     }
 
+    public func ready() async { await print.ready() }
+
     public func isSame(_ sound: [Float], as mine: [Float]) async -> Bool {
         do {
             let likeness = VoicePrint.likeness(try await print.numbers(of: sound), mine)
