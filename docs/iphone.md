@@ -27,7 +27,7 @@
 
 With the second switch the orange dot stays on, and it uses more battery. If you swipe Friday away or restart the iPhone, open Friday once: Apple lets no closed app use the microphone. While the iPhone is locked, it doesn't read your calendar, write or call anybody, or start anything on your Mac.
 
-On a real iPhone 13, "Hey Friday" works while Friday is open. In other apps and locked it did not at first; a fix is in, and not proven yet. If you swipe Friday away, the iPhone stops it, and nothing can wake it until you open it again.
+On a real iPhone 13, "Hey Friday" works while Friday is open. With Friday not in front it kept running and heard all three calls in a test on 30 December 2026, but "only my voice" turned two of them away; the third set a timer. That check is looser now, and not tried again yet. Now and then it lets another voice in, or turns you away: Settings > Voice says when. If you swipe Friday away, the iPhone stops it, and nothing can wake it until you open it again.
 
 ## Voices
 
