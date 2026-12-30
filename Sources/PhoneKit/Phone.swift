@@ -116,6 +116,7 @@ public final class Phone {
     @ObservationIgnored private var deafUntil = Date.distantPast
     /// Another app to open, once you are back.
     @ObservationIgnored private var later: (link: String, date: Date)?
+    @ObservationIgnored private var lastMessage: (who: String?, what: String, date: Date)?
     /// A question for the Claude app, once you are back.
     @ObservationIgnored private var laterSaid: (said: String, date: Date)?
     @ObservationIgnored private var onApp: (number: UUID, go: CheckedContinuation<AnswerApp.Back, Never>)?
@@ -364,10 +365,16 @@ public final class Phone {
         show(.thinking(said))
         work = Task {
             do {
-                if let picture { try await look(said, picture.png, words: picture.words, id) } else { try await perform(Order.read(said), said, id) }
+                if let picture { try await look(said, picture.png, words: picture.words, id) } else { try await perform(elsewhere(said) ?? Order.read(said), said, id) }
             } catch is CancellationError {} catch { end(id, Self.plain(error), .failed) }
             work = nil
         }
+    }
+
+    /// "No, on WhatsApp": the message you just had written, in the app you meant.
+    private func elsewhere(_ said: String) -> Order? {
+        guard let last = lastMessage, last.date.timeIntervalSinceNow > -300, let app = Order.elsewhere(said) else { return nil }
+        return .message(app, to: last.who, last.what)
     }
 
     /// Our own troubles are written for you. The system's are not.
@@ -429,6 +436,7 @@ public final class Phone {
         case .alarm(let date): did(try await hands.alarm(date))
         case .agenda(let day): end(id, try await hands.agenda(day), .answered)
         case .message(let app, let who, let what):
+            lastMessage = (who, what, .now)
             let person = await who.asyncMap { await one($0) } ?? nil
             let link = Self.link(app, person?.number, what)
             // WhatsApp only opens the right chat with the country's number.
