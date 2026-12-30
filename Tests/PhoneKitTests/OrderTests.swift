@@ -68,6 +68,17 @@ private func read(_ said: String) -> Order { Order.read(said, now: now, calendar
         ("call Mum", .call("Mum")), ("Call the dentist please", .call("The dentist")),
     ]
     for (said, order) in tests { #expect(read(said) == order, "\(said)") }
+    let more: [(String, Order)] = [
+        ("send Mum a WhatsApp message saying hi", .message(.whatsApp, to: "Mum", "Hi")), ("send Mum a message on WhatsApp saying hi", .message(.whatsApp, to: "Mum", "Hi")),
+        ("open WhatsApp and send hi to Mum", .message(.whatsApp, to: "Mum", "Hi")), ("open WhatsApp and message Mum saying hi", .message(.whatsApp, to: "Mum", "Hi")),
+        ("message Mum on WhatsApp hi how are you", .message(.whatsApp, to: "Mum", "Hi how are you")),
+        ("open WhatsApp and text Mum hi", .words(.whatsApp, "Mum hi", or: .message(.whatsApp, to: "Mum", "Hi"))), ("text Mum hi", .words(.messages, "Mum hi", or: .message(.messages, to: "Mum", "Hi"))),
+        ("WhatsApp Mum hi", .words(.whatsApp, "Mum hi", or: .ask("WhatsApp Mum hi"))),
+        ("open WhatsApp chat with Mum", .chat(.whatsApp, "Mum", call: false)), ("call Mum on WhatsApp", .chat(.whatsApp, "Mum", call: true)), ("video call Mum on what's app", .chat(.whatsApp, "Mum", call: true)),
+    ]
+    for (said, order) in more { #expect(read(said) == order, "\(said)") }
+    for said in ["open my WhatsApp", "can you open WhatsApp for me", "open WhatsApp on my phone", "I want to open WhatsApp", "take me to WhatsApp", "show me what's app", "uh open the WhatsApp app now"] { #expect(read(said) == .open(PhoneApp(name: "WhatsApp", link: "whatsapp://")), "\(said)") }
+    for said in ["WhatsApp is down", "text me the address", "is WhatsApp free?", "message size on WhatsApp", "I want to know more"] { #expect(read(said) == .ask(said), "\(said)") }
     guard case .missing("What should it say?", _) = read("send a WhatsApp message to Mum") else { Issue.record("no words"); return }
     guard case .missing(_, let whole) = read("send a message to Mum on WhatsApp") else { Issue.record("no words"); return }
     #expect(read(whole + "hi there") == .message(.whatsApp, to: "Mum", "Hi there"))

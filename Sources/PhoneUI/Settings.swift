@@ -344,7 +344,7 @@ struct CanDoPage: View {
     var body: some View {
         Page(name: "What I can do") {
             part("Without AI, at once", ["Remind me to call the bank tomorrow at 9", "Put dentist in my calendar on Friday at 4", "Set a timer for 10 minutes", "Wake me up at 6", "What's on my calendar today?"])
-            part("Written for you, you press send", ["Write a WhatsApp message to Mum that I'll be late", "Text Sam: on my way", "Call Mum"])
+            part("Written for you, you press send", ["Write a WhatsApp message to Mum that I'll be late", "Text Sam I'm on my way", "Open my WhatsApp chat with Mum", "Call Mum"])
             part("Go somewhere", ["Take me to the airport", "Open Spotify", "Search for cheap flights to Goa", "Run my Good Night shortcut"])
             part("Answers", ["Why is the sky blue?", "Translate good night into Hindi", "A photo, and \u{201C}What does this say?\u{201D}"])
             part("On your Mac", ["On my Mac, make a note: call the bank"])
