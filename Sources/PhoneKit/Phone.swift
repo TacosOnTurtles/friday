@@ -14,6 +14,9 @@ import StarUI
     /// The one person this can be. `nil` if there is nobody, or more than one.
     func number(of who: String) async -> (name: String, number: String)?
     func open(_ url: URL) async -> Bool
+    /// The app is on the screen. Only then can it open another one.
+    var isInFront: Bool { get }
+    var isLocked: Bool { get }
 }
 
 public struct Did: Sendable {
@@ -27,7 +30,8 @@ public struct PhoneTrouble: Error, Equatable, CustomStringConvertible {
     public init(_ why: String) { description = why }
 }
 
-public enum Heard: Equatable, Sendable { case words(String), loud(Double) }
+/// `ready`: the microphone is open now.
+public enum Heard: Equatable, Sendable { case ready, words(String), loud(Double) }
 
 @MainActor public protocol PhoneEars {
     /// Ends by itself when you stop talking.
@@ -35,9 +39,28 @@ public enum Heard: Equatable, Sendable { case words(String), loud(Double) }
     func stop()
 }
 
+/// One sentence that somebody near the iPhone said.
+public struct Overheard: Sendable {
+    public let words: String, sound: [Float], since: Date
+    public init(_ words: String, sound: [Float] = [], since: Date = .now) { (self.words, self.sound, self.since) = (words, sound, since) }
+}
+
+/// Listens all the time, for "Hey Friday". Nothing it hears is kept.
+@MainActor public protocol PhoneWaker {
+    /// Asks for the permissions, and gets ready.
+    func open(_ language: String) async throws -> AsyncStream<Overheard>
+    func close()
+    /// Your voice as numbers, from a few sentences.
+    func learn(_ sentences: [[Float]]) async throws -> [Float]
+    func isSame(_ sound: [Float], as mine: [Float]) async -> Bool
+}
+
+public enum PhoneSound: Sendable { case listen, ask, done, stop }
+
 @MainActor public protocol PhoneMouth {
     func say(_ words: String, voice: String, speed: Double) async
     func hush()
+    func play(_ sound: PhoneSound)
 }
 
 /// A question that waits for your yes or no.
@@ -46,7 +69,7 @@ public struct Agreeing: Equatable, Sendable { public let title: String, message:
 /// The iPhone app's one model: what you say goes in, and what it shows comes out.
 @MainActor @Observable
 public final class Phone {
-    public var settings: PhoneSettings { didSet { if settings != oldValue { store.write(settings, "settings.json") } } }
+    public var settings: PhoneSettings { didSet { if settings != oldValue { store.write(settings, "settings.json"); changed(oldValue) } } }
     public private(set) var star = BarState.hidden
     /// How loud you are, for the star.
     public private(set) var voice = 0.0
@@ -68,10 +91,26 @@ public final class Phone {
     public private(set) var mac = MacState.none
     public private(set) var keys: Set<String> = []
 
+    public enum Waking: Equatable, Sendable { case off, starting, on, trouble(String) }
+    /// Whether it hears "Hey Friday" now.
+    public private(set) var waking = Waking.off
+    public private(set) var knowsMyVoice = false
+    /// What to read out loud now, and how far you are.
+    public private(set) var lesson: (line: String, part: Double)?
+    public private(set) var lastSent: String?
+
+    @ObservationIgnored private var awake: Task<Void, Never>?
+    @ObservationIgnored private var mine: [Float]?
+    @ObservationIgnored private var pupil: CheckedContinuation<[Float]?, Never>?
+    @ObservationIgnored private var isSpeaking = false
+    /// What was said before this was said by Friday itself, or to it.
+    @ObservationIgnored private var deafUntil = Date.distantPast
+    /// Another app to open, once you are back.
+    @ObservationIgnored private var later: (link: String, date: Date)?
     @ObservationIgnored private var undoing: (turn: UUID, undo: @MainActor @Sendable () async -> Void)?
     public private(set) var canUndo: UUID?
 
-    private let hands: any PhoneHands, ears: any PhoneEars, mouth: any PhoneMouth, store: PhoneStore
+    private let hands: any PhoneHands, ears: any PhoneEars, mouth: any PhoneMouth, waker: (any PhoneWaker)?, store: PhoneStore
     /// For tests: another AI in place of the real ones.
     private let makeBrain: (@Sendable (String) -> (any Brain)?)?
     private var whole: String?
@@ -96,8 +135,8 @@ public final class Phone {
 
     public static let companies = [("claude", "Claude"), ("openai", "OpenAI"), ("google", "Google Gemini"), ("openrouter", "OpenRouter")]
 
-    public init(hands: any PhoneHands, ears: any PhoneEars, mouth: any PhoneMouth, store: PhoneStore = PhoneStore(), vault: Vault = .keychain, brain: (@Sendable (String) -> (any Brain)?)? = nil) {
-        (self.hands, self.ears, self.mouth, self.store, self.vault, makeBrain) = (hands, ears, mouth, store, vault, brain)
+    public init(hands: any PhoneHands, ears: any PhoneEars, mouth: any PhoneMouth, waker: (any PhoneWaker)? = nil, store: PhoneStore = PhoneStore(), vault: Vault = .keychain, brain: (@Sendable (String) -> (any Brain)?)? = nil) {
+        (self.hands, self.ears, self.mouth, self.waker, self.store, self.vault, makeBrain) = (hands, ears, mouth, waker, store, vault, brain)
         settings = store.read(PhoneSettings.self, "settings.json") ?? PhoneSettings()
         history = store.read([Turn].self, "history.json") ?? []
         spending = store.read([PhoneSpent].self, "spending.json") ?? []
@@ -105,6 +144,8 @@ public final class Phone {
         keys = Set(Self.companies.map(\.0).filter { vault.read($0) != nil })
         pairing = vault.read("mac-pairing").flatMap(Pairing.init(code:))
         mac = pairing == nil ? .none : .away
+        mine = store.read([Float].self, "voice.json")
+        knowsMyVoice = mine != nil
     }
 
     public var isBusy: Bool { work != nil }
@@ -124,6 +165,7 @@ public final class Phone {
             do {
                 for try await heard in ears.listen(settings.language) {
                     switch heard {
+                    case .ready: if settings.sounds { mouth.play(.listen) }
                     case .words(let words): last = words; show(.listening(words))
                     case .loud(let loud): voice = loud
                     }
@@ -132,6 +174,7 @@ public final class Phone {
             (isListening, voice) = (false, 0)
             let isMine = !Task.isCancelled
             hearing = nil
+            deafUntil = .now
             guard isMine else { return }
             let said = last.trimmingCharacters(in: .whitespacesAndNewlines)
             if said.isEmpty { if case .listening = star { show(waiting) } } else { say(said, bySpeech: true) }
@@ -145,6 +188,101 @@ public final class Phone {
         hearing?.cancel(); hearing = nil
         ears.stop()
         (isListening, voice) = (false, 0)
+    }
+
+    // MARK: Hey Friday
+
+    /// Starts or stops listening for its name, whichever is right now.
+    public func updateWaking() {
+        let should = waker != nil && (lesson != nil || settings.heyFriday && settings.welcomed && (hands.isInFront || settings.heyFridayAway))
+        guard should != (awake != nil) else { return }
+        guard should, let waker else {
+            awake?.cancel(); awake = nil
+            waker?.close()
+            return waking = .off
+        }
+        waking = .starting
+        awake = Task {
+            do {
+                let sentences = try await waker.open(settings.language)
+                guard !Task.isCancelled else { return }
+                waking = .on
+                for await one in sentences { await overheard(one) }
+                guard !Task.isCancelled else { return }
+                waking = .off
+            } catch {
+                guard !Task.isCancelled else { return }
+                waking = .trouble(Self.plain(error))
+            }
+            // Coming back to the app, or the switch, tries again.
+            awake = nil
+            pupil?.resume(returning: nil); pupil = nil
+        }
+    }
+
+    private func overheard(_ one: Overheard) async {
+        if let pupil { self.pupil = nil; return pupil.resume(returning: one.sound) }
+        // Not its own voice, and not what you are saying to it already.
+        guard lesson == nil, !isListening, !isSpeaking, one.since > deafUntil else { return }
+        let request = WakeWord.request(in: one.words), isStop = WakeWord.isNeverMind(request ?? one.words)
+        // Anybody may stop it.
+        if work != nil, agreeing == nil, missing == nil { if isStop { stop() }; return }
+        guard let request else { return }
+        if settings.onlyMyVoice, let mine, let waker {
+            guard await waker.isSame(one.sound, as: mine), awake != nil, !isListening else { return }
+        }
+        if request.isEmpty { listen() } else { say(request, bySpeech: true) }
+    }
+
+    private func changed(_ old: PhoneSettings) {
+        if old.language != settings.language, awake != nil { awake?.cancel(); awake = nil; waker?.close() }
+        if (old.heyFriday, old.heyFridayAway, old.welcomed, old.language) != (settings.heyFriday, settings.heyFridayAway, settings.welcomed, settings.language) { updateWaking() }
+    }
+
+    /// The app comes to the front.
+    public func cameBack() {
+        callMac()
+        updateWaking()
+        guard let one = later else { return }
+        later = nil
+        if one.date.timeIntervalSinceNow > -300, let url = URL(string: one.link) { openLink(url) }
+    }
+
+    /// Another app is in front, or the iPhone is locked.
+    public func wentAway() {
+        updateWaking()
+        if awake == nil { hangUp() }
+    }
+
+    public static let lines = ["Hey Friday, what can you do for me today?", "I would like you to know my voice, and nobody else's.", "Remind me to call the bank tomorrow morning."]
+
+    /// You read three sentences. Their sound isn't kept.
+    public func learnMyVoice() async throws {
+        guard let waker, lesson == nil, work == nil else { return }
+        cancelListening(); mouth.hush()
+        lesson = (Self.lines[0], 0)
+        defer { lesson = nil; deafUntil = .now; updateWaking() }
+        updateWaking()
+        var sounds: [[Float]] = []
+        for (place, line) in Self.lines.enumerated() {
+            lesson = (line, Double(place) / Double(Self.lines.count))
+            let limit = Task { try? await Task.sleep(for: .seconds(20)); if !Task.isCancelled { pupil?.resume(returning: nil); pupil = nil } }
+            let sound: [Float]? = awake == nil ? nil : await withCheckedContinuation { pupil = $0 }
+            limit.cancel()
+            if case .trouble(let why) = waking { throw PhoneTrouble(why) }
+            guard let sound, sound.count > 16000 else { throw PhoneTrouble("I didn't hear you well. Please try again") }
+            sounds.append(sound)
+        }
+        let new = try await waker.learn(sounds)
+        store.write(new, "voice.json")
+        (mine, knowsMyVoice) = (new, true)
+        settings.onlyMyVoice = true
+    }
+
+    public func forgetMyVoice() {
+        store.forget("voice.json")
+        (mine, knowsMyVoice) = (nil, false)
+        settings.onlyMyVoice = false
     }
 
     // MARK: Doing
@@ -232,7 +370,18 @@ public final class Phone {
             return isNumber ? (who, who.filter { $0.isNumber || $0 == "+" }) : await hands.number(of: who)
         }
         func open(_ link: String, _ words: String, or trouble: String) async {
+            guard hands.isInFront else {
+                later = (link, .now)
+                return end(id, "That needs another app. Open me, and I'll go on.", .answered)
+            }
             if let url = URL(string: link), await hands.open(url) { end(id, words, .done) } else { end(id, trouble, .failed) }
+        }
+        if hands.isLocked {
+            // Whoever is near could ask.
+            switch order {
+            case .agenda, .message, .call, .mac: throw PhoneTrouble("Unlock your iPhone for that")
+            default: break
+            }
         }
         switch order {
         case .remind(let what, let date): did(try await hands.remind(what, at: date))
@@ -308,10 +457,16 @@ public final class Phone {
             return end(id, "I can't look that up myself, but I can search for it.", .answered)
         }
         let before = turns.dropLast().suffix(6).filter { $0.ending == .answered }.map { Planner.Exchange(question: $0.said, answer: $0.answer) }
-        guard let (name, brain) = try brain() else { return try await onMac(id, orOnly: PhoneTalk.prompt(question, before: Array(before), isSmall: false)) { .ask(id: $0, said: question) } }
+        guard let (name, brain) = try brain() else {
+            let think = PhoneTalk.prompt(question, before: Array(before), isSmall: false)
+            // A locked iPhone gets answers, but starts nothing on your Mac.
+            let isLocked = hands.isLocked
+            return try await onMac(id, orOnly: think) { isLocked ? .think(id: $0, system: think.system, prompt: think.prompt, png: nil) : .ask(id: $0, said: question) }
+        }
         if name == "apple", Order.isBeyond(question) { return end(id, "I can't do that on the iPhone." + (pairing == nil ? " Settings shows what I can do." : " For your Mac, start with \u{201C}on my Mac\u{201D}."), .failed) }
         let sent = PhoneTalk.prompt(question, before: Array(before), isSmall: name == "apple")
         change(id) { $0.by = brain.name }
+        lastSent = sent.description
         let answer = try await brain.answer(system: sent.system, prompt: sent.prompt)
         try Task.checkCancellation()
         count(answer, brain.name)
@@ -329,9 +484,11 @@ public final class Phone {
             let words = await words()
             guard words.contains(where: \.isLetter) else { throw PhoneTrouble("Apple's AI can't see pictures, only the words in them, and there are none here. Your Mac or your own key can see it") }
             let sent = PhoneTalk.aboutWords(question, words: words)
+            lastSent = sent.description
             answer = try await brain.answer(system: sent.system, prompt: sent.prompt)
         } else {
             let sent = PhoneTalk.aboutPicture(question)
+            lastSent = sent.description + "\n(and the picture, \(max(1, png.count / 1000)) KB)"
             answer = try await brain.answer(system: sent.system, prompt: sent.prompt, picture: png)
         }
         try Task.checkCancellation()
@@ -402,7 +559,13 @@ public final class Phone {
         let number = count
         await withCheckedContinuation { go in
             onMac = (number, id, think, go)
-            line.send(message(number))
+            let message = message(number)
+            lastSent = switch message {
+            case .think(_, let system, let prompt, let png): Planner.Sent(system: system, prompt: prompt).description + (png.map { "\n(and the picture, \(max(1, $0.count / 1000)) KB)" } ?? "")
+            case .ask(_, let said): "TO YOUR MAC\n\n\(said)\n"
+            default: lastSent
+            }
+            line.send(message)
         }
     }
 
@@ -503,6 +666,7 @@ public final class Phone {
         }
         show(ending == .failed ? .stopped(words) : .done(words))
         guard aloud else { return }
+        if settings.sounds, !speaks { mouth.play(ending == .failed ? .stop : .done) }
         Task {
             await speak(words)
             try? await Task.sleep(for: .milliseconds(60))
@@ -520,12 +684,16 @@ public final class Phone {
     }
 
     private func speak(_ words: String) async {
-        guard settings.alwaysSpeaks || settings.speaks && bySpeech else { return }
+        guard speaks else { return }
+        isSpeaking = true
         await mouth.say(words, voice: settings.voice, speed: settings.speed)
+        // The room still echoes for a moment.
+        (isSpeaking, deafUntil) = (false, .now.addingTimeInterval(0.35))
     }
+    private var speaks: Bool { settings.alwaysSpeaks || settings.speaks && bySpeech }
 
     /// To try a voice.
-    public func sample() { Task { await mouth.say("Hi, I'm Friday. This is how I sound.", voice: settings.voice, speed: settings.speed) } }
+    public func sample() { Task { isSpeaking = true; await mouth.say("Hi, I'm Friday. This is how I sound.", voice: settings.voice, speed: settings.speed); (isSpeaking, deafUntil) = (false, .now.addingTimeInterval(0.35)) } }
 
     private func show(_ state: BarState) { if star != state { star = state } }
     private var waiting: BarState {

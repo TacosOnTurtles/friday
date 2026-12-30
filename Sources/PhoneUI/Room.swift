@@ -37,12 +37,12 @@ public struct PhoneRoom: View {
                 .dressed(theme)
             }
             .onChange(of: phone.finished) { burst += 1 }
-            .onChange(of: phase) { if phase == .active { phone.callMac() } else if phase == .background { phone.hangUp() } }
+            .onChange(of: phase) { if phase == .active { phone.cameBack() } else if phase == .background { phone.wentAway() } }
             .sensoryFeedback(.success, trigger: phone.finished) { _, _ in phone.settings.haptics }
             .sensoryFeedback(.error, trigger: phone.failed) { _, _ in phone.settings.haptics }
             .sensoryFeedback(.impact(weight: .light), trigger: phone.isListening) { _, _ in phone.settings.haptics }
             .task {
-                phone.callMac()
+                phone.cameBack()
                 guard !calm else { return }
                 while !Task.isCancelled {
                     try? await Task.sleep(for: .seconds(burst == 0 ? 0.6 : 11))
@@ -55,6 +55,7 @@ public struct PhoneRoom: View {
         // Both the star and this are measured from the corner of the whole screen.
         var sky = Sky(center: starSize > 0 ? star : nil, starSize: starSize, light: phone.star.light(theme.light), isNight: theme.isNight)
         (sky.isQuiet, sky.energy, sky.burst, sky.weather, sky.isCalm) = (!phone.turns.isEmpty, phone.isListening ? min(1, 0.4 + phone.voice) : phone.isBusy ? 0.7 : 0, burst, phone.settings.air(), calm)
+        sky.flies = phone.settings.sparks
         return theme.ground.overlay {
                 RadialGradient(stops: [.init(color: theme.light.color(theme.isNight ? 0.2 : 0.3), location: 0), .init(color: theme.light.color(theme.isNight ? 0.06 : 0.12), location: 0.4), .init(color: theme.light.color(0), location: 1)], center: .init(x: 0.5, y: 0.1), startRadius: 0, endRadius: 720)
             }

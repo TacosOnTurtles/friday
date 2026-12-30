@@ -97,7 +97,7 @@ struct LookPage: View {
                 }
                 .padding(.vertical, 8)
             }
-            Section { Toggle("Taps you can feel", isOn: $phone.settings.haptics) }
+            Section { Toggle("Sparks from the star", isOn: $phone.settings.sparks); Toggle("Sounds", isOn: $phone.settings.sounds); Toggle("Taps you can feel", isOn: $phone.settings.haptics) }
         }
     }
 
@@ -128,6 +128,7 @@ struct VoicePage: View {
     @Bindable var phone: Phone
     @State private var languages: [(id: String, name: String)] = []
     @State private var voices: [(id: String, name: String, about: String)] = []
+    @State private var trouble: String?
 
     var body: some View {
         Page(name: "Voice") {
@@ -136,6 +137,8 @@ struct VoicePage: View {
                 Toggle("Speak when I typed too", isOn: $phone.settings.alwaysSpeaks)
                 Toggle("Keep talking", isOn: $phone.settings.goesOn)
             } footer: { Foot { Text("With Keep talking, I listen again after each answer. If you say nothing, I stop.") } }
+            wake
+            mine
             Section {
                 Picker("Voice", selection: $phone.settings.voice) { Text("The best one here").tag(""); ForEach(voices, id: \.id) { Text("\($0.name), \($0.about)").tag($0.id) } }
                 VStack(alignment: .leading) { Text("Speed"); Slider(value: $phone.settings.speed, in: 0.6...1.6) { Text("Speed") } minimumValueLabel: { Image(systemName: "tortoise") } maximumValueLabel: { Image(systemName: "hare") } }
@@ -145,11 +148,45 @@ struct VoicePage: View {
                 Picker("I speak", selection: $phone.settings.language) { ForEach(languages, id: \.id) { Text($0.name).tag($0.id) } }
             } footer: { Foot { Text("Your voice is turned into text on this iPhone. The sound never leaves it.") } }
         }
+        .alert(trouble ?? "", isPresented: .init(get: { trouble != nil }, set: { if !$0 { trouble = nil } })) { Button("OK") {} }
         .task {
             voices = Speaking.voices()
             languages = Hearing.languages()
             if !languages.contains(where: { $0.id == phone.settings.language }) { languages.insert((phone.settings.language, Locale.current.localizedString(forIdentifier: phone.settings.language) ?? phone.settings.language), at: 0) }
         }
+    }
+}
+
+extension VoicePage {
+    private var wake: some View {
+        Section {
+            Toggle("Listen for \u{201C}Hey Friday\u{201D}", isOn: $phone.settings.heyFriday)
+            if phone.settings.heyFriday { Toggle("Also in other apps, and locked", isOn: $phone.settings.heyFridayAway) }
+        } footer: {
+            Foot {
+                switch phone.waking {
+                case .trouble(let why): Text(why)
+                case .starting: Text("Getting ready")
+                default: Text(phone.settings.heyFridayAway ? "The orange dot stays on, and it uses more battery. If you swipe Friday away, or restart the iPhone, open Friday once. Locked, I only do what anybody may hear." : "Then say it in one go: \u{201C}Hey Friday, set a timer for 10 minutes\u{201D}. It works while Friday is open.")
+                }
+            }
+        }
+    }
+
+    private var mine: some View {
+        Section {
+            if phone.knowsMyVoice { Toggle("Follow only my voice", isOn: $phone.settings.onlyMyVoice) }
+            if let lesson = phone.lesson {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Read this out loud").font(.footnote)
+                    Text(lesson.line).font(.title3.weight(.semibold))
+                    ProgressView(value: lesson.part)
+                }.padding(.vertical, 6)
+            } else {
+                Button(phone.knowsMyVoice ? "Teach it again" : "Teach it your voice") { Task { do { try await phone.learnMyVoice() } catch { trouble = "\(error)" } } }
+                if phone.knowsMyVoice { Button("Forget my voice", role: .destructive) { phone.forgetMyVoice() } }
+            }
+        } header: { Text("Only my voice") } footer: { Foot { Text("You read three sentences. They are kept as numbers on this iPhone; the sound isn't. It helps against the TV and other people. It is not a lock.") } }
     }
 }
 
@@ -315,6 +352,7 @@ struct PrivacyPage: View {
         Page(name: "Privacy") {
             Section("Stays on this iPhone") { Text("Your voice, your reminders, your calendar, your contacts, and what I did for you."); Text("With Apple as who answers, your questions too.") }
             Section("Leaves it") { Text("A question or a picture, only to the company whose key you added, or to your own Mac if you picked that.") }
+            if let sent = phone.lastSent { Section { DisclosureGroup("See exactly what was sent last") { Text(sent).font(.caption.monospaced()).textSelection(.enabled) } } }
             Section { Toggle("Keep a history", isOn: $phone.settings.keepsHistory); Button("Delete the history", role: .destructive) { isSure = true }.disabled(phone.history.isEmpty) }
         }
         .confirmationDialog("Delete everything in History?", isPresented: $isSure, titleVisibility: .visible) { Button("Delete", role: .destructive) { phone.forgetHistory() } }

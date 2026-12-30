@@ -2,11 +2,12 @@ import AVFoundation
 import FridayCore
 import PhoneKit
 import Speech
+import Voice
 
 /// Apple's speech to text, on this iPhone. The sound never leaves it. It stops when you stop talking.
 @MainActor
 public final class Hearing: PhoneEars {
-    private var engine: AVAudioEngine?
+    private var isOpen = false
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
     private var out: AsyncThrowingStream<Heard, any Error>.Continuation?
@@ -31,7 +32,7 @@ public final class Hearing: PhoneEars {
     /// Takes what was said so far.
     public func stop() {
         guard let request else { return end(nil) }
-        engine?.inputNode.removeTap(onBus: 0); engine?.stop()
+        PhoneMic.shared.close(.ears); isOpen = false
         request.endAudio()
         wait(0.8)
     }
@@ -43,21 +44,14 @@ public final class Hearing: PhoneEars {
         guard out != nil else { return }
         guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: language)) ?? SFSpeechRecognizer(), recognizer.isAvailable else { throw PhoneTrouble("I can't hear that language yet") }
         guard recognizer.supportsOnDeviceRecognition else { throw PhoneTrouble("This iPhone can't hear that language without the internet yet. Add it under Settings, General, Keyboard, Dictation, or pick another one") }
-        #if os(iOS)
-        let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .duckOthers, .allowBluetoothHFP])
-        try session.setActive(true)
-        #endif
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.requiresOnDeviceRecognition = true
         request.contextualStrings = ["Friday", "Hey Friday", "WhatsApp", "on my Mac"]
         request.addsPunctuation = true
-        let engine = AVAudioEngine(), format = engine.inputNode.outputFormat(forBus: 0)
-        guard format.sampleRate > 0, format.channelCount > 0, let out else { throw PhoneTrouble("There is no microphone") }
-        engine.inputNode.installTap(onBus: 0, bufferSize: 1024, format: format, block: tap(request, out))
-        engine.prepare()
-        do { try engine.start() } catch { throw PhoneTrouble("The microphone didn't start. Is a call going on?") }
-        (self.engine, self.request) = (engine, request)
+        guard let out else { return }
+        try PhoneMic.shared.open(.ears, tap(request, out))
+        (isOpen, self.request) = (true, request)
+        out.yield(.ready)
         task = recognizer.recognitionTask(with: request, resultHandler: result { [weak self] words, isFinal, error in self?.got(words, isFinal, error) })
         wait(7)
     }
@@ -90,16 +84,16 @@ public final class Hearing: PhoneEars {
         let old = task
         (task, out) = (nil, nil)
         old?.cancel()
-        if let engine { engine.inputNode.removeTap(onBus: 0); engine.stop() }
-        (engine, request) = (nil, nil)
+        if isOpen { PhoneMic.shared.close(.ears) }
+        (isOpen, request) = (false, nil)
     }
 }
 
 // Made outside of the main actor, because the phone calls them on its own threads.
 private func answer(_ go: CheckedContinuation<Bool, Never>) -> @Sendable (SFSpeechRecognizerAuthorizationStatus) -> Void { { go.resume(returning: $0 == .authorized) } }
-private func tap(_ request: SFSpeechAudioBufferRecognitionRequest, _ out: AsyncThrowingStream<Heard, any Error>.Continuation) -> AVAudioNodeTapBlock {
+private func tap(_ request: SFSpeechAudioBufferRecognitionRequest, _ out: AsyncThrowingStream<Heard, any Error>.Continuation) -> PhoneMic.Hear {
     nonisolated(unsafe) let request = request
-    return { buffer, _ in
+    return { buffer in
         request.append(buffer)
         guard let data = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return }
         let sum = UnsafeBufferPointer(start: data, count: Int(buffer.frameLength)).reduce(0) { $0 + $1 * $1 }
@@ -118,6 +112,7 @@ private func result(_ got: @escaping @MainActor @Sendable (String?, Bool, (any E
 public final class Speaking: NSObject, PhoneMouth, AVSpeechSynthesizerDelegate {
     private let speaker = AVSpeechSynthesizer()
     private var going: CheckedContinuation<Void, Never>?
+    private let chime = Chime()
 
     public override init() { super.init(); speaker.delegate = self }
 
@@ -131,8 +126,11 @@ public final class Speaking: NSObject, PhoneMouth, AVSpeechSynthesizerDelegate {
     public func say(_ words: String, voice: String, speed: Double) async {
         hush()
         #if os(iOS)
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio, options: .duckOthers)
-        try? AVAudioSession.sharedInstance().setActive(true)
+        // While it listens for its name, the way sound works stays as it is.
+        if !PhoneMic.shared.isKept {
+            try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio, options: .duckOthers)
+            try? AVAudioSession.sharedInstance().setActive(true)
+        }
         #endif
         let one = AVSpeechUtterance(string: words)
         // Hindi words need a voice that can read them.
@@ -145,8 +143,17 @@ public final class Speaking: NSObject, PhoneMouth, AVSpeechSynthesizerDelegate {
             speaker.speak(one)
         }
         #if os(iOS)
-        if going == nil, !speaker.isSpeaking { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
+        if going == nil, !speaker.isSpeaking, !PhoneMic.shared.isKept { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
         #endif
+    }
+
+    public func play(_ sound: PhoneSound) {
+        #if os(iOS)
+        // Quiet when the iPhone is on silent, and music goes on.
+        if !PhoneMic.shared.isOpen { try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers) }
+        #endif
+        let kind: Chime.Kind = switch sound { case .listen: .listen; case .ask: .ask; case .done: .done; case .stop: .stop }
+        chime.play(kind)
     }
 
     public func hush() {

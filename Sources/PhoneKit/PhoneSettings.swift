@@ -15,6 +15,13 @@ public struct PhoneSettings: Codable, Equatable, Sendable {
     public var speaks = true
     /// Also when you typed.
     public var alwaysSpeaks = false
+    /// Listens for "Hey Friday" while the app is open.
+    public var heyFriday = false
+    /// And goes on when you use another app, or lock the iPhone.
+    public var heyFridayAway = false
+    public var onlyMyVoice = false
+    public var sounds = true
+    public var sparks = true
     /// Listens again after each answer.
     public var goesOn = false
     public var voice = ""
@@ -33,6 +40,7 @@ public struct PhoneSettings: Codable, Equatable, Sendable {
         func read<T: Decodable>(_ key: CodingKeys, _ into: inout T) { if let value = try? box.decodeIfPresent(T.self, forKey: key) { into = value } }
         read(.palette, &palette); read(.look, &look); read(.weather, &weather); read(.brain, &brain); read(.models, &models); read(.speaks, &speaks); read(.alwaysSpeaks, &alwaysSpeaks)
         read(.goesOn, &goesOn); read(.voice, &voice); read(.speed, &speed); read(.language, &language); read(.haptics, &haptics); read(.keepsHistory, &keepsHistory); read(.welcomed, &welcomed)
+        read(.heyFriday, &heyFriday); read(.heyFridayAway, &heyFridayAway); read(.onlyMyVoice, &onlyMyVoice); read(.sounds, &sounds); read(.sparks, &sparks)
     }
 }
 
@@ -67,6 +75,7 @@ public struct PhoneStore: Sendable {
     public init(_ folder: URL = .applicationSupportDirectory.appending(path: "Friday")) { self.folder = folder }
 
     func read<T: Decodable>(_ type: T.Type, _ name: String) -> T? { (try? Data(contentsOf: folder.appending(path: name))).flatMap { try? JSONDecoder().decode(type, from: $0) } }
+    func forget(_ name: String) { try? FileManager.default.removeItem(at: folder.appending(path: name)) }
     func write(_ value: some Encodable, _ name: String) {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         #if os(iOS)
