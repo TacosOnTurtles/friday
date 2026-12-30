@@ -107,7 +107,8 @@ final class WeatherLayers {
         let whole = CGRect(origin: .zero, size: size), wide = size.width, tall = size.height
         for layer in [back, front] { layer.frame = whole }
         // Quieter behind pages full of words.
-        front.opacity = sky.center == nil && sky.scale == 1 ? 0.6 : 1
+        front.opacity = sky.isQuiet ? 0.32 : sky.center == nil && sky.scale == 1 ? 0.6 : 1
+        back.opacity = sky.isQuiet ? 0.6 : 1
         // A wide window gets more of them, so that it doesn't look empty.
         let isSparse = sky.weather == .blossom || sky.weather == .autumn
         let more = Float(sky.scale < 1 ? (isSparse ? 1.7 : 0.55) : min(2.2, max(0.8, wide / 800)))
@@ -215,7 +216,7 @@ final class WeatherLayers {
         shape.contents = Drawn.cloud
         shape.contentsGravity = .resize
         layer.mask = shape
-        (shape.frame, shape.autoresizingMask) = (CGRect(x: 0, y: 0, width: 1, height: 1), [])
+        shape.frame = CGRect(x: 0, y: 0, width: 1, height: 1)
         layer.delegate = Still.shared
         if !sky.isCalm {
             let far = (50 + Double(place) * 9) * sky.scale * (place % 2 == 0 ? 1 : -1)

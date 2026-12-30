@@ -3,9 +3,12 @@ import PackageDescription
 
 let package = Package(
     name: "Friday",
-    platforms: [.macOS(.v15)],
+    platforms: [.macOS(.v15), .iOS(.v18)],
     products: [
         .library(name: "FridayCore", targets: ["FridayCore"]),
+        // The iPhone app, without its start. The project is in iPhone/.
+        .library(name: "PhoneUI", targets: ["PhoneUI"]),
+        .library(name: "StarUI", targets: ["StarUI"]),
     ],
     dependencies: [
         // Kokoro and Parakeet on the Mac and iPhone, without Python. Apache 2.0.
@@ -31,9 +34,18 @@ let package = Package(
         // Scores the planner on 20 requests, in the pretend app.
         .executableTarget(name: "measure", dependencies: ["FridayCore", "PretendApps", "Brains"]),
         // Friday itself: the app, and the Terminal program.
-        .executableTarget(name: "friday-app", dependencies: ["FridayCore", "MacHands", "Brains", "FridayEngine", "FridayUI", "StarUI", "Voice"]),
+        .executableTarget(name: "friday-app", dependencies: ["FridayCore", "MacHands", "Brains", "FridayEngine", "FridayUI", "StarUI", "Voice", "MacLink"]),
         // The star and its bar. SwiftUI only, so an iPhone app can use it too.
         .target(name: "StarUI"),
+        // The locked line between the iPhone and the Mac.
+        .target(name: "MacLink"),
+        .testTarget(name: "MacLinkTests", dependencies: ["MacLink"]),
+        // The iPhone app's thinking.
+        .target(name: "PhoneKit", dependencies: ["FridayCore", "Brains", "MacLink", "StarUI"]),
+        .testTarget(name: "PhoneKitTests", dependencies: ["PhoneKit", "MacLink", "Brains", "FridayCore"]),
+        // Its screens, and what touches the iPhone. It builds on a Mac too, so that it can be drawn there.
+        .target(name: "PhoneUI", dependencies: ["PhoneKit", "StarUI", "FridayCore", "Brains", "MacLink"]),
+        .testTarget(name: "PhoneUITests", dependencies: ["PhoneUI", "PhoneKit"]),
         // Friday's windows. They only show things, so they can be drawn without Friday running.
         .target(name: "FridayUI", dependencies: ["FridayCore", "StarUI"]),
         // Draws every screen into a picture, to look at the design.

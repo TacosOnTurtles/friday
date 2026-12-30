@@ -60,6 +60,7 @@ app.setActivationPolicy(.prohibited)
         .init(id: "mac", name: "The Mac's voice", about: "Simple, and always there.", job: .voice, megabytes: 0, state: .builtIn),
     ]
     model.playing = nil
+    if CommandLine.arguments.contains("iphone") { (model.settings.iPhone, model.iPhone) = (true, PairedPhone(code: "friday-pair://1?key=THIS-IS-ONLY-A-PICTURE-AND-OPENS-NOTHING-0000&mac=Mac")) }
     return model
 }
 
@@ -129,6 +130,15 @@ var desks: [NSWindow] = []
     exit(0)
 }
 
+if CommandLine.arguments.contains("iphone") {
+    app.setActivationPolicy(.accessory)
+    for night in [true, false] {
+        let model = made(night)
+        model.page = .iPhone
+        place(MainWindow(model), "iphone-\(night ? "night" : "day")", night: night)
+    }
+    takeAll()
+}
 if CommandLine.arguments.contains("themes") {
     app.setActivationPolicy(.accessory)
     @MainActor func one(_ palette: Palette, _ night: Bool, _ glass: Bool, _ page: Page) {

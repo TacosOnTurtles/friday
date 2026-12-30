@@ -21,3 +21,7 @@ node_modules/
 
 # Releases
 dist/
+
+# Who signs the iPhone app, and what Xcode keeps for one person.
+iPhone/Team.xcconfig
+xcuserdata/

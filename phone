@@ -1,0 +1,33 @@
+#!/bin/sh
+# Builds the iPhone app. ./phone            for the simulator
+#                        ./phone install    for the iPhone on the cable, and puts it there
+set -eu
+cd "$(dirname "$0")"
+[ -n "${DEVELOPER_DIR:-}" ] || export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+[ -d "$DEVELOPER_DIR/Platforms/iPhoneOS.platform" ] || { echo "This needs Xcode, from the App Store." >&2; exit 1; }
+sed -i '' "s/^MARKETING_VERSION = .*/MARKETING_VERSION = $(cat VERSION)/" iPhone/Friday.xcconfig
+log=.build/phone.log; mkdir -p .build
+build() {
+    xcodebuild build -quiet -project iPhone/Friday.xcodeproj -scheme Friday -derivedDataPath .build/phone "$@" > "$log" 2>&1 || { grep -E "error:" "$log" | sort -u | head -20 >&2; echo "It didn't build. Everything it said is in $log" >&2; exit 1; }
+}
+if [ "${1:-}" != install ]; then
+    build -configuration Debug -destination "generic/platform=iOS Simulator" ARCHS=arm64
+    echo ".build/phone/Build/Products/Debug-iphonesimulator/Friday.app"
+    exit
+fi
+[ -f iPhone/Team.xcconfig ] || { echo "Write DEVELOPMENT_TEAM = your team in iPhone/Team.xcconfig first." >&2; exit 1; }
+list=$(mktemp); trap 'rm -f "$list"' EXIT
+xcrun devicectl list devices --json-output "$list" > /dev/null 2>&1 || true
+phone=$(python3 - "$list" <<'P'
+import json, sys
+try: all = json.load(open(sys.argv[1]))["result"]["devices"]
+except Exception: all = []
+here = [d for d in all if d["hardwareProperties"].get("platform") == "iOS" and d["hardwareProperties"].get("reality") == "physical" and d["connectionProperties"].get("tunnelState") != "unavailable"]
+print(here[0]["hardwareProperties"]["udid"] if here else "")
+P
+)
+[ -n "$phone" ] || { echo "No iPhone found. Connect it with a cable, unlock it, and tap Trust." >&2; exit 1; }
+echo "Building for your iPhone. The first time takes a few minutes."
+build -configuration Release -destination "id=$phone" -allowProvisioningUpdates
+xcrun devicectl device install app --device "$phone" .build/phone/Build/Products/Release-iphoneos/Friday.app
+echo "Friday is on your iPhone."

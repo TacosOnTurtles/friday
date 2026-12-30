@@ -1,0 +1,365 @@
+import Brains
+import PhoneKit
+import StarUI
+import SwiftUI
+
+/// Small words under a group.
+private struct Foot<Words: View>: View {
+    @Environment(\.theme) private var theme
+    @ViewBuilder let words: Words
+    var body: some View { words.foregroundStyle(theme.quiet) }
+}
+
+/// Every sheet has a name, a way out, and the theme behind it.
+struct Page<Content: View>: View {
+    @Environment(\.theme) private var theme
+    @Environment(\.dismiss) private var dismiss
+    let name: String
+    var isFirst = false
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        Form { Group { content }.listRowBackground(theme.isNight ? theme.raised(0.055) : Color.white) }
+            .formStyle(.grouped).scrollContentBackground(.hidden)
+            .background { theme.ground.ignoresSafeArea() }
+            .navigationTitle(name)
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar { if isFirst { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } } }
+    }
+}
+
+struct SettingsSheet: View {
+    @Environment(\.theme) private var theme
+    @Bindable var phone: Phone
+
+    var body: some View {
+        NavigationStack {
+            Page(name: "Settings", isFirst: true) {
+                Section {
+                    link("Look", phone.settings.palette.name, "paintpalette") { LookPage(phone: phone) }
+                    link("Voice", phone.settings.speaks ? "On" : "Off", "waveform") { VoicePage(phone: phone) }
+                }
+                Section {
+                    link("Who answers", answers, "brain") { BrainPage(phone: phone) }
+                    link("Your Mac", macState, "macbook") { MacPage(phone: phone) }
+                    link("Usage", "", "chart.bar") { UsagePage(phone: phone) }
+                }
+                Section {
+                    link("What I can do", "", "sparkles") { CanDoPage() }
+                    link("Privacy", "", "hand.raised") { PrivacyPage(phone: phone) }
+                }
+                Section { LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") }
+            }
+        }
+    }
+
+    private func link(_ name: String, _ value: String, _ image: String, @ViewBuilder to page: @escaping () -> some View) -> some View {
+        NavigationLink { page() } label: { LabeledContent { Text(value) } label: { Label(name, systemImage: image) } }
+    }
+
+    private var answers: String {
+        switch phone.settings.brain { case "apple": "Apple"; case "mac": "Your Mac"; default: Phone.companies.first { $0.0 == phone.settings.brain }?.1 ?? "" }
+    }
+    private var macState: String { switch phone.mac { case .none: "Not connected"; case .away: "Away"; case .calling: "Looking"; case .here: "Connected" } }
+}
+
+// MARK: Look
+
+struct LookPage: View {
+    @Environment(\.theme) private var theme
+    @Environment(\.accessibilityReduceMotion) private var calm
+    @Bindable var phone: Phone
+
+    var body: some View {
+        Page(name: "Look") {
+            Section("Theme") {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 16) {
+                    ForEach(Palette.allCases) { palette in
+                        let one = Theme(palette, isNight: theme.isNight)
+                        choice(palette.name, isOn: phone.settings.palette == palette) { phone.settings.palette = palette } picture: {
+                            one.ground.overlay { RadialGradient(colors: [one.light.color(0.5), one.light.color(0)], center: .center, startRadius: 0, endRadius: 44) }
+                                .overlay { Star().fill(theme.isNight ? .white : one.glow).frame(width: 24, height: 24) }
+                        }
+                    }
+                }
+                .padding(.vertical, 8)
+                Picker("Brightness", selection: $phone.settings.look) { Text("Night").tag(PhoneSettings.Look.night); Text("Day").tag(PhoneSettings.Look.day); Text("Like the iPhone").tag(PhoneSettings.Look.phone) }
+                    .pickerStyle(.segmented).labelsHidden().padding(.vertical, 4)
+            }
+            Section("Weather") {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 16) {
+                    ForEach([("season", "By season")] + Weather.allCases.map { ($0.rawValue, $0 == .blossom ? "Blossom" : $0.rawValue.capitalized) } + [("none", "None")], id: \.0) { id, name in
+                        choice(name, isOn: phone.settings.weather == id) { phone.settings.weather = id } picture: { sky(id) }
+                    }
+                }
+                .padding(.vertical, 8)
+            }
+            Section { Toggle("Taps you can feel", isOn: $phone.settings.haptics) }
+        }
+    }
+
+    private func sky(_ id: String) -> some View {
+        var sky = Sky(center: nil, starSize: 0, light: theme.light, isNight: theme.isNight)
+        (sky.weather, sky.scale, sky.isCalm) = (Weather(rawValue: id), 0.5, calm)
+        return theme.raised(0.1).overlay { SkyView(sky) }.overlay {
+            if id == "season" { Image(systemName: "calendar").font(.title2).foregroundStyle(theme.glow) } else if id == "none" { Image(systemName: "circle.slash").font(.title2).foregroundStyle(theme.quiet) }
+        }
+    }
+
+    private func choice(_ name: String, isOn: Bool, act: @escaping () -> Void, @ViewBuilder picture: () -> some View) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        return Button(action: act) {
+            VStack(spacing: 7) {
+                picture().frame(height: 62).clipShape(shape).overlay { shape.strokeBorder(isOn ? theme.glow : theme.line, lineWidth: isOn ? 2.5 : 1) }
+                Text(name).font(.caption).foregroundStyle(isOn ? theme.words : theme.quiet).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(Pressed()).accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+// MARK: Voice
+
+struct VoicePage: View {
+    @Bindable var phone: Phone
+    @State private var languages: [(id: String, name: String)] = []
+    @State private var voices: [(id: String, name: String, about: String)] = []
+
+    var body: some View {
+        Page(name: "Voice") {
+            Section {
+                Toggle("Speak when I spoke", isOn: $phone.settings.speaks)
+                Toggle("Speak when I typed too", isOn: $phone.settings.alwaysSpeaks)
+                Toggle("Keep talking", isOn: $phone.settings.goesOn)
+            } footer: { Foot { Text("With Keep talking, I listen again after each answer. If you say nothing, I stop.") } }
+            Section {
+                Picker("Voice", selection: $phone.settings.voice) { Text("The best one here").tag(""); ForEach(voices, id: \.id) { Text("\($0.name), \($0.about)").tag($0.id) } }
+                VStack(alignment: .leading) { Text("Speed"); Slider(value: $phone.settings.speed, in: 0.6...1.6) { Text("Speed") } minimumValueLabel: { Image(systemName: "tortoise") } maximumValueLabel: { Image(systemName: "hare") } }
+                Button("Say something") { phone.sample() }
+            } footer: { Foot { Text("More lifelike voices are free: Settings app, Accessibility, Read & Speak, Voices.") } }
+            Section {
+                Picker("I speak", selection: $phone.settings.language) { ForEach(languages, id: \.id) { Text($0.name).tag($0.id) } }
+            } footer: { Foot { Text("Your voice is turned into text on this iPhone. The sound never leaves it.") } }
+        }
+        .task {
+            voices = Speaking.voices()
+            languages = Hearing.languages()
+            if !languages.contains(where: { $0.id == phone.settings.language }) { languages.insert((phone.settings.language, Locale.current.localizedString(forIdentifier: phone.settings.language) ?? phone.settings.language), at: 0) }
+        }
+    }
+}
+
+// MARK: Who answers
+
+struct BrainPage: View {
+    @Environment(\.theme) private var theme
+    @Bindable var phone: Phone
+    @State private var adding: String?
+    @State private var key = ""
+    @State private var trouble: String?
+
+    var body: some View {
+        Page(name: "Who answers") {
+            Section {
+                one("apple", "Apple", AppleBrain.trouble ?? "Free, no key, and it works offline. Nothing leaves this iPhone. Good for short questions.", canPick: AppleBrain.trouble == nil)
+                one("mac", "Your Mac", phone.pairing == nil ? "Connect your Mac first" : "The AI you picked in Friday on your Mac. It must be awake and near.", canPick: phone.pairing != nil)
+            } footer: { Foot { Text("Reminders, events, timers, alarms and messages need no AI. I do those myself.") } }
+            Section {
+                ForEach(Phone.companies, id: \.0) { id, name in
+                    one(id, name, phone.keys.contains(id) ? "With your own key" : "Needs your own key", canPick: true)
+                        .swipeActions { if phone.keys.contains(id) { Button("Remove the key", role: .destructive) { phone.removeKey(id) } } }
+                }
+            } header: { Text("With your own key") } footer: { Foot { Text("Your question goes to that company, and you pay them. The key stays in this iPhone's Keychain.") } }
+        }
+        .alert("Your \(Phone.companies.first { $0.0 == adding }?.1 ?? "") key", isPresented: .init(get: { adding != nil }, set: { if !$0 { adding = nil } })) {
+            SecureField("Key", text: $key)
+            Button("Save") { if let adding { do { try phone.save(key, for: adding) } catch { trouble = "\(error)" } }; key = "" }
+            Button("Cancel", role: .cancel) { key = "" }
+        } message: { Text("Paste it here. You make one on their website.") }
+        .alert(trouble ?? "", isPresented: .init(get: { trouble != nil }, set: { if !$0 { trouble = nil } })) { Button("OK") {} }
+    }
+
+    private func one(_ id: String, _ name: String, _ about: String, canPick: Bool) -> some View {
+        Button {
+            if Phone.companies.contains(where: { $0.0 == id }), !phone.keys.contains(id) { adding = id } else if canPick { phone.settings.brain = id }
+        } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 3) { Text(name).foregroundStyle(theme.words); Text(about).font(.footnote).foregroundStyle(theme.quiet) }
+                Spacer()
+                if phone.settings.brain == id { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(theme.glow) }
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain).disabled(!canPick).opacity(canPick ? 1 : 0.55).accessibilityAddTraits(phone.settings.brain == id ? .isSelected : [])
+    }
+}
+
+// MARK: Your Mac
+
+struct MacPage: View {
+    @Environment(\.theme) private var theme
+    let phone: Phone
+    @State private var isScanning = false
+    @State private var trouble: String?
+
+    var body: some View {
+        Page(name: "Your Mac") {
+            if let pairing = phone.pairing {
+                Section {
+                    LabeledContent(pairing.mac) { state }
+                    if phone.mac == .away { Button("Look for it again") { phone.callMac() } }
+                    Button("Forget this Mac", role: .destructive) { phone.forgetMac() }
+                } footer: { Foot { Text("Say \u{201C}On my Mac, make a note: call the bank\u{201D}. I ask you here before anything is sent or deleted there. Your Mac must be awake and unlocked, with Friday open.") } }
+            } else {
+                Section {
+                    step(1, "Open Friday on your Mac")
+                    step(2, "Go to iPhone, and turn it on")
+                    step(3, "Scan the code you see there")
+                }
+                Section {
+                    #if os(iOS)
+                    Button("Scan the code", systemImage: "qrcode.viewfinder") { isScanning = true }
+                    #endif
+                    PasteButton(payloadType: String.self) { texts in Task { @MainActor in pair(texts.first ?? "") } }.labelStyle(.titleAndIcon)
+                } footer: { Foot { Text("The code holds a secret only these two know. Everything between them is encrypted and stays on your own network.") } }
+            }
+        }
+        .alert(trouble ?? "", isPresented: .init(get: { trouble != nil }, set: { if !$0 { trouble = nil } })) { Button("OK") {} }
+        #if os(iOS)
+        .fullScreenCover(isPresented: $isScanning) {
+            CodeScanner { code in isScanning = false; pair(code) }.ignoresSafeArea()
+                .overlay(alignment: .top) { Text("Point at the code on your Mac").font(.headline).padding(.horizontal, 18).padding(.vertical, 12).glassy(.capsule).padding(.top, 24) }
+                .overlay(alignment: .bottom) { Button("Cancel") { isScanning = false }.font(.headline).padding(.horizontal, 26).padding(.vertical, 14).glassy(.capsule).padding(.bottom, 30) }
+        }
+        #endif
+    }
+
+    private func pair(_ code: String) { do { try phone.pair(code) } catch { trouble = "\(error)" } }
+    private func step(_ number: Int, _ words: String) -> some View { Label { Text(words) } icon: { Text("\(number)").font(.footnote.weight(.bold)).foregroundStyle(theme.onGlow).frame(width: 24, height: 24).background(theme.glow, in: .circle) } }
+    @ViewBuilder private var state: some View {
+        switch phone.mac {
+        case .none, .away: Text("Not in reach")
+        case .calling: ProgressView()
+        case .here(let brain): HStack(spacing: 6) { Image(systemName: "checkmark.circle.fill"); Text(brain.isEmpty ? "Connected" : brain) }.foregroundStyle(theme.good).fixedSize()
+        }
+    }
+}
+
+// MARK: The rest
+
+struct UsagePage: View {
+    let phone: Phone
+    var body: some View {
+        Page(name: "Usage") {
+            if phone.spending.isEmpty { Text("Nothing yet. This counts what each AI is asked from this iPhone.") }
+            let brains = Dictionary(grouping: phone.spending.filter { $0.day > .now.addingTimeInterval(-30 * 86400) }, by: \.brain).sorted { $0.key < $1.key }
+            ForEach(brains, id: \.key) { name, days in
+                Section(name) {
+                    LabeledContent("Asked in 30 days", value: days.map(\.calls).reduce(0, +).formatted())
+                    let tokens = days.map { $0.tokensIn + $0.tokensOut }.reduce(0, +)
+                    if tokens > 0 { LabeledContent("Tokens", value: tokens.formatted()) }
+                    let dollars = days.compactMap(\.dollars)
+                    if !dollars.isEmpty { LabeledContent("About", value: dollars.reduce(0, +).formatted(.currency(code: "USD").precision(.fractionLength(2...4)))) }
+                }
+            }
+            Section {} footer: { Foot { Text("What your Mac is asked is counted on the Mac.") } }
+        }
+    }
+}
+
+struct CanDoPage: View {
+    var body: some View {
+        Page(name: "What I can do") {
+            part("Without AI, at once", ["Remind me to call the bank tomorrow at 9", "Put dentist in my calendar on Friday at 4", "Set a timer for 10 minutes", "Wake me up at 6", "What's on my calendar today?"])
+            part("Written for you, you press send", ["Write a WhatsApp message to Mum that I'll be late", "Text Sam: on my way", "Call Mum"])
+            part("Go somewhere", ["Take me to the airport", "Open Spotify", "Search for cheap flights to Goa", "Run my Good Night shortcut"])
+            part("Answers", ["Why is the sky blue?", "Translate good night into Hindi", "A photo, and \u{201C}What does this say?\u{201D}"])
+            part("On your Mac", ["On my Mac, make a note: call the bank"])
+            Section {} footer: { Foot { Text("Apple doesn't let any app press buttons in other apps on an iPhone. That's why you press send yourself.") } }
+        }
+    }
+    private func part(_ name: String, _ all: [String]) -> some View { Section(name) { ForEach(all, id: \.self) { Text($0) } } }
+}
+
+struct PrivacyPage: View {
+    @Bindable var phone: Phone
+    @State private var isSure = false
+    var body: some View {
+        Page(name: "Privacy") {
+            Section("Stays on this iPhone") { Text("Your voice, your reminders, your calendar, your contacts, and what I did for you."); Text("With Apple as who answers, your questions too.") }
+            Section("Leaves it") { Text("A question or a picture, only to the company whose key you added, or to your own Mac if you picked that.") }
+            Section { Toggle("Keep a history", isOn: $phone.settings.keepsHistory); Button("Delete the history", role: .destructive) { isSure = true }.disabled(phone.history.isEmpty) }
+        }
+        .confirmationDialog("Delete everything in History?", isPresented: $isSure, titleVisibility: .visible) { Button("Delete", role: .destructive) { phone.forgetHistory() } }
+    }
+}
+
+struct HistorySheet: View {
+    @Environment(\.theme) private var theme
+    @Environment(\.dismiss) private var dismiss
+    let phone: Phone
+
+    var body: some View {
+        NavigationStack {
+            Page(name: "History", isFirst: true) {
+                let days = Dictionary(grouping: phone.history.reversed()) { Calendar.current.startOfDay(for: $0.date) }.sorted { $0.key > $1.key }
+                if days.isEmpty { ContentUnavailableView("Nothing yet", systemImage: "clock", description: Text("What you ask shows up here.")) }
+                ForEach(days, id: \.key) { day, turns in
+                    Section(Calendar.current.isDateInToday(day) ? "Today" : Calendar.current.isDateInYesterday(day) ? "Yesterday" : day.formatted(.dateTime.day().month(.wide))) {
+                        ForEach(turns) { turn in
+                            Button { dismiss(); phone.say(turn.said) } label: {
+                                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                                    Image(systemName: turn.ending == .failed ? "exclamationmark.circle" : turn.ending == .done ? "checkmark.circle" : "text.bubble").foregroundStyle(turn.ending == .failed ? theme.bad : turn.ending == .done ? theme.good : theme.quiet)
+                                    VStack(alignment: .leading, spacing: 3) { Text(turn.said).foregroundStyle(theme.words); Text(turn.answer).font(.footnote).foregroundStyle(theme.quiet).lineLimit(2) }
+                                    Spacer(minLength: 0)
+                                    Text(turn.date, style: .time).font(.caption).foregroundStyle(theme.faint)
+                                }
+                                .contentShape(.rect)
+                            }
+                            .buttonStyle(.plain).accessibilityHint("Does it again")
+                            .swipeActions { Button("Delete", role: .destructive) { phone.forget(turn.id) } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Once, at the start. It asks for nothing: every permission comes when it is first needed.
+struct WelcomeSheet: View {
+    @Environment(\.theme) private var theme
+    @Environment(\.dismiss) private var dismiss
+    let phone: Phone
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Spacer(minLength: 0)
+            LivingStar(.listening(""), light: theme.light, size: 300).background { if !theme.isNight { NightPatch(size: 170) } }.padding(.vertical, theme.isNight ? -50 : -40)
+            Text("Hi, I'm Friday").font(.largeTitle.weight(.bold))
+            VStack(alignment: .leading, spacing: 20) {
+                line("star", "Tap the star and talk", "Or type, if you can't talk now.")
+                line("checklist", "I do the small things", "Reminders, events, timers, alarms, and messages you send yourself.")
+                line("lock", "It stays with you", "Your voice never leaves this iPhone.")
+            }
+            .padding(.top, 34).padding(.horizontal, 32)
+            Spacer(minLength: 24)
+            Button { dismiss() } label: { Text("Start").font(.headline).foregroundStyle(theme.onGlow).frame(maxWidth: .infinity, minHeight: 54).background(theme.glow, in: .capsule) }
+                .buttonStyle(Pressed()).padding(.horizontal, 24).padding(.bottom, 18)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background { theme.ground.ignoresSafeArea() }
+        .onDisappear { phone.settings.welcomed = true }
+    }
+
+    private func line(_ image: String, _ title: String, _ about: String) -> some View {
+        HStack(alignment: .top, spacing: 16) {
+            Image(systemName: image).font(.title2).foregroundStyle(theme.glow).frame(width: 34)
+            VStack(alignment: .leading, spacing: 2) { Text(title).font(.headline); Text(about).font(.subheadline).foregroundStyle(theme.quiet).fixedSize(horizontal: false, vertical: true) }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}

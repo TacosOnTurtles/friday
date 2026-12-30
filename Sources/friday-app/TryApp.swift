@@ -18,6 +18,17 @@ extension FridayApp {
             try? await Task.sleep(for: .seconds(1.5))
             snap("start")
             for (place, words) in requests.enumerated() where words != "unseen" {
+                if words == "phone" {
+                    // Waits for an iPhone, or one in the simulator, for a minute and a half.
+                    print(phone.tryOut() ?? "no line")
+                    let end = Date.now.addingTimeInterval(90)
+                    var count = model.history.count
+                    while Date.now < end {
+                        if model.history.count > count, let last = model.history.last { count = model.history.count; print("\(last.ending): \(last.said) → \(last.words)") }
+                        try? await Task.sleep(for: .milliseconds(200))
+                    }
+                    continue
+                }
                 if words == "say" {
                     let began = Date()
                     model.act.testVoice(model.settings.voice)

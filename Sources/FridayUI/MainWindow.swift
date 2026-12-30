@@ -58,6 +58,7 @@ public struct MainWindow: View {
         case .general: GeneralPage(model: model)
         case .voice: VoicePage(model: model)
         case .brain: BrainPage(model: model)
+        case .iPhone: PhonePage(model: model)
         case .safety: SafetyPage(model: model)
         case .privacy: PrivacyPage(model: model)
         case .shortcuts: ShortcutsPage(model: model)
@@ -75,7 +76,7 @@ private struct Sidebar: View {
         VStack(alignment: .leading, spacing: 2) {
             ForEach([Page.home, .learned, .activity, .usage]) { place($0) }
             Text("Settings").font(.label).foregroundStyle(theme.faint).padding(.leading, 10).padding(.top, 14).padding(.bottom, 3).accessibilityAddTraits(.isHeader)
-            ForEach([Page.general, .voice, .brain, .safety, .privacy, .shortcuts, .about]) { place($0) }
+            ForEach([Page.general, .voice, .brain, .iPhone, .safety, .privacy, .shortcuts, .about]) { place($0) }
             Spacer()
             status
         }
@@ -184,23 +185,5 @@ struct Nothing: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 40)
-    }
-}
-
-/// A star can't shine by day, so there it lives in a small glass orb.
-struct NightPatch: View {
-    @Environment(\.theme) private var theme
-    let size: Double
-
-    var body: some View {
-        Circle()
-            .fill(RadialGradient(colors: theme.orb, center: UnitPoint(x: 0.5, y: 0.46), startRadius: 0, endRadius: size * 0.54))
-            // The daylight on top of the glass.
-            .overlay(alignment: .top) {
-                Ellipse().fill(LinearGradient(colors: [.white.opacity(0.42), .white.opacity(0)], startPoint: .top, endPoint: .bottom)).frame(width: size * 0.72, height: size * 0.4).padding(.top, size * 0.025).blur(radius: size * 0.018)
-            }
-            .overlay { Circle().strokeBorder(LinearGradient(colors: [.white.opacity(0.75), .white.opacity(0.08), .white.opacity(0.4)], startPoint: .top, endPoint: .bottom), lineWidth: 1) }
-            .frame(width: size, height: size)
-            .shadow(color: theme.glow.opacity(0.35), radius: size * 0.15, y: size * 0.09)
     }
 }
