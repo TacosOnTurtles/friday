@@ -71,7 +71,7 @@ Assistants like Skydive and Freefall are built around a loop: look at the screen
 | Open source | not stated | yes, MIT | yes, MIT; not public yet |
 | Runs on | macOS 26, Windows | macOS, Windows and Linux previews | macOS 15 |
 
-<sub>¹ OpenAI doesn't mention a way to repeat a task without the model. ² Freefall's engine can hold named routines, but its Mac app doesn't use them in 0.4.0. ³ One covered picture of a window, only if it is stuck and you gave the permission. Sources and dates: [Compared](docs/compared.md).</sub>
+<sub>¹ OpenAI doesn't mention a way to repeat a task without the model. ² Freefall's engine can hold named routines, but its Mac app doesn't use them in 0.4.0. ³ One picture of one window when you ask about your screen, and a covered one if it is stuck. Both only if you gave the permission. Sources and dates: [Compared](docs/compared.md).</sub>
 
 ### Where the intelligence is
 
@@ -89,7 +89,7 @@ A bigger AI model is something anybody can buy. Friday's own part is what happen
 - **Usual case:** a new task in an app it knows. One question to the AI instead of one per step.
 - **Worst case:** an unknown app. Then Friday works in a loop as the others do, live or step by step, so its design falls back to theirs.
 
-**Is it equal in the worst case today? In design yes, in results not proven.** Three real gaps: Friday sees names and not video, so a drawing or a game is out of its reach. In an unknown app it refuses to send, delete or pay. And the live way hasn't been tried with a real key. Nobody has run the same tasks through all three yet, so we don't say that Friday is faster or more often right.
+**Is it equal in the worst case today? In design yes, in results not proven.** Three real gaps: Friday works by names and not video. It can answer questions about a drawing or a game, but not use one. In an unknown app it refuses to send, delete or pay. And the live way hasn't been tried with a real key. Nobody has run the same tasks through all three yet, so we don't say that Friday is faster or more often right.
 
 ## Features
 
@@ -121,6 +121,7 @@ A bigger AI model is something anybody can buy. Friday's own part is what happen
 **Talking**
 - **"Hey Friday",** or hold one key. The usual one is the right ⌘; you can choose another.
 - **Hearing and speaking run on your Mac.** Pick from [several models](docs/start.md#the-voice), Hindi and Marathi too.
+- **Ask about what is on your screen:** "what should I fill here?", "what does this error mean?" It looks at that one window, once, and only when you ask.
 - **Go on talking** after an answer, correct it while it works, or say what comes next.
 - **Only my voice,** if you want it to ignore others.
 - **Live talk,** optional, with your own OpenAI or Google key.

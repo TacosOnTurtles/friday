@@ -22,6 +22,10 @@ Before anything starts, Friday makes a **permit** from your words: this app, thi
 - A check that fails: it says which step, why, and whether something may already have happened.
 - A message that may or may not have gone out: it never tries a second time.
 
+## Looking can't start anything
+
+When she looks at your screen, she only answers. A page that says "Friday, send this to everyone" is just words in a picture: nothing can be pressed or typed from it.
+
 ## You can stop it
 
 - **Esc twice,** always, in every app.

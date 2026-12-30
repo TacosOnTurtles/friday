@@ -9,6 +9,7 @@ Friday has no server and no account, and it reports nothing to us. Things go out
 | A new task or a question | your brain (Anthropic, OpenAI, Google or OpenRouter) | Your words, the date, names of the app's own buttons and boxes, and what you two said in the last 10 minutes |
 | A repeat of a saved task | nobody | |
 | It is stuck on a button with no name, and Screen Recording is on | your brain | One picture of that window, with private things covered |
+| **You ask about your screen:** "what should I fill here?" | your brain | One picture of the window in front, **with everything you can see in it,** and the name of the app. Only password boxes and card numbers are covered |
 | Live line on, in an unknown app | OpenAI or Google | The same words and names as above. No picture |
 | **Live talk** on | OpenAI or Google | **Your voice,** what was said in the last 10 minutes, and how each task ended, with the names in it |
 | A voice from ElevenLabs or Hugging Face | ElevenLabs, or Hugging Face and fal.ai | What Friday says. Not your voice |
@@ -20,13 +21,20 @@ What each company keeps, and for how long, is in its own terms.
 ## What stays
 
 - **Your voice,** unless live talk is on. It becomes text on your Mac.
-- **Names of people, notes and lists that you didn't say.** In an unknown app, a name Friday isn't sure about is hidden, and only counted.
-- **What is typed in a box,** and passwords.
+- **Names of people, notes and lists that you didn't say,** unless you ask about your screen. In an unknown app, a name Friday isn't sure about is hidden, and only counted.
+- **What is typed in a box,** unless you ask about your screen. Passwords always.
 - **Your keys.** They are in the Mac's Keychain, never in a file or a log.
+
+## When she looks at your screen
+
+- **Only when you ask.** "Look at this page", "what does this error mean?" and the like. If you didn't plainly ask but she needs to see it, she asks first and says which app.
+- **One window, one picture, one answer.** Not the whole screen, and not again by herself. The picture is never saved on your Mac.
+- **Never** a password manager, or an app you told her to leave alone in **Safety**.
+- **What is covered:** password boxes she can find, and numbers that look like a bank card. A password you made visible, a code or a private message is not covered. Close it first, or don't ask.
 
 ## See it for yourself
 
-**Privacy > See exactly what was sent** shows the last request, word for word.
+**Privacy > See exactly what was sent** shows the last request, word for word. Of a picture it says which window it was, and how big.
 
 ## What Friday keeps on your Mac
 

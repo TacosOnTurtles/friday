@@ -14,7 +14,7 @@ For Skydive and Freefall, an email window is open and you say "Open Maya's messa
 | **The idea** | One model sees, hears and decides, live | An AI looks at the screen and acts, in a loop | An AI writes the plan once; plain code does it and remembers it |
 | **AI for a task you did before** | not stated; no way to skip the model is mentioned | yes, apart from instant commands such as "scroll down" | no |
 | **AI for a new task** | all the time | once per turn | once in an app it knows; a few times in any other |
-| **What the AI sees** | live video of the whole desktop | pictures of the whole screen, or one app in Private mode; names of controls | names of controls; one covered picture only if stuck |
+| **What the AI sees** | live video of the whole desktop | pictures of the whole screen, or one app in Private mode; names of controls | names of controls; one picture of a window when you ask about it, and a covered one if stuck |
 | **Your voice** | goes to OpenAI | to OpenAI, or a model on your Mac | a model on your Mac; to OpenAI or Google only in live talk |
 | **Proof of each step** | the model watches the video | checks after each step; may ask an AI | plain code compares the window with what the step promised |
 | **Safety, in short** | fast checks, then a thinking model if flagged | allowed unless it looks risky | refused unless your words allow it |
@@ -36,7 +36,7 @@ For Skydive and Freefall, an email window is open and you say "Open Maya's messa
 
 Said plainly, because it is true:
 
-1. **They see pictures and video.** Friday can't work in a drawing, a map or a game, or anywhere without named buttons.
+1. **They see pictures and video.** Friday can look at one window when you ask, but it can't work in a drawing, a map or a game, or anywhere without named buttons.
 2. **They do more in unknown apps.** Friday refuses to send, delete or pay there.
 3. **They have been used by many people.** Friday has been tried on one Mac, a few times per app.
 4. **Freefall has published results** with real models: its best planners got 26 of 30 tries right on its own test tasks. Friday's numbers are smaller tests of its own.

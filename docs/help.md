@@ -8,6 +8,7 @@
 | **"Hey Friday" does nothing** | It is off until you turn it on in **Voice**. It also needs the hearing model |
 | **It stopped by itself** | You moved the mouse. That is on purpose; you can turn it off in **Safety** |
 | **It can't find something in the app** | Bring that app to the desktop you are on. The Mac doesn't always show Friday windows on another desktop |
+| **It says it can't see my screen** | Turn on Friday in System Settings > Privacy & Security > Screen Recording, then quit Friday and open it again. Then ask plainly, such as "look at this page" |
 | **It says it sees two of them** | Use the full name, as the app shows it |
 | **It won't type** | The box has something in it already. Empty it and ask again |
 | **It won't do something in an app** | It may be one it never touches, or an app it wasn't prepared for, where it doesn't send, delete or pay. See [Safety](safety.md) |
