@@ -169,3 +169,12 @@ private final class Safe: @unchecked Sendable { var all: [String: String] = [:] 
 @Test func anAnswerStartsWithTheAnswer() {
     #expect(PhoneTalk.read("Sure, here is the answer:\n\nCanberra.") == "Canberra." && PhoneTalk.read("Sure, that works.") == "Sure, that works." && PhoneTalk.read(" ") == "I don't have an answer to that.")
 }
+
+/// Siri asks without opening the app, so nothing is said out loud and no other app is opened.
+@Test @MainActor func siriGetsAnAnswer() async {
+    let one = Stage()
+    #expect(await one.phone.quietly("remind me to buy milk") == "Reminder set: Buy milk")
+    #expect(await one.phone.quietly("open YouTube") == "Open me for that, because it needs another app" && one.hands.opened.isEmpty)
+    #expect(await one.phone.quietly("set a timer").hasSuffix("Please say it all in one go"))
+    #expect(await one.phone.quietly("why is the sky blue").contains("sky blue") && one.mouth.said.isEmpty && !one.phone.isBusy)
+}

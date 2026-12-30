@@ -38,7 +38,7 @@ struct Home: View {
     private func bigStar(_ size: Double) -> some View {
         Button { typing = false; if phone.isBusy && phone.agreeing == nil && phone.missing == nil { phone.stop() } else { phone.listen() } } label: {
             LivingStar(phone.star == .hidden ? .listening("") : phone.star, light: theme.light, voice: phone.voice, size: size, burst: burst)
-                .background { if !theme.isNight { Circle().fill(RadialGradient(colors: theme.orb + [.clear], center: .center, startRadius: 0, endRadius: size * 0.3)).frame(width: size * 0.6, height: size * 0.6) } }
+                .background { if !theme.isNight { NightPatch(size: size * 0.6) } }
                 .contentShape(.circle.inset(by: size * 0.16))
         }
         .buttonStyle(.plain)

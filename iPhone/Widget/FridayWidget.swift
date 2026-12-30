@@ -31,13 +31,16 @@ private struct TalkView: View {
         Group {
             if family == .accessoryCircular { ZStack { AccessoryWidgetBackground(); Star().padding(13) } } else {
                 ZStack {
-                    RadialGradient(colors: [light.color(0.5), light.color(0.12), light.color(0)], center: .center, startRadius: 0, endRadius: 82)
                     Star().fill(.white).frame(width: 62, height: 62).shadow(color: light.color(0.9), radius: 14)
-                    VStack { Spacer(); Text("Talk to Friday").font(.footnote.weight(.semibold)).foregroundStyle(.white.opacity(0.85)) }
+                    VStack { Spacer(); Text("Talk to Friday").font(.footnote.weight(.semibold)).foregroundStyle(.white) }
                 }
             }
         }
-        .containerBackground(for: .widget) { LinearGradient(colors: [Color(red: 0.07, green: 0.11, blue: 0.24), Color(red: 0.03, green: 0.04, blue: 0.07)], startPoint: .top, endPoint: .bottom) }
+        .containerBackground(for: .widget) {
+            LinearGradient(colors: [Color(red: 0.07, green: 0.11, blue: 0.24), Color(red: 0.03, green: 0.04, blue: 0.07)], startPoint: .top, endPoint: .bottom)
+                // To the edge, so it never ends in a square.
+                .overlay { RadialGradient(colors: [light.color(0.55), light.color(0.14), light.color(0)], center: .center, startRadius: 0, endRadius: 95) }
+        }
         .widgetURL(URL(string: "friday://listen"))
         .accessibilityLabel("Talk to Friday")
     }
