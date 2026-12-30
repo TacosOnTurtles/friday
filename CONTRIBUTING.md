@@ -1,6 +1,6 @@
 # Contributing
 
-Friday has no licence yet, so please open an issue before you write code. Reports of things that went wrong are welcome now: see [When it doesn't work](docs/help.md#telling-us).
+Friday is under the [MIT licence](LICENSE), and what you add will be too. Please open an issue before you write a lot of code. Reports of things that went wrong are welcome now: see [When it doesn't work](docs/help.md#telling-us).
 
 ## Set up
 

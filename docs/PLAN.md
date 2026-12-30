@@ -102,9 +102,9 @@ Small tests in December 2026, on made-up screens with pretend clicks. They show 
 - Each job (brain, voice, live talk) is a part that can be swapped. People can use their own keys for more choices. Friday never ships with a key of ours inside, because anyone could take it out and spend our money.
 - Live talk only listens and speaks. It never presses anything by itself.
 - Changed on 30 December 2026: a live model may also suggest the next step in an app nobody prepared. Claude takes over when it fails. It is timed as soon as somebody has a key. The permit, the checker and the question before sending stay.
+- The license is MIT, chosen on 30 December 2026.
 
 ## Still open
 
 - **Freefall's parts:** our own code is the default. The checklist marks where a small piece of Freefall could save time, and each one is asked about when we get there. The first is its safety test cases, in step 2.
-- **License:** none yet, so nobody else may reuse this code. Choose one before the repository goes public.
 - **Public name:** other companies use "Friday" for AI and software. Fine for now; check again before a company or paid product uses it.

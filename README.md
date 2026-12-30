@@ -8,6 +8,7 @@
   <img src="https://img.shields.io/badge/status-early-orange" alt="Status: early">
   <img src="https://img.shields.io/badge/macOS-15%2B-black?logo=apple" alt="macOS 15 or later">
   <img src="https://img.shields.io/badge/Mac-Apple%20silicon-black" alt="Apple silicon only">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-3fb68b" alt="Licence: MIT"></a>
   <img src="https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white" alt="Swift 6">
 </p>
 
@@ -67,7 +68,7 @@ Assistants like Skydive and Freefall are built around a loop: look at the screen
 | What the AI gets | live video of your whole screen | your screen as pictures, and button names | **your words and button names** ³ |
 | How it knows a step worked | the AI watches | checks after each step | **plain code proves what the step promised** |
 | What it may do | safety checks look for danger | allowed unless it looks risky | **refused unless your own words allow it** |
-| Open source | not stated | yes, MIT | not yet: no licence chosen |
+| Open source | not stated | yes, MIT | yes, MIT; not public yet |
 | Runs on | macOS 26, Windows | macOS, Windows and Linux previews | macOS 15 |
 
 <sub>¹ OpenAI doesn't mention a way to repeat a task without the model. ² Freefall's engine can hold named routines, but its Mac app doesn't use them in 0.4.0. ³ One covered picture of a window, only if it is stuck and you gave the permission. Sources and dates: [Compared](docs/compared.md).</sub>
@@ -202,4 +203,4 @@ Friday isn't connected to OpenAI, Anthropic, Google, Apple, WhatsApp or Freefall
 
 ## Licence
 
-None yet, so nobody else may reuse this code for now.
+[MIT](LICENSE). You may use, change and share the code, as long as the notice stays with it. The voice models and other parts under [Credit](#credit) keep their own licences.

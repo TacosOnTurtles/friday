@@ -1,6 +1,6 @@
 # Friday
 
-> A voice assistant for the Mac. An AI writes the plan once, plain code carries it out and proves every step, and what worked is repeated with no AI. Version 0.1.0, early: see "Tested" for what was really tried. No licence yet.
+> A voice assistant for the Mac. An AI writes the plan once, plain code carries it out and proves every step, and what worked is repeated with no AI. Version 0.1.0, early: see "Tested" for what was really tried. MIT licence.
 
 
 ---
@@ -320,7 +320,7 @@ For Skydive and Freefall, an email window is open and you say "Open Maya's messa
 | **Models** | OpenAI's | almost any, also on your Mac | Claude, OpenAI, Gemini, OpenRouter |
 | **Computers** | macOS 26 or later, Windows | macOS 14 or later, Windows and Linux previews | macOS 15 or later |
 | **Price** | in some paid ChatGPT plans | free, you pay for the model | nothing for the app, you pay for the model |
-| **Open source** | not stated | yes, MIT | no licence yet |
+| **Open source** | not stated | yes, MIT | yes, MIT; not public yet |
 
 ## What follows from Friday's design
 
