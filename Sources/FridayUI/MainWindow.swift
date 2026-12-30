@@ -29,7 +29,7 @@ public struct MainWindow: View {
         .coordinateSpace(.named("window"))
         .animation(calm ? nil : .easeOut(duration: 0.3), value: model.isSetUp)
         .frame(minWidth: 720, minHeight: 500)
-        .background { if theme.isGlass { Behind() } else { theme.ground } }
+        .background { if theme.isGlass { if let desktop = Desktop.standIn { desktop } else { Behind() } } else { theme.ground } }
         .onGeometryChange(for: Bool.self) { $0.size.width >= 1180 } action: { isWide = $0 }
         .environment(\.isWide, isWide)
         .environment(\.theme, theme)

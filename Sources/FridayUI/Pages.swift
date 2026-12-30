@@ -311,12 +311,12 @@ private struct LookCard: View {
                 // A made-up desktop, out of focus.
                 LinearGradient(colors: [Color(.sRGB, red: 0.20, green: 0.42, blue: 0.86), Color(.sRGB, red: 0.86, green: 0.45, blue: 0.62), Color(.sRGB, red: 0.97, green: 0.72, blue: 0.45)], startPoint: .topLeading, endPoint: .bottomTrailing)
             }
-            look.ground.opacity(look.isGlass ? 0.55 : 1)
+            (look.isGlass ? look.glassGround : look.ground)
             RadialGradient(colors: [look.light.color(look.isNight ? 0.42 : 0.6), .clear], center: .init(x: 0.62, y: 0.3), startRadius: 0, endRadius: 70)
             HStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 4.5) { ForEach(0..<4, id: \.self) { place in Capsule().fill(place == 0 ? look.picked : look.faint.opacity(0.45)).frame(width: place == 2 ? 13 : 18, height: place == 0 ? 4.5 : 2.5) } }
                     .padding(7).frame(width: 33).frame(maxHeight: .infinity, alignment: .top)
-                    .background(look.side.opacity(look.isGlass ? 0.7 : 1), in: .rect(cornerRadius: 7, style: .continuous))
+                    .background(look.side.opacity(look.isGlass ? 0.8 : 1), in: .rect(cornerRadius: 7, style: .continuous))
                     .padding(5)
                 VStack(spacing: 9) {
                     Star().fill(look.isNight ? .white : look.glow).frame(width: 15, height: 15)

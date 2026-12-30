@@ -15,6 +15,15 @@ public struct Theme: Equatable, Sendable {
     // MARK: Colours
 
     var ground: Color { (isNight ? palette.night : palette.day).color(1) }
+    /// The ground on glass. The desktop shines through, but the theme decides the colour: a brown desktop must not make Midnight brown.
+    var glassGround: Color { glass.tint.color(glass.cover) }
+    /// The colour on the glass, and how much of the desktop it covers.
+    var glass: (tint: Light, cover: Double) {
+        let base = isNight ? palette.night : palette.day, part = isNight ? 0.2 : 0.14
+        // Midnight's star is icy, which turns green over a warm desktop. Its night is navy.
+        let own = isNight && palette == .midnight ? Light(r: 0.16, g: 0.36, b: 0.86) : deepened(light, 0.27)
+        return (Light(r: base.r + (own.r - base.r) * part, g: base.g + (own.g - base.g) * part, b: base.b + (own.b - base.b) * part), isNight ? 0.84 : 0.82)
+    }
     /// The colour of the ground, a little nearer to you.
     func raised(_ by: Double) -> Color {
         let base = isNight ? palette.night : palette.day
@@ -65,7 +74,7 @@ public struct Theme: Equatable, Sendable {
     var orb: [Color] { [deep(light, 0.36), deep(light, 0.2), deep(light, 0.075)] }
 
     /// Midnight by night is the original look: its edges catch the star's light.
-    var hasLitEdges: Bool { palette == .midnight && isNight && !isGlass }
+    var hasLitEdges: Bool { palette == .midnight && isNight }
 
     /// Behind a white knob: the same hue, deep enough for white.
     var fill: Color { deep(light, 0.27) }
@@ -73,13 +82,18 @@ public struct Theme: Equatable, Sendable {
     func tone(_ light: Light) -> Color { isNight ? light.color(1) : deep(light, 0.17) }
 
     private func deep(_ light: Light, _ limit: Double) -> Color {
+        let one = deepened(light, limit)
+        return Color(.sRGB, red: one.r, green: one.g, blue: one.b)
+    }
+
+    private func deepened(_ light: Light, _ limit: Double) -> Light {
         // By day the same hue, full and dark enough to read on white.
         let most = max(light.r, light.g, light.b), least = min(light.r, light.g, light.b)
         let fade = most == least ? 0 : max(0.26, least / most - (1 - least / most) * 0.8)
         func part(_ value: Double) -> Double { most == least ? 0.9 : fade + (value - least) / (most - least) * (1 - fade) }
         var (r, g, b) = (part(light.r), part(light.g), part(light.b))
         while 0.2126 * pow(r, 2.2) + 0.7152 * pow(g, 2.2) + 0.0722 * pow(b, 2.2) > limit { r *= 0.97; g *= 0.97; b *= 0.97 }
-        return Color(.sRGB, red: r, green: g, blue: b)
+        return Light(r: r, g: g, b: b)
     }
 
     var edge: LinearGradient {
@@ -177,7 +191,7 @@ struct Room: View {
     var strength = 1.0
 
     var body: some View {
-        theme.ground.opacity(theme.isGlass ? (theme.isNight ? 0.45 : 0.5) : 1)
+        (theme.isGlass ? theme.glassGround : theme.ground)
             .overlay {
                 GeometryReader { space in
                     let reach = max(space.size.width, space.size.height)
@@ -192,6 +206,9 @@ struct Room: View {
             .ignoresSafeArea()
     }
 }
+
+/// For pictures of a window outside the screen: there the Mac shows no desktop through it, so this stands in.
+@MainActor public enum Desktop { public static var standIn: Color? }
 
 /// The desktop behind the window, blurred by the Mac itself.
 struct Behind: NSViewRepresentable {
@@ -215,11 +232,11 @@ private struct Floating: ViewModifier {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         if theme.isGlass, #available(macOS 26, *) {
             // The Mac takes the tint out of glass in a window you aren't using, so the sidebar has its colour on top.
-            content.background { if isSide { shape.fill(theme.side.opacity(theme.isNight ? 0.6 : 0.62)) } }
+            content.background { if isSide { shape.fill(theme.side.opacity(theme.isNight ? 0.78 : 0.72)) } }
                 .glassEffect(.regular.tint(theme.ground.opacity(theme.isNight ? 0.5 : 0.2)), in: shape)
         } else {
             content
-                .background { if theme.isGlass { shape.fill(.ultraThinMaterial); if isSide { shape.fill(theme.side.opacity(0.5)) } } else { shape.fill(isSide ? theme.side : theme.isNight ? theme.raised(0.045) : theme.raised(0.75)) } }
+                .background { if theme.isGlass { shape.fill(.ultraThinMaterial); if isSide { shape.fill(theme.side.opacity(0.7)) } } else { shape.fill(isSide ? theme.side : theme.isNight ? theme.raised(0.045) : theme.raised(0.75)) } }
                 .overlay { shape.strokeBorder(theme.edge, lineWidth: theme.isNight ? 1 : 0.5) }
                 .shadow(color: .black.opacity(theme.isNight ? 0.28 : 0.08), radius: 14, y: 5)
         }
