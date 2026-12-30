@@ -18,8 +18,8 @@ public enum PhoneTalk {
             prompt += "Earlier in this talk:\n" + before.suffix(isSmall ? 3 : 6).map { "The user said: \($0.question)\nYou answered: \($0.answer)\n" }.joined() + "\nNow the user says: "
         }
         let head = "You are Friday, a friendly voice assistant on the user's iPhone. It is \(clock.string(from: now)).\n"
-        // More rules make a small model refuse things it knows.
-        if isSmall { return Planner.Sent(system: head + "Answer the user's question from what you know, in one to three short sentences of plain text. Use the user's language.", prompt: prompt + said) }
+        // For a small model the job comes first. With a story before it, it asked "Can I help you with anything else?" instead of answering, and more rules made it refuse things it knows.
+        if isSmall { return Planner.Sent(system: "Answer the user's question from what you know, in one to three short sentences of plain text. Use the user's language. Your name is Friday, and it is \(clock.string(from: now)).", prompt: prompt + said) }
         return Planner.Sent(system: head + """
             Answer the user. Your answer is read out loud: use one to three short, plain sentences, or more only if they ask you to write or explain something. No lists, no headings, no Markdown, no links. Use the user's language.
             You can't look anything up on the internet, and you can't see the user's screen, files, messages or calendar: say so if a question needs that. If you aren't sure of a fact, say so.

@@ -74,3 +74,14 @@ private func read(_ said: String) -> Order { Order.read(said, now: now, calendar
 /// A question must never do something.
 @Test(arguments: ["Why is the sky blue?", "how do I set an alarm", "don't remind me", "should I call Mum", "what is a timer", "who was the first person on the moon", "what is the capital of Australia", "tell me a joke", "write a poem about rain", "call it a day", "what's the meaning of schedule", "book a table", "did I set a timer", "what's on my Mac", "how are you"])
 func questionsStayQuestions(_ said: String) { #expect(read(said) == .ask(said)) }
+
+@Test func oneWrongLetterIsForgiven() {
+    #expect(read("set a tier for 20 seconds") == .timer(seconds: 20) && read("set an alram for 7 am") == .alarm(day(31, 7)) && read("set a timer for 5 mintues") == .timer(seconds: 300) && read("remid me to buy milk") == .remind("Buy milk", nil))
+    // Real words stay what they are.
+    #expect(read("add a tiger to my shopping list") == .remind("A tiger", nil) && read("make a farm") == .ask("make a farm"))
+}
+
+@Test func whatItCantDoIsSaid() {
+    for said in ["turn on the flashlight", "play some jazz", "delete all my photos", "book a table for two"] { #expect(read(said) == .ask(said) && Order.isBeyond(said), "\(said)") }
+    for said in ["why is the sky blue", "write a poem", "open question: what is time?", "translate good night"] { #expect(!Order.isBeyond(said), "\(said)") }
+}

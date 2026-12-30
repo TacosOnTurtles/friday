@@ -34,8 +34,45 @@ public enum Order: Equatable, Sendable {
             { readMac(text) }, { readTimer(text) }, { readAlarm(text, now, calendar) }, { readRemind(text, said, now, calendar) }, { readEvent(text, said, now, calendar) }, { readAgenda(text) }, { readMessage(text, said) },
             { readCall(text) }, { readMap(text) }, { readShortcut(text) }, { readOpen(text) }, { readSite(text) },
         ]
-        for reader in readers { if let order = reader() { return order } }
-        return .ask(said)
+        var found: Order?
+        for reader in readers where found == nil { found = reader() }
+        switch found {
+        case .missing, nil: break
+        case .some(let order): return order
+        }
+        // "Set a tier for 5 minutes": one letter wrong, by the keyboard or by the ears.
+        if let mended = mended(text), mended != text {
+            switch read(mended, now: now, calendar: calendar) {
+            case .ask, .missing: break
+            case let order: return order
+            }
+        }
+        return found ?? .ask(said)
+    }
+
+    private static let keywords = ["timer", "alarm", "reminder", "calendar", "remind", "minutes", "seconds", "hours", "tomorrow"]
+
+    private static func mended(_ text: String) -> String? {
+        guard text.first(#"^(set|start|make|create|add|put|wake|remi?n?d?|schedule)\b"#) != nil else { return nil }
+        return text.split(separator: " ").map { word in
+            let plain = word.lowercased()
+            guard plain.count >= 4, plain.allSatisfy(\.isLetter), !keywords.contains(plain), !keywords.contains(plain + "s") else { return String(word) }
+            return keywords.first { isOneOff(Array(plain), Array($0)) } ?? String(word)
+        }.joined(separator: " ")
+    }
+
+    /// One letter more, less or different, or two swapped.
+    private static func isOneOff(_ a: [Character], _ b: [Character]) -> Bool {
+        guard abs(a.count - b.count) <= 1, a != b else { return false }
+        let start = zip(a, b).prefix { $0 == $1 }.count
+        let (restA, restB) = (a.dropFirst(start), b.dropFirst(start))
+        if a.count == b.count { return restA.dropFirst().elementsEqual(restB.dropFirst()) || restA.count >= 2 && restA.dropFirst(2).elementsEqual(restB.dropFirst(2)) && Array(restA.prefix(2).reversed()) == Array(restB.prefix(2)) }
+        return a.count < b.count ? restA.elementsEqual(restB.dropFirst()) : restA.dropFirst().elementsEqual(restB)
+    }
+
+    /// Something to do that nothing here can do. A small AI would explain how instead of saying so.
+    public static func isBeyond(_ said: String) -> Bool {
+        opening(said).first(#"^(set|remind|schedule|turn (on|off|up|down)|switch (on|off)|delete|cancel|remove|send|open|launch|start|play|pause|book|order|buy|pay|post|book|mute|lock|move|rename) \S"#) != nil && said.last != "?"
     }
 
     /// Without "Hey Friday, can you please".

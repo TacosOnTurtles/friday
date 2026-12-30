@@ -123,7 +123,7 @@ public final class Phone {
                     case .loud(let loud): voice = loud
                     }
                 }
-            } catch is CancellationError {} catch { tell("\(error)") ; last = "" }
+            } catch is CancellationError {} catch { tell(Self.plain(error)); last = "" }
             (isListening, voice) = (false, 0)
             let isMine = !Task.isCancelled
             hearing = nil
@@ -185,9 +185,14 @@ public final class Phone {
         work = Task {
             do {
                 if let picture { try await look(said, picture.png, words: picture.words, id) } else { try await perform(Order.read(said), said, id) }
-            } catch is CancellationError {} catch { end(id, "\(error)".sentence, .failed) }
+            } catch is CancellationError {} catch { end(id, Self.plain(error), .failed) }
             work = nil
         }
+    }
+
+    /// Our own troubles are written for you. The system's are not.
+    private static func plain(_ error: any Error) -> String {
+        error is PhoneTrouble || error is LinkTrouble || error is BrainTrouble || error is CantSee ? "\(error)".sentence : "That didn't work. The iPhone says: \(error.localizedDescription)"
     }
 
     /// For Siri: the answer in words, without a sound or a window. What needs another app waits for you to open Friday.
@@ -296,6 +301,7 @@ public final class Phone {
             return end(id, "I can't look that up myself, but I can search for it.", .answered)
         }
         guard let (name, brain) = try brain() else { return try await onMac(id, question) }
+        if name == "apple", Order.isBeyond(question) { return end(id, "I can't do that on the iPhone." + (pairing == nil ? " Settings shows what I can do." : " For your Mac, start with \u{201C}on my Mac\u{201D}."), .failed) }
         let before = turns.dropLast().suffix(6).filter { $0.ending == .answered }.map { Planner.Exchange(question: $0.said, answer: $0.answer) }
         let sent = PhoneTalk.prompt(question, before: Array(before), isSmall: name == "apple")
         change(id) { $0.by = brain.name }

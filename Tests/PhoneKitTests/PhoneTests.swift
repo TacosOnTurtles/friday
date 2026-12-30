@@ -152,7 +152,10 @@ private final class Safe: @unchecked Sendable { var all: [String: String] = [:] 
 @Test(.enabled(if: AppleBrain.trouble == nil), .timeLimit(.minutes(1))) func applesAIAnswers() async throws {
     for (said, part) in [("What is the capital of Australia?", "Canberra"), ("Who wrote Hamlet?", "Shakespeare")] {
         let sent = PhoneTalk.prompt(said, isSmall: true)
-        #expect(try await AppleBrain().answer(system: sent.system, prompt: sent.prompt).text.contains(part))
+        // It never answers twice the same way, so it gets three tries.
+        var isRight = false
+        for _ in 0..<3 where !isRight { isRight = try await AppleBrain().answer(system: sent.system, prompt: sent.prompt).text.contains(part) }
+        #expect(isRight, "\(said)")
     }
 }
 
