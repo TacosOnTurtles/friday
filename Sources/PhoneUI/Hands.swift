@@ -2,6 +2,7 @@ import Contacts
 import EventKit
 import PhoneKit
 import SwiftUI
+import UserNotifications
 #if os(iOS)
 import UIKit
 #endif
@@ -24,6 +25,26 @@ public final class Hands: PhoneHands {
     #else
     public var isInFront: Bool { true }
     public var isLocked: Bool { false }
+    #endif
+
+    // MARK: One tap from another app
+
+    #if os(iOS)
+    private static let note = "go-on"
+
+    public func offer(_ words: String) async -> Bool {
+        let center = UNUserNotificationCenter.current()
+        guard await center.notificationSettings().authorizationStatus == .authorized else { return false }
+        let content = UNMutableNotificationContent()
+        content.title = words
+        do { try await center.add(UNNotificationRequest(identifier: Self.note, content: content, trigger: nil)); return true } catch { return false }
+    }
+    public func takeBackOffer() { UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [Self.note]) }
+    public func mayOffer() async { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) }
+    #else
+    public func offer(_ words: String) async -> Bool { false }
+    public func takeBackOffer() {}
+    public func mayOffer() async {}
     #endif
 
     // MARK: Reminders and calendar

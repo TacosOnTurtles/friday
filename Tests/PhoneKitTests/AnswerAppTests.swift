@@ -3,6 +3,9 @@ import Testing
 @testable import PhoneKit
 
 @MainActor private final class Way: PhoneHands, PhoneEars, PhoneMouth {
+    func offer(_ words: String) async -> Bool { false }
+    func takeBackOffer() {}
+    func mayOffer() async {}
     var opened: [URL] = [], isInFront = true, isLocked = false, opens = true
     func remind(_ what: String, at date: Date?) async throws -> Did { Did("") }
     func event(_ title: String, at date: Date, minutes: Int) async throws -> Did { Did("") }

@@ -17,6 +17,10 @@ import Testing
     func number(of who: String) async -> (name: String, number: String)? { people[who.lowercased()] }
     func open(_ url: URL) async -> Bool { opened.append(url.absoluteString); return true }
     var isInFront = true, isLocked = false
+    var offers: [String] = [], mayNote = false
+    func offer(_ words: String) async -> Bool { if mayNote { offers.append(words) }; return mayNote }
+    func takeBackOffer() { offers = [] }
+    func mayOffer() async {}
 }
 @MainActor private final class FakeEars: PhoneEars {
     var says: [String] = []
@@ -272,11 +276,22 @@ private final class Safe: @unchecked Sendable { var all: [String: String] = [:] 
     await one.until { one.phone.waking == .on }
     // It can't open another app from there, so that waits for you.
     one.waker.hears("Hey Friday, call Mum")
-    await one.until { one.phone.turns.last?.answer.hasPrefix("That needs another app") == true }
+    await one.until { one.phone.turns.last?.answer == "Phone only opens from the front. Open me, and I'll go on." }
     #expect(one.hands.opened.isEmpty)
     one.hands.isInFront = true
     one.phone.cameBack()
     await one.until { one.hands.opened == ["tel:+919876543210"] }
+    // With notes allowed it is one tap, and the note keeps your words to itself.
+    (one.hands.isInFront, one.hands.mayNote) = (false, true)
+    // Right after it spoke it doesn't listen to itself.
+    try? await Task.sleep(for: .milliseconds(900))
+    one.waker.hears("Hey Friday, WhatsApp Mum saying I'm late")
+    await one.until { one.phone.turns.last?.answer == "Tap my note, and I'll go on in WhatsApp." }
+    #expect(one.hands.offers == ["Tap to go on in WhatsApp"] && one.hands.opened.count == 1)
+    one.hands.isInFront = true
+    one.phone.cameBack()
+    await one.until { one.hands.opened.last == "whatsapp://send?phone=919876543210&text=I%27m%20late" }
+    #expect(one.hands.offers.isEmpty)
 }
 
 @Test @MainActor func lockedItTellsNobodyYourPlans() async {
