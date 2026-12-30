@@ -194,7 +194,10 @@ extension VoicePage {
                 Button(phone.knowsMyVoice ? "Teach it again" : "Teach it your voice") { Task { do { try await phone.learnMyVoice() } catch { trouble = "\(error)" } } }
                 if phone.knowsMyVoice { Button("Forget my voice", role: .destructive) { phone.forgetMyVoice() } }
             }
-        } header: { Text("Only my voice") } footer: { Foot { Text("You read three sentences. They are kept as numbers on this iPhone; the sound isn't. It helps against the TV and other people. It is not a lock.") } }
+        } header: { Text("Only my voice") } footer: { Foot {
+            if phone.settings.onlyMyVoice, let turnedAway = phone.turnedAway { Text("At \(turnedAway.formatted(date: .omitted, time: .shortened)) I heard \u{201C}Hey Friday\u{201D}, but it didn't sound like you. If it was you, teach me your voice again, or turn this off.") }
+            Text("You read three sentences. They are kept as numbers on this iPhone; the sound isn't. It helps against the TV and other people. It is not a lock.")
+        } }
     }
 }
 

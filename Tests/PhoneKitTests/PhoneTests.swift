@@ -40,6 +40,7 @@ import Testing
     }
     func close() { room?.finish(); room = nil }
     func learn(_ sentences: [[Float]]) async throws -> [Float] { [Float(sentences.count)] }
+    func ready() async {}
     func isSame(_ sound: [Float], as mine: [Float]) async -> Bool { isMine }
     func hears(_ words: String) { room?.yield(Overheard(words, sound: Array(repeating: 0, count: 20000))) }
 }
@@ -297,10 +298,11 @@ private final class Safe: @unchecked Sendable { var all: [String: String] = [:] 
     one.waker.isMine = false
     one.waker.hears("Hey Friday, set a timer for ten minutes")
     try await Task.sleep(for: .milliseconds(80))
-    #expect(one.phone.turns.isEmpty)
+    #expect(one.phone.turns.isEmpty && one.phone.turnedAway != nil)
     one.waker.isMine = true
     one.waker.hears("Hey Friday, set a timer for ten minutes")
     await one.until { one.hands.did == ["timer 600"] }
+    #expect(one.phone.turnedAway == nil)
     one.phone.forgetMyVoice()
     #expect(!one.phone.knowsMyVoice && !FileManager.default.fileExists(atPath: one.folder.appending(path: "voice.json").path))
 }

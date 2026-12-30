@@ -52,6 +52,8 @@ public struct Overheard: Sendable {
     func close()
     /// Your voice as numbers, from a few sentences.
     func learn(_ sentences: [[Float]]) async throws -> [Float]
+    /// Loads what tells voices apart, so that the first "Hey Friday" doesn't wait for it.
+    func ready() async
     func isSame(_ sound: [Float], as mine: [Float]) async -> Bool
 }
 
@@ -95,6 +97,8 @@ public final class Phone {
     /// Whether it hears "Hey Friday" now.
     public private(set) var waking = Waking.off
     public private(set) var knowsMyVoice = false
+    /// When somebody called Friday last, and it didn't sound like you.
+    public private(set) var turnedAway: Date?
     /// What to read out loud now, and how far you are.
     public private(set) var lesson: (line: String, part: Double)?
     public private(set) var lastSent: String?
@@ -210,6 +214,7 @@ public final class Phone {
                 let sentences = try await waker.open(settings.language)
                 guard !Task.isCancelled else { return }
                 waking = .on
+                if settings.onlyMyVoice, mine != nil { Task { await waker.ready() } }
                 for await one in sentences { await overheard(one) }
                 guard !Task.isCancelled else { return }
                 waking = .off
@@ -232,7 +237,9 @@ public final class Phone {
         if work != nil, agreeing == nil, missing == nil { if isStop { stop() }; return }
         guard let request else { return }
         if settings.onlyMyVoice, let mine, let waker {
-            guard await waker.isSame(one.sound, as: mine), awake != nil, !isListening else { return }
+            guard await waker.isSame(one.sound, as: mine) else { return turnedAway = .now }
+            turnedAway = nil
+            guard awake != nil, !isListening else { return }
         }
         if request.isEmpty { listen() } else { say(request, bySpeech: true) }
     }
@@ -282,13 +289,13 @@ public final class Phone {
         }
         let new = try await waker.learn(sounds)
         store.write(new, "voice.json")
-        (mine, knowsMyVoice) = (new, true)
+        (mine, knowsMyVoice, turnedAway) = (new, true, nil)
         settings.onlyMyVoice = true
     }
 
     public func forgetMyVoice() {
         store.forget("voice.json")
-        (mine, knowsMyVoice) = (nil, false)
+        (mine, knowsMyVoice, turnedAway) = (nil, false, nil)
         settings.onlyMyVoice = false
     }
 
