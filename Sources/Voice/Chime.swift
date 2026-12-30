@@ -6,18 +6,22 @@ import Foundation
 public final class Chime {
     public enum Kind: CaseIterable, Sendable { case listen, ask, done, stop }
 
-    private var players: [Kind: AVAudioPlayer] = [:]
+    /// Only touched on its own queue: the first sound can take a second to start, and the screen mustn't wait for it.
+    private final class Players: @unchecked Sendable { var all: [Kind: AVAudioPlayer] = [:] }
+    private let players = Players(), queue = DispatchQueue(label: "chime", qos: .userInteractive)
 
     public init() {}
 
     public func play(_ kind: Kind) {
-        if players[kind] == nil { players[kind] = try? AVAudioPlayer(data: wav(Self.make(kind), rate: 44100)) }
-        players[kind]?.volume = 0.32
-        players[kind]?.currentTime = 0
-        players[kind]?.play()
+        queue.async { [players] in
+            if players.all[kind] == nil { players.all[kind] = try? AVAudioPlayer(data: wav(Self.make(kind), rate: 44100)) }
+            guard let player = players.all[kind] else { return }
+            (player.volume, player.currentTime) = (0.32, 0)
+            player.play()
+        }
     }
 
-    static func make(_ kind: Kind) -> [Float] {
+    nonisolated static func make(_ kind: Kind) -> [Float] {
         // Up: I'm here. Two of the same: a question. A fifth up: done. Down: stopped.
         let notes: [(at: Double, tone: Double)] = switch kind {
         case .listen: [(0, 783.99), (0.07, 1174.66)]
