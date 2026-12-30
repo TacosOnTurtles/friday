@@ -115,7 +115,7 @@ public struct BarView<Behind: View>: View {
         let go = line.gone.map { ease($0 / 0.18) } ?? 0
         let move = model.calm ? 0 : (1 - come) * 7 - go * 7
         let start = bar.minX + (model.card.value * 4 + BarModel.words)
-        let room = line.isPage ? BarModel.pageRoom : min(BarModel.longest, BarModel.measure(line.words)) + 2
+        let room = line.isPage ? BarModel.pageRoom : min(model.longest, BarModel.measure(line.words)) + 2
         let high = line.isPage ? BarModel.pageHeight(line.words) - 20 : 20
         return Text(lit(line))
             .font(.system(size: BarModel.textSize, weight: .medium))

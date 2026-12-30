@@ -98,13 +98,15 @@ public final class BarModel {
     /// The star's colour while it listens and works. A question, an end and a stop keep their own.
     public var usual = Light.ice
 
+    /// The longest line of words. A phone is narrower than a Mac.
+    public var longest = 300.0
+
     public init() {}
 
     // Small enough to forget: about as big as the Mac's own menu bar.
     static let low = 30.0, dot = 22.0, words = 34.0, textSize = 12.5
     static let quiet = 74.0
     static let cardSize = (width: 288.0, height: 112.0)
-    static let longest = 300.0
     /// An answer that doesn't fit on one line gets a small page.
     static let pageWidth = 316.0, mostLines = 9
     static var pageRoom: Double { pageWidth - words - 14 }
@@ -116,7 +118,7 @@ public final class BarModel {
     /// The last question, so that it can fade out.
     var asked: BarState? { question }
     /// An end with more to say than one line holds.
-    var isPage: Bool { state.kind >= 5 && Self.measure(state.words) > Self.longest }
+    var isPage: Bool { state.kind >= 5 && Self.measure(state.words) > longest }
     /// Nothing is left to draw.
     public var isGone: Bool { state == .hidden && star.value < 0.01 && glass.value < 0.01 }
     public var size: (width: Double, height: Double) { (width.value, height.value) }
@@ -189,7 +191,7 @@ public final class BarModel {
         } else if isPage {
             width.target = Self.pageWidth
         } else {
-            width.target = Self.words + min(Self.longest, Self.measure(state.words)) + (state.canStop ? 32 : 15)
+            width.target = Self.words + min(longest, Self.measure(state.words)) + (state.canStop ? 32 : 15)
         }
         starX.target = hidden ? Self.dot / 2 : state.words.isEmpty ? Self.quiet / 2 : state.isAsking ? 21 : 18
         if case .working(_, let done, let all) = state {
@@ -250,7 +252,7 @@ public final class BarModel {
 
     private static let line = 16.0
 
-    static func measure(_ words: String) -> Double {
+    public static func measure(_ words: String) -> Double {
         CTLineGetTypographicBounds(CTLineCreateWithAttributedString(text(words)), nil, nil, nil).rounded(.up) + 1
     }
 
