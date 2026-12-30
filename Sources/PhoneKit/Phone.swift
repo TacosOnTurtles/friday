@@ -142,6 +142,10 @@ public final class Phone {
     @ObservationIgnored private var lastPerson: (name: String, number: String)?
     /// What one tap on the star does now, such as "Tap to open WhatsApp". No names and none of your words: it may stand on the Lock Screen.
     public private(set) var offered: String?
+    /// iOS called it from outside, and it is on it now. The star shows that in any case.
+    public private(set) var isCalled = false
+    /// Called from outside, it needs no tap: it comes to the front by itself. These are the words for the tap, if iOS doesn't let it.
+    @ObservationIgnored private var comes: (tap: String, note: String)?
     /// What each of several steps came to, until all are done.
     @ObservationIgnored private var gathered: (turn: UUID, all: [(words: String, ending: Turn.Ending)])?
     /// Only one other app can come up at a time. The rest goes on when you are back.
@@ -191,7 +195,7 @@ public final class Phone {
 
     /// For the star on the Lock Screen. Nothing there while Friday doesn't listen from there.
     public var glance: StarGlance? {
-        guard waker != nil, settings.welcomed, settings.heyFriday, settings.heyFridayAway, settings.lockStar else { return nil }
+        guard waker != nil, settings.welcomed, isCalled || settings.heyFriday && settings.heyFridayAway && settings.lockStar else { return nil }
         switch star {
         case .hidden, .done: if offered != nil { return .offering } else if star != .hidden { return .done }
         case .listening: return .listening
@@ -218,6 +222,7 @@ public final class Phone {
 
     /// Something that only goes on from the front. The star asks for the tap, or else a note.
     private func offer(_ tap: String, note: String, _ goOn: String, or open: String) async -> String {
+        if isCalled { comes = (tap, note); return "One moment." }
         if glance != nil, hands.showsStar {
             offered = tap
             Task { try? await Task.sleep(for: .seconds(300)); if offered == tap { offered = nil } }
@@ -266,6 +271,39 @@ public final class Phone {
         hearing?.cancel(); hearing = nil
         ears.stop()
         (isListening, voice) = (false, 0)
+    }
+
+    // MARK: Called from outside
+
+    /// iOS heard "Hey Friday" itself, or you pressed a button for it. Friday is behind then, or wasn't even running.
+    /// It listens, does it, and stays until you could read the answer. True: it must come to the front to go on.
+    public func calledFromOutside(stays: Double = 6) async -> Bool {
+        guard settings.welcomed else { return true }
+        guard !isCalled else { return false }
+        (isCalled, comes) = (true, nil)
+        defer { isCalled = false }
+        let last = turns.last?.id
+        if waking == .on, !isListening, work == nil {
+            // Its own ears may hear the same words just now, and what comes after them. Listening twice would cut that in half.
+            show(.listening(""))
+            for _ in 0..<25 where !isListening && work == nil && turns.last?.id == last { try? await Task.sleep(for: .milliseconds(100)) }
+        }
+        if !isListening, work == nil, turns.last?.id == last { listen() }
+        var still = 0.0
+        while comes == nil || isBusy, still < stays {
+            try? await Task.sleep(for: .milliseconds(100))
+            still = isListening || isSpeaking || isBusy ? 0 : still + 0.1
+            // Swiped away, it wasn't listening for its name any more. From now on it can again.
+            if awake == nil, !isListening { updateWaking() }
+        }
+        return comes != nil
+    }
+
+    /// iOS didn't let it come to the front, so it takes a tap after all.
+    public func staysBehind() async {
+        guard let comes else { return }
+        self.comes = nil
+        _ = await offer(comes.tap, note: comes.note, "", or: "")
     }
 
     // MARK: Hey Friday
@@ -336,7 +374,7 @@ public final class Phone {
         callMac()
         updateWaking()
         hands.takeBackOffer()
-        offered = nil
+        (offered, comes) = (nil, nil)
         // Said from another app, "open WhatsApp" needs one tap on a note.
         if settings.heyFriday, settings.heyFridayAway, settings.welcomed { Task { await hands.mayOffer() } }
         if let one = later {
@@ -423,7 +461,7 @@ public final class Phone {
 
     private func start(said: String, order: Order? = nil, picture: (png: Data, words: @Sendable () async -> String)? = nil) {
         // What waited for a tap belongs to the request before.
-        (offered, later, rest) = (nil, nil, nil)
+        (offered, comes, later, rest) = (nil, nil, nil, nil)
         called = nil
         turns.append(Turn(said: said))
         let id = turns[turns.count - 1].id

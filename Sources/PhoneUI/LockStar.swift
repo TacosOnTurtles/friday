@@ -129,9 +129,11 @@ public final class LockStar {
         readable = [.done, .failed].contains(sight.glance) && sight.words != nil ? .now.addingTimeInterval(Self.up + 0.5) : .distantPast
         if let one { isThere = await Self.update(one, content(sight), comesUp: raises(sight)) }
         if !isThere {
-            // iOS lets an app begin this only while you look at it.
-            guard UIApplication.shared.applicationState == .active, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+            // iOS lets an app begin this only while you look at it, or just called it.
+            let isInFront = UIApplication.shared.applicationState == .active
+            guard isInFront || phone.isCalled, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
             one = try? Activity.request(attributes: StarActivity(), content: content(sight)).id
+            if let one, !isInFront { raised = .now; await Self.update(one, content(sight), comesUp: true) }
         }
         guard one != nil, beat == nil else { return }
         beat = Task {

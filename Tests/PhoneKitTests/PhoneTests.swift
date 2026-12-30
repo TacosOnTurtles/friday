@@ -504,3 +504,51 @@ private final class Safe: @unchecked Sendable { var all: [String: String] = [:] 
     one.hands.isLocked = true
     #expect(one.phone.glance == .done && one.phone.glanceWords == nil)
 }
+
+@Test @MainActor func calledFromOutsideItListensAndComesToTheFrontOnlyForAnotherApp() async {
+    let one = Stage()
+    one.phone.settings.welcomed = true
+    (one.hands.showsStar, one.hands.isInFront) = (true, false)
+    // Something it can do itself: you stay where you are.
+    one.ears.says = ["what's 5 plus 5"]
+    #expect(await one.phone.calledFromOutside(stays: 0.2) == false)
+    #expect(one.phone.turns.last?.answer == "That's 10" && !one.phone.isCalled && one.hands.opened.isEmpty)
+    // Another app: no tap, it comes by itself and goes on.
+    one.ears.says = ["open WhatsApp"]
+    #expect(await one.phone.calledFromOutside(stays: 0.2) == true)
+    #expect(one.phone.offered == nil && one.phone.turns.last?.answer == "One moment.")
+    one.hands.isInFront = true
+    one.phone.cameBack()
+    await one.until { one.hands.opened == ["whatsapp://"] }
+}
+
+@Test @MainActor func ifItMayNotComeToTheFrontOneTapIsLeft() async {
+    let one = Stage()
+    (one.phone.settings.welcomed, one.phone.settings.heyFriday, one.phone.settings.heyFridayAway) = (true, true, true)
+    (one.hands.showsStar, one.hands.isInFront) = (true, false)
+    one.ears.says = ["open WhatsApp"]
+    #expect(await one.phone.calledFromOutside(stays: 0.2) == true)
+    await one.phone.staysBehind()
+    #expect(one.phone.glance == .offering && one.phone.glanceWords == "Tap to open WhatsApp")
+}
+
+@Test @MainActor func calledFromOutsideItDoesntListenTwice() async {
+    let one = Stage()
+    (one.phone.settings.welcomed, one.phone.settings.heyFriday, one.phone.settings.heyFridayAway) = (true, true, true)
+    one.phone.updateWaking()
+    await one.until { one.phone.waking == .on && one.waker.room != nil }
+    one.ears.says = ["what's 1 plus 1"]
+    let call = Task { await one.phone.calledFromOutside(stays: 0.2) }
+    await one.until { one.phone.isCalled }
+    #expect(one.phone.glance == .listening)
+    // Its own ears had the whole sentence.
+    one.waker.room?.yield(Overheard("Hey Friday, what's 5 plus 5", sound: [], since: .now))
+    #expect(await call.value == false)
+    #expect(one.phone.turns.map(\.answer) == ["That's 10"] && one.ears.says.count == 1)
+}
+
+@Test @MainActor func beforeTheWelcomeACallOpensTheApp() async {
+    let one = Stage()
+    one.phone.settings.welcomed = false
+    #expect(await one.phone.calledFromOutside(stays: 0.2) == true && one.phone.turns.isEmpty)
+}
