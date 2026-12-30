@@ -10,6 +10,7 @@ rm -rf dist/image && mkdir -p dist/image
 app=dist/image/Friday.app
 mkdir -p "$app/Contents/Resources/Licenses"
 speech=.build/practice/checkouts/FluidAudio
+cp LICENSE "$app/Contents/Resources/Licenses/Friday.txt"
 cp "$speech/LICENSE" "$app/Contents/Resources/Licenses/FluidAudio.txt"
 cp -R "$speech/ThirdPartyLicenses" "$app/Contents/Resources/Licenses/FluidAudio-parts"
 chmod -R u+w "$app/Contents/Resources/Licenses"
