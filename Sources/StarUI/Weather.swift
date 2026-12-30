@@ -215,7 +215,7 @@ final class WeatherLayers {
         shape.contents = Drawn.cloud
         shape.contentsGravity = .resize
         layer.mask = shape
-        (shape.frame, shape.autoresizingMask) = (CGRect(x: 0, y: 0, width: 1, height: 1), [])
+        shape.frame = CGRect(x: 0, y: 0, width: 1, height: 1)
         layer.delegate = Still.shared
         if !sky.isCalm {
             let far = (50 + Double(place) * 9) * sky.scale * (place % 2 == 0 ? 1 : -1)

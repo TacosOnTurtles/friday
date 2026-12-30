@@ -190,6 +190,19 @@ public final class Phone {
         }
     }
 
+    /// For Siri: the answer in words, without a sound or a window. What needs another app waits for you to open Friday.
+    public func quietly(_ said: String) async -> String {
+        guard work == nil else { return "I'm still busy with something else" }
+        switch Order.read(said) {
+        case .remind, .event, .timer, .alarm, .agenda, .ask: break
+        case .missing(let question, _): return "\(question) Please say it all in one go"
+        default: return "Open me for that, because it needs another app"
+        }
+        start(said: said)
+        await work?.value
+        return turns.last?.answer ?? "That didn't work"
+    }
+
     /// `words`: what the phone itself could read in the picture.
     public func ask(about png: Data, words: String, _ question: String) {
         guard work == nil else { return }
@@ -483,6 +496,9 @@ public final class Phone {
         guard settings.alwaysSpeaks || settings.speaks && bySpeech else { return }
         await mouth.say(words, voice: settings.voice, speed: settings.speed)
     }
+
+    /// To try a voice.
+    public func sample() { Task { await mouth.say("Hi, I'm Friday. This is how I sound.", voice: settings.voice, speed: settings.speed) } }
 
     private func show(_ state: BarState) { if star != state { star = state } }
     private var waiting: BarState {

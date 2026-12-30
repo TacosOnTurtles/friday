@@ -6,8 +6,9 @@ let package = Package(
     platforms: [.macOS(.v15), .iOS(.v18)],
     products: [
         .library(name: "FridayCore", targets: ["FridayCore"]),
-        // Everything of the iPhone app that isn't a call to the iPhone itself.
-        .library(name: "PhoneKit", targets: ["PhoneKit"]),
+        // The iPhone app, without its start. The project is in iPhone/.
+        .library(name: "PhoneUI", targets: ["PhoneUI"]),
+        .library(name: "StarUI", targets: ["StarUI"]),
     ],
     dependencies: [
         // Kokoro and Parakeet on the Mac and iPhone, without Python. Apache 2.0.
@@ -42,6 +43,9 @@ let package = Package(
         // The iPhone app's thinking.
         .target(name: "PhoneKit", dependencies: ["FridayCore", "Brains", "MacLink", "StarUI"]),
         .testTarget(name: "PhoneKitTests", dependencies: ["PhoneKit", "MacLink", "Brains", "FridayCore"]),
+        // Its screens, and what touches the iPhone. It builds on a Mac too, so that it can be drawn there.
+        .target(name: "PhoneUI", dependencies: ["PhoneKit", "StarUI", "FridayCore", "Brains", "MacLink"]),
+        .testTarget(name: "PhoneUITests", dependencies: ["PhoneUI", "PhoneKit"]),
         // Friday's windows. They only show things, so they can be drawn without Friday running.
         .target(name: "FridayUI", dependencies: ["FridayCore", "StarUI"]),
         // Draws every screen into a picture, to look at the design.
