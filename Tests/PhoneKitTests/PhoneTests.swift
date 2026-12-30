@@ -105,7 +105,7 @@ private final class Safe: @unchecked Sendable { var all: [String: String] = [:] 
     let pairing = Pairing(mac: "Mac"), (open, opened) = AsyncStream.makeStream(of: Bool.self), (heard, feed) = AsyncStream.makeStream(of: ToMac.self)
     let host = try LinkHost(pairing, isOpen: { opened.yield($0) }) { line in
         Task {
-            line.send(.hello(version: 1, mac: "Mac", brain: "Claude"))
+            line.send(.hello(version: 1, mac: "Mac", brain: "Claude")); line.send(.plan(PlanUse(fiveHours: .init(used: 0.3, resets: .now), week: nil, asOf: .now)))
             for await one in line.incoming {
                 feed.yield(one)
                 switch one {
@@ -128,7 +128,7 @@ private final class Safe: @unchecked Sendable { var all: [String: String] = [:] 
     try one.phone.pair(pairing.code)
     one.phone.say("on my Mac, WhatsApp Sam hi")
     await one.until { one.phone.agreeing != nil }
-    #expect(one.phone.agreeing?.message == "Hi" && one.phone.mac == .here(brain: "Claude"))
+    #expect(one.phone.agreeing?.message == "Hi" && one.phone.mac == .here(brain: "Claude") && one.phone.plan?.fiveHours?.used == 0.3)
     // Unclear words are no yes.
     one.phone.say("hmm maybe")
     #expect(one.phone.agreeing != nil)

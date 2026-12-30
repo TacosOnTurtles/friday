@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import FridayCore
 
 /// What the iPhone says to the Mac.
 public enum ToMac: Codable, Equatable, Sendable {
@@ -27,6 +28,8 @@ public enum ToPhone: Codable, Equatable, Sendable {
     /// The Mac is locked, so nothing can be pressed. A plain question can still be answered.
     case locked(id: Int)
     case ended(id: Int, words: String, went: Bool)
+    /// What is left of your Claude plan, if the Mac knows it.
+    case plan(PlanUse)
 }
 
 public let linkVersion = 1

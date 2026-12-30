@@ -191,7 +191,7 @@ struct TurnView: View {
                 HStack(spacing: 8) {
                     if let link = turn.link, let name = turn.linkName { small(name, "magnifyingglass") { phone.openLink(link) } }
                     if phone.canUndo == turn.id { small("Undo", "arrow.uturn.backward") { phone.undo() } }
-                    if turn.ending == .answered, turn.by != "iPhone" { Text(turn.by).font(.caption).foregroundStyle(theme.faint) }
+                    if turn.ending == .answered, turn.by != "iPhone" { Text(turn.by == "Mac" ? "Your Mac" : turn.by).font(.caption).foregroundStyle(theme.faint) }
                 }
             }
         }

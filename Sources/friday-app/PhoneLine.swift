@@ -95,6 +95,7 @@ import MacLink
             if !isPractice { UserDefaults.standard.set(true, forKey: known) }
             model.iPhone = PairedPhone(isPaired: true, isHere: true)
             line.send(.hello(version: linkVersion, mac: Host.current().localizedName ?? "Mac", brain: model.services.first { $0.id == model.settings.brain }?.name ?? ""))
+            if let use = model.planUse { line.send(.plan(use)) }
         }
         line.close()
         guard call === line else { return }

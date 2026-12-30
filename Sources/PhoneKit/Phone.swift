@@ -54,6 +54,8 @@ public final class Phone {
     public private(set) var turns: [Turn] = []
     public private(set) var history: [Turn] = []
     public private(set) var spending: [PhoneSpent] = []
+    /// Your Claude plan, as your Mac last knew it.
+    public private(set) var plan: PlanUse?
     public private(set) var agreeing: Agreeing?
     /// What Friday still needs to know.
     public private(set) var missing: String?
@@ -99,6 +101,7 @@ public final class Phone {
         settings = store.read(PhoneSettings.self, "settings.json") ?? PhoneSettings()
         history = store.read([Turn].self, "history.json") ?? []
         spending = store.read([PhoneSpent].self, "spending.json") ?? []
+        plan = store.read(PlanUse.self, "plan.json")
         keys = Set(Self.companies.map(\.0).filter { vault.read($0) != nil })
         pairing = vault.read("mac-pairing").flatMap(Pairing.init(code:))
         mac = pairing == nil ? .none : .away
@@ -408,9 +411,10 @@ public final class Phone {
 
     private func heard(_ message: ToPhone) {
         if case .hello(_, _, let brain) = message { mac = .here(brain: brain); return }
+        if case .plan(let use) = message { plan = use; store.write(use, "plan.json"); return }
         guard let onMac else { return }
         switch message {
-        case .hello: break
+        case .hello, .plan: break
         case .doing(let id, let words) where id == onMac.id:
             // Answered on the Mac itself, or too late.
             (agreeing, missing) = (nil, nil)
