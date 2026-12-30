@@ -34,7 +34,7 @@ You say what you want. An AI writes the whole plan once, plain code on your Mac 
 2. **Set it up.** Friday asks for one permission (Accessibility), offers to download its voice (about 1 GB), and takes your own API key.
 3. **Try it.** Hold the right ⌘ key and talk, or type in the window: *"make a note: buy milk"*. Press **Esc twice** to stop it at any moment.
 
-**On your iPhone too:** reminders, timers, questions, and "on my Mac...". It is new, tried only in the simulator, and you build it yourself: [Friday on your iPhone](docs/iphone.md).
+**On your iPhone too:** reminders, timers, questions, and "on my Mac...". It is new, hardly tried on a real iPhone yet, and you build it yourself: [Friday on your iPhone](docs/iphone.md).
 
 More in [Start](docs/start.md). From source, it is one command: `./friday`. It needs Apple's Command Line Tools, not Xcode, and an "Apple Development" certificate to sign with.
 

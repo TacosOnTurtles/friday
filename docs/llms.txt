@@ -89,7 +89,7 @@ Quit Friday and move it to the Trash. What it saved is in `~/Library/Application
 
 # Friday on your iPhone
 
-**Early, and only tried in Apple's iPhone simulator so far.** There is no download: you build it on your own Mac.
+**Early.** It opens on a real iPhone 13 with iOS 27; most of it was only tried in Apple's iPhone simulator so far. There is no download: you build it on your own Mac.
 
 ## What it does
 
@@ -103,7 +103,7 @@ Quit Friday and move it to the Trash. What it saved is in `~/Library/Application
 | A photo | "What does this letter want from me?" | Apple's AI only gets the words in the photo. Your key or your Mac gets the photo |
 | **Things in other Mac apps** | "On my Mac, make a note: buy milk" | your Mac's |
 
-**It can't press buttons in other iPhone apps.** Apple allows no app to do that. This is why you press send yourself.
+**It can't press buttons in other iPhone apps.** Apple gives apps no permission for that, so you press send yourself. On iOS 27, a Mac with Apple's developer tools can press things on an iPhone in Developer Mode. Friday doesn't use that yet.
 
 ## Ways to start it
 
@@ -112,7 +112,15 @@ Quit Friday and move it to the Trash. What it saved is in `~/Library/Application
 - The button for Control Center, which also fits the Action button
 - Siri: "Talk to Friday", or "Ask Friday"
 
-It can't always listen for "Hey Friday". Apple doesn't let apps start the microphone while they are closed.
+- **"Hey Friday"**: turn it on in **Settings > Voice**. It works while Friday is open. A second switch keeps it listening in other apps and while the iPhone is locked
+
+With the second switch the orange dot stays on, and it uses more battery. If you swipe Friday away or restart the iPhone, open Friday once: Apple lets no closed app use the microphone. While the iPhone is locked, it doesn't read your calendar, write or call anybody, or start anything on your Mac.
+
+"Hey Friday" is new and has not been tried by voice on a real iPhone yet.
+
+## Voices
+
+In **Settings > Voice > Friday's voice** you can download three more lifelike voices: Supertonic (220 MB, Hindi too), Phonon (175 MB) and Kokoro (750 MB, needs a newer iPhone). In the background, and until such a voice is ready, Apple's voice speaks. These have not been tried on a real iPhone yet.
 
 ## Put it on your iPhone
 
@@ -618,7 +626,7 @@ What each company keeps, and for how long, is in its own terms.
 | A question or photo, with your own key | that company | Your words, the date, what you two said just before, and the photo |
 | "On my Mac..." or "Your Mac" answers | your Mac, over an encrypted line with no server in between | Your words, or the photo. From there, the first table counts |
 
-Your voice becomes text on the iPhone. Contacts are only read to find the person you name.
+Your voice becomes text on the iPhone. With "Hey Friday" on, the microphone stays open there too: what isn't meant for Friday is turned into words on the iPhone and forgotten at once. **Settings > Privacy** shows exactly what was sent last. Contacts are only read to find the person you name.
 
 ## What stays
 
@@ -791,7 +799,9 @@ Only in Apple's simulator (iPhone 17, iOS 26.5), on 30 December 2026:
 - Worked: a reminder, an event, a 20-second timer that rang, a question to Apple's AI, a question about a picture with words in it, the widget, day and night, very large text, a text message ready to send, and "no" to the microphone
 - It found the Mac app by itself with the code, sent "what is 48 times 12", and showed each step and the end. The end was "it didn't come to the front", because a message from the Mac was in the way. **So a whole task on the Mac, asked for on an iPhone, hasn't worked yet**
 - A question for the Mac's AI came back to the iPhone in 6 seconds, and so did one about a photo of flowers
-- Not tried: a real iPhone, talking, Siri, the Action button, the camera, a call, WhatsApp, and your yes on the iPhone to a real question from the Mac (only to a made-up one)
+- On a real iPhone 13 with iOS 27.3.1: it was installed, and it opens. Nothing else is proven there yet
+- "Hey Friday", only your voice, and what a locked iPhone refuses: only with made-up sentences in tests. The three voices to download: only that they build
+- Not tried: on that iPhone, talking, Siri, the Action button, the camera, a call, WhatsApp, and your yes on the iPhone to a real question from the Mac (only to a made-up one)
 
 ## Not tried for real
 
