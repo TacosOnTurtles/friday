@@ -132,12 +132,12 @@ struct VoicePage: View {
 
     var body: some View {
         Page(name: "Voice") {
+            wake
             Section {
                 Toggle("Speak when I spoke", isOn: $phone.settings.speaks)
                 Toggle("Speak when I typed too", isOn: $phone.settings.alwaysSpeaks)
                 Toggle("Keep talking", isOn: $phone.settings.goesOn)
             } footer: { Foot { Text("With Keep talking, I listen again after each answer. If you say nothing, I stop.") } }
-            wake
             mine
             Section {
                 NavigationLink { VoicesPage(phone: phone) } label: { LabeledContent("Friday's voice", value: voiceName) }
