@@ -32,13 +32,15 @@ public final class LockStar {
         one = all.first
         for old in all.dropFirst() { Task { await Self.end(old) } }
         let center = NotificationCenter.default
-        center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.update(again: true) } }
+        center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.isLocking = false; self?.update(again: true) } }
         center.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.sayGoodbye() } }
         // Nothing you said may stay there once the iPhone is locked.
-        center.addObserver(forName: UIApplication.protectedDataWillBecomeUnavailableNotification, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.isLocking = true; self?.update(); self?.isLocking = false } }
+        center.addObserver(forName: UIApplication.protectedDataWillBecomeUnavailableNotification, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.isLocking = true; self?.update() } }
+        center.addObserver(forName: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.isLocking = false; self?.update() } }
         follow()
     }
 
+    /// From the moment iOS says that it locks until it is open again.
     private var isLocking = false
     private var sight: Sight? { phone.glance.map { Sight(glance: $0, words: isLocking && $0 != .offering ? nil : phone.glanceWords) } }
 
