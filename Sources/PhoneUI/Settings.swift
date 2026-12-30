@@ -167,7 +167,10 @@ extension VoicePage {
         Section {
             Toggle("Listen for \u{201C}Hey Friday\u{201D}", isOn: $phone.settings.heyFriday)
             if phone.settings.heyFriday { Toggle("Also in other apps, and locked", isOn: $phone.settings.heyFridayAway) }
-            if phone.settings.heyFriday, phone.settings.heyFridayAway { Toggle("Star on the Lock Screen", isOn: $phone.settings.lockStar) }
+            if phone.settings.heyFriday, phone.settings.heyFridayAway { Toggle("Star over other apps, and locked", isOn: $phone.settings.lockStar) }
+            #if os(iOS)
+            if phone.settings.heyFriday, phone.settings.heyFridayAway, phone.settings.lockStar, FloatingStar.isPossible { Toggle("Star in a small window too", isOn: $phone.settings.starFromBottom) }
+            #endif
         } footer: {
             Foot {
                 switch phone.waking {

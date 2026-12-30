@@ -23,6 +23,8 @@ public struct PhoneSettings: Codable, Equatable, Sendable {
     public var heyFridayAway = false
     /// A star on the Lock Screen while it does.
     public var lockStar = true
+    /// In a small floating window over other apps, that you can push to the bottom.
+    public var starFromBottom = false
     public var onlyMyVoice = false
     public var sounds = true
     public var sparks = true
@@ -44,7 +46,7 @@ public struct PhoneSettings: Codable, Equatable, Sendable {
         func read<T: Decodable>(_ key: CodingKeys, _ into: inout T) { if let value = try? box.decodeIfPresent(T.self, forKey: key) { into = value } }
         read(.palette, &palette); read(.look, &look); read(.weather, &weather); read(.brain, &brain); read(.models, &models); read(.messenger, &messenger); read(.speaks, &speaks); read(.alwaysSpeaks, &alwaysSpeaks)
         read(.goesOn, &goesOn); read(.voice, &voice); read(.speed, &speed); read(.language, &language); read(.haptics, &haptics); read(.keepsHistory, &keepsHistory); read(.welcomed, &welcomed)
-        read(.heyFriday, &heyFriday); read(.heyFridayAway, &heyFridayAway); read(.onlyMyVoice, &onlyMyVoice); read(.sounds, &sounds); read(.sparks, &sparks); read(.lockStar, &lockStar)
+        read(.heyFriday, &heyFriday); read(.heyFridayAway, &heyFridayAway); read(.onlyMyVoice, &onlyMyVoice); read(.sounds, &sounds); read(.sparks, &sparks); read(.lockStar, &lockStar); read(.starFromBottom, &starFromBottom)
     }
 }
 

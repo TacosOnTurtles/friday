@@ -11,9 +11,11 @@ public struct GlancePill: View {
         case pill
         /// Inside the Dynamic Island, which is black already.
         case island
+        /// Fills a window that has its own round corners.
+        case window
 
         /// iOS makes its card never lower than 63 points.
-        var least: Double { switch self { case .card: 63; case .pill: 50; case .island: 0 } }
+        var least: Double { switch self { case .card: 63; case .pill: 50; case .island, .window: 0 } }
     }
 
     let glance: StarGlance, words: String?, turns: Int, form: Form
@@ -55,14 +57,14 @@ public struct GlancePill: View {
             GlanceMark(glance: glance, turns: turns)
         }
         .padding(.leading, form == .island ? 0 : Self.lead - 6).padding(.trailing, form == .island ? 0 : 13).padding(.vertical, 6)
-        .frame(maxWidth: .infinity, minHeight: form.least).fixedSize(horizontal: false, vertical: form == .pill)
+        .frame(maxWidth: .infinity, minHeight: form.least, maxHeight: form == .window ? .infinity : nil).fixedSize(horizontal: false, vertical: form == .pill)
         .background { if form != .island { ground } }
         .animation(.spring(duration: 0.5, bounce: 0.12), value: glance)
         .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder private var ground: some View {
-        if form == .card { GlanceGlass(light: glance.light, isAwake: glance.isAwake, turns: turns, center: Self.center, shape: ContainerRelativeShape()) } else { GlanceGlass(light: glance.light, isAwake: glance.isAwake, turns: turns, center: Self.center, shape: Capsule()) }
+        if form == .card { GlanceGlass(light: glance.light, isAwake: glance.isAwake, turns: turns, center: Self.center, shape: ContainerRelativeShape()) } else if form == .window { GlanceGlass(light: glance.light, isAwake: glance.isAwake, turns: turns, center: Self.center, shape: Rectangle()) } else { GlanceGlass(light: glance.light, isAwake: glance.isAwake, turns: turns, center: Self.center, shape: Capsule()) }
     }
 
     /// Midnight, like the pill on the Mac.
