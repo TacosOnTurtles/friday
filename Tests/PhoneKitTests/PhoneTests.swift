@@ -213,3 +213,10 @@ private final class Safe: @unchecked Sendable { var all: [String: String] = [:] 
     try await Task.sleep(for: .milliseconds(400))
     #expect(one.phone.mac == .here(brain: "Claude"))
 }
+
+@Test @MainActor func aNumberYouSayNeedsNoContacts() async {
+    let one = Stage()
+    #expect(await one.say("text 98765 11111 saying see you at five")?.answer == "Your message to 98765 11111 is written in Messages. You press send.")
+    #expect(one.hands.opened.last == "sms:9876511111&body=See%20you%20at%20five")
+    #expect(await one.say("call 98765 11111")?.answer == "Calling 98765 11111" && one.hands.opened.last == "tel:9876511111")
+}
