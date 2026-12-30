@@ -133,6 +133,10 @@ A bigger AI model is something anybody can buy. Friday's own part is what happen
 
 <p align="center"><img src="docs/images/themes.png" alt="Four of the eight themes: Midnight, Purple, Rose and Lavender." width="720"></p>
 
+And it has weather: snow, cherry blossom, autumn leaves, rain, sun or something eerie. It follows the season by itself, or you pick one.
+
+<p align="center"><img src="docs/images/weather.png" alt="Six weathers in Friday's window: snow, cherry blossom, autumn leaves, rain, sun and eerie fog." width="720"></p>
+
 ## What works today
 
 | | How sure |
