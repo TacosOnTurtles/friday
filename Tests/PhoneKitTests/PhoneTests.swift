@@ -1,6 +1,7 @@
 import Brains
 import Foundation
 import FridayCore
+import Network
 import Testing
 @testable import MacLink
 @testable import PhoneKit
@@ -185,4 +186,30 @@ private final class Safe: @unchecked Sendable { var all: [String: String] = [:] 
     #expect(one.phone.isBusy && one.phone.turns.last?.said == "What is this about?")
     await one.until { !one.phone.isBusy }
     #expect(one.phone.turns.last?.answer.contains("What is this about?") == true)
+}
+
+/// The try to reach the old Mac ends after the new one is there. It must not count any more.
+@Test(.timeLimit(.minutes(1))) @MainActor func anOldMacComesTooLate() async throws {
+    let (open, opened) = AsyncStream.makeStream(of: Bool.self), (met, meet) = AsyncStream.makeStream(of: NWConnection.self)
+    // Takes the call, and never says a word.
+    let silent = try NWListener(using: .tcp)
+    silent.stateUpdateHandler = { if $0 == .ready { opened.yield(true) } }
+    silent.newConnectionHandler = { $0.start(queue: .global()); meet.yield($0) }
+    silent.start(queue: .global())
+    let new = Pairing(mac: "New"), host = try LinkHost(new, isOpen: { opened.yield($0) }) { line in Task { line.send(.hello(version: 1, mac: "New", brain: "Claude")); for await _ in line.incoming {} } }
+    defer { silent.cancel(); host.close() }
+    var count = 0
+    for await isOpen in open where isOpen { count += 1; if count == 2 { break } }
+    let one = Stage()
+    one.phone.macPort = silent.port?.rawValue
+    try one.phone.pair(Pairing(mac: "Old").code)
+    var old: NWConnection?
+    for await line in met { old = line; break }
+    one.phone.forgetMac()
+    one.phone.macPort = host.port
+    try one.phone.pair(new.code)
+    await one.until { one.phone.mac == .here(brain: "Claude") }
+    old?.cancel()
+    try await Task.sleep(for: .milliseconds(400))
+    #expect(one.phone.mac == .here(brain: "Claude"))
 }
