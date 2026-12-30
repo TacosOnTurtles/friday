@@ -21,7 +21,8 @@ import Testing
     func offer(_ words: String) async -> Bool { if mayNote { offers.append(words) }; return mayNote }
     func takeBackOffer() { offers = [] }
     var showsStar = false
-    func mayOffer() async {}
+    var asksForNotes = 0
+    func mayOffer() async { asksForNotes += 1 }
 }
 @MainActor private final class FakeEars: PhoneEars {
     var says: [String] = [], waits = false
@@ -567,6 +568,25 @@ private final class Safe: @unchecked Sendable { var all: [String: String] = [:] 
     one.ears.says = ["Hey Friday", "what's 5 plus 5"]
     #expect(await one.phone.calledFromOutside(stays: 0.2) == false)
     #expect(one.phone.turns.map(\.answer) == ["That's 10"])
+}
+
+@Test @MainActor func onItsWayToAnotherAppItAsksForNothingElse() async {
+    let one = Stage()
+    (one.phone.settings.welcomed, one.phone.settings.heyFriday, one.phone.settings.heyFridayAway) = (true, true, true)
+    (one.hands.showsStar, one.hands.isInFront) = (true, false)
+    one.ears.says = ["open WhatsApp"]
+    #expect(await one.phone.calledFromOutside(stays: 0.2) == true)
+    one.hands.isInFront = true
+    // iOS says it twice when Friday was closed.
+    one.phone.cameBack()
+    one.phone.cameBack()
+    await one.until { one.hands.opened == ["whatsapp://"] }
+    #expect(one.hands.asksForNotes == 0)
+    // Opened by you, it may ask.
+    let other = Stage()
+    (other.phone.settings.welcomed, other.phone.settings.heyFriday, other.phone.settings.heyFridayAway) = (true, true, true)
+    other.phone.cameBack()
+    await other.until { other.hands.asksForNotes == 1 }
 }
 
 @Test @MainActor func beforeTheWelcomeACallOpensTheApp() async {

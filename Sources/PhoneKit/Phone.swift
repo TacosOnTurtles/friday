@@ -376,14 +376,19 @@ public final class Phone {
         if (old.heyFriday, old.heyFridayAway, old.welcomed, old.language) != (settings.heyFriday, settings.heyFridayAway, settings.welcomed, settings.language) { updateWaking() }
     }
 
+    /// When it came to the front only to go on to another app.
+    private var movedOn = Date.distantPast
+
     /// The app comes to the front.
     public func cameBack() {
         callMac()
         updateWaking()
         hands.takeBackOffer()
+        if comes != nil || offered != nil { movedOn = .now }
         (offered, comes) = (nil, nil)
-        // Said from another app, "open WhatsApp" needs one tap on a note.
-        if settings.heyFriday, settings.heyFridayAway, settings.welcomed { Task { await hands.mayOffer() } }
+        // Said from another app, "open WhatsApp" needs one tap on a note. Not while it is on its way there: the question would be in front of it.
+        // iOS may say twice that it came to the front, so this looks at the time.
+        if movedOn.timeIntervalSinceNow < -5, settings.heyFriday, settings.heyFridayAway, settings.welcomed { Task { await hands.mayOffer() } }
         if let one = laterSaid {
             laterSaid = nil
             if one.date.timeIntervalSinceNow > -300 { say(one.said, bySpeech: bySpeech) }
