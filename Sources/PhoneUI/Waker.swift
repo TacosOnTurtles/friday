@@ -27,12 +27,13 @@ public final class Waker: PhoneWaker {
         try PhoneMic.shared.open(.waker, Self.samples(feed))
         self.out = out
         work = Task { [listener] in
-            var since = Date.now, count = 0
+            var since = Date.now, count = 0, loudest: Float = 0
             for await piece in pieces {
+                loudest = max(loudest, piece.lazy.map(abs).max() ?? 0)
                 let heard: [Listener.Heard]
                 do { heard = try await listener.add(piece) } catch { tell("detector: \(error)"); continue }
                 count += 1
-                if count % 100 == 0 { tell("\(count) pieces of sound") }
+                if count % 100 == 0 { tell("\(count) pieces of sound, the loudest \(loudest)"); loudest = 0 }
                 for one in heard {
                     switch one {
                     case .began: since = .now
@@ -92,7 +93,7 @@ public final class Waker: PhoneWaker {
 }
 
 /// Each step, for whoever starts Friday from a computer with FRIDAY_TELLS=1. Never your words.
-private func tell(_ what: String) {
+func tell(_ what: String) {
     guard ProcessInfo.processInfo.environment["FRIDAY_TELLS"] != nil else { return }
     Swift.print("waker:", what)
     fflush(stdout)

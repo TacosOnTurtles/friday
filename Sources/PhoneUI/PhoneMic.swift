@@ -40,7 +40,10 @@ final class PhoneMic {
     }
 
     /// After a call, or when headphones came or went.
-    func reopen() throws { if users.all.withLock({ !$0.isEmpty }) { try start() } }
+    func reopen() throws {
+        guard users.all.withLock({ !$0.isEmpty }) else { return }
+        do { try start(); tell("the microphone started again") } catch { tell("the microphone didn't start again: \(error)"); throw error }
+    }
 
     @discardableResult
     private func start() throws -> AVAudioFormat {
@@ -57,9 +60,10 @@ final class PhoneMic {
         engine.prepare()
         do { try engine.start() } catch { throw PhoneTrouble("The microphone didn't start. Is a call going on?") }
         self.engine = engine
-        watch = [NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { _ in Task { @MainActor in try? await Task.sleep(for: .milliseconds(300)); try? PhoneMic.shared.reopen() } }]
+        watch = [NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { _ in tell("the sound changed"); Task { @MainActor in try? await Task.sleep(for: .milliseconds(300)); try? PhoneMic.shared.reopen() } }]
         #if os(iOS)
         watch.append(NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { note in
+            tell("interrupted: \(note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt ?? 9)")
             guard note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt == AVAudioSession.InterruptionType.ended.rawValue else { return }
             Task { @MainActor in try? PhoneMic.shared.reopen() }
         })
