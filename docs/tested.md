@@ -59,15 +59,19 @@ With sound made by a computer, not by a person: 7 of 7 sentences were heard righ
 
 ## The iPhone app
 
-Only in Apple's simulator (iPhone 17, iOS 26.5), on 30 December 2026:
+In Apple's simulator (iPhone 13, 17 and 17 Pro, iOS 26.5) unless it says a real iPhone, on 30 December 2026:
 
 - Worked: a reminder, an event, a 20-second timer that rang, a question to Apple's AI, a question about a picture with words in it, the widget, day and night, very large text, a text message ready to send, and "no" to the microphone
 - It found the Mac app by itself with the code, sent "what is 48 times 12", and showed each step and the end. The end was "it didn't come to the front", because a message from the Mac was in the way. **So a whole task on the Mac, asked for on an iPhone, hasn't worked yet**
 - A question for the Mac's AI came back to the iPhone in 6 seconds, and so did one about a photo of flowers
-- On a real iPhone 13 with iOS 27.3.1: it was installed, and it opens. Nothing else is proven there yet
+- On a real iPhone 13 with iOS 27.3.1: it was installed, and it opens. What else was tried there is said below
 - "Hey Friday" on a real iPhone 13: three calls were all heard, and one set a timer. "Only my voice" wrongly turned the other two away (0.44 and 0.47, where 0.5 was needed). The line is now 0.4, which 8% of other made-up voices pass, instead of 4%. Tried again: 0.58, let in
 - The star on the Lock Screen, in the Dynamic Island, and the pill inside the app: looked at in the simulator, with the microphone off and a made-up AI. Not yet on a real iPhone
 - WhatsApp on a real iPhone 13, first asked by a test: "open WhatsApp" opened it, and a message to your own chat was written there, not sent. Asked while WhatsApp was in front, Friday showed its note. Said out loud with Friday on the screen, "open WhatsApp" worked too. From another app the note came and one tap went on, but with the wrong words: a pause after "Hey Friday" lost the request, and the Mac's Friday was heard instead. The pause is fixed, and not tried again on the iPhone yet
+- The brain on the iPhone: of 60 everyday sentences, plain code didn't understand 44 before, and 8 now. Those 8 go to the AI. 16 plans from a real AI were all sensible. Nobody has used it on a real iPhone yet
+- The pill over other apps, under the notch and out of the Dynamic Island: looked at over Safari and the Home Screen. One tap on it opened Maps. The small floating window: only in an iPad simulator, because the iPhone ones don't have it
+- "Hey Friday" with Friday fully closed, as an action in Shortcuts: it listened over the other app, answered a sum there, and opened Maps by itself, without a tap or a question from iOS. What it "heard" was made up, because the simulator had no microphone. Pressed straight from Friday's own row in Shortcuts, iOS 26.5's simulator says "Unable to run App Shortcut". [Others see that with every app](https://developer.apple.com/forums/thread/836585)
+- Not tried: saying "Hey Friday" through the iPhone's Vocal Shortcuts. The simulator doesn't have them
 - What a locked iPhone refuses: only with made-up sentences in tests. The three voices to download: only that they build
 - Not tried: on that iPhone, Siri, the Action button, the camera, a call, and your yes on the iPhone to a real question from the Mac (only to a made-up one)
 

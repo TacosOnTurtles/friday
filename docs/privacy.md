@@ -29,6 +29,10 @@ What each company keeps, and for how long, is in its own terms.
 
 Your voice becomes text on the iPhone. With "Hey Friday" on, the microphone stays open there too: what isn't meant for Friday is turned into words on the iPhone and forgotten at once. **Settings > Privacy** shows exactly what was sent last. Contacts are only read to find the person you name.
 
+**The star over other apps** shows what Friday heard and answered, so somebody next to you can read it. On the Lock Screen it never shows words. You can turn it off in **Settings > Voice**.
+
+**Vocal Shortcuts** belong to iOS, not to Friday. If you set one up, Apple's software listens for the phrase, [on the iPhone](https://support.apple.com/guide/iphone/use-vocal-shortcuts-iph7f242ea2c/ios). Friday's microphone only starts after it.
+
 ## What stays
 
 - **Your voice,** unless live talk is on. It becomes text on your Mac.
