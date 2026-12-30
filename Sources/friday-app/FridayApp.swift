@@ -516,6 +516,9 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         case .thinking:
             model.next = "Thinking"
             show(.thinking(model.said))
+        case .looking(let app):
+            model.next = "Looking at \(app)"
+            show(.working("Looking at \(app)", proven: 0, of: 1))
         case .step(let words, let proven, let all):
             let before = model.steps.map(\.seconds).reduce(0, +)
             model.steps.append(.init(id: model.steps.count, words: words, seconds: max(0, Date().timeIntervalSince(began) - before)))

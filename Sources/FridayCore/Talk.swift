@@ -44,6 +44,8 @@ public struct Router: Sendable {
         /// Friday still checks that it is an address of the open web.
         case site(String)
         case need(String)
+        /// It can't answer without seeing your screen. You are asked first.
+        case look
     }
 
     public let brain: any Brain
@@ -51,6 +53,13 @@ public struct Router: Sendable {
 
     /// Your words, the date, and what you and Friday said in the last minutes. Not your list of apps, and nothing from the screen.
     public func request(_ said: String, exchanges: [Planner.Exchange] = [], before: [Planner.Exchange] = [], now: Date = Date(), zone: TimeZone = .current) -> Planner.Sent {
+        var prompt = Self.opening(before, now: now, zone: zone) + "The user said: \(quoted(said))\n"
+        for one in exchanges { prompt += "You asked: \(quoted(one.question))\nThe user answered: \(quoted(one.answer))\n" }
+        return Planner.Sent(system: Self.instructions, prompt: prompt)
+    }
+
+    /// The date, and what you two said in the last minutes.
+    static func opening(_ before: [Planner.Exchange], now: Date, zone: TimeZone) -> String {
         let clock = DateFormatter()
         clock.locale = Locale(identifier: "en_US_POSIX")
         clock.timeZone = zone
@@ -61,9 +70,7 @@ public struct Router: Sendable {
             for one in before { prompt += "The user said: \(quoted(one.question))\nYou answered: \(quoted(one.answer))\n" }
             prompt += "\n"
         }
-        prompt += "The user said: \(quoted(said))\n"
-        for one in exchanges { prompt += "You asked: \(quoted(one.question))\nThe user answered: \(quoted(one.answer))\n" }
-        return Planner.Sent(system: Self.instructions, prompt: prompt)
+        return prompt
     }
 
     public func ask(_ sent: Planner.Sent) async throws -> (route: Route, answer: BrainAnswer) {
@@ -74,6 +81,7 @@ public struct Router: Sendable {
     static func read(_ text: String) -> Route {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if !text.contains(where: \.isNewline) {
+            if text.lowercased() == "look" { return .look }
             if let name = Plan.oneQuote(after: "app", in: text) { return .app(name) }
             if let question = Plan.oneQuote(after: "need", in: text) { return .need(question) }
             if let address = Plan.oneQuote(after: "site", in: text) { return .site(address) }
@@ -84,18 +92,19 @@ public struct Router: Sendable {
     }
 
     static let instructions = """
-        You are Friday, a friendly voice assistant on the user's Mac. The user said something without naming an app. Decide which of these four it is, and reply with exactly one of them:
+        You are Friday, a friendly voice assistant on the user's Mac. The user said something without naming an app. Decide which of these five it is, and reply with exactly one of them:
 
         1. A question or small talk you can answer yourself: reply with only the answer. It is read out loud, so use plain sentences: no lists, no headings, no Markdown, no links. One or two short sentences, or up to five if they ask you to explain or write something. Use the user's language.
         2. Something to do in an app on the Mac: reply with one line, app "NAME", with the app's usual English name on a Mac. For example: app "Music". A reminder is app "Reminders", an event is app "Calendar", a note is app "Notes", a setting of the Mac is app "System Settings".
         3. Something to do, but one thing is missing that you can't know: reply with one line, need "QUESTION". If they want to send a message and didn't say in which app, reply need "In which app?".
         4. A website to open, or something to look for on the web: reply with one line, site "ADDRESS". For example: site "github.com", or site "google.com/search?q=cheap+flights".
+        5. A question about what is on their screen right now, which you can't answer without seeing it: reply with one word, look. The user is then asked, and you get a picture. Not for something you two just talked about.
 
         Rules:
         - If they go on with something you just did in an app ("now open the first one"), reply with that app again.
         - You can't do anything yourself. Never say that you did something or will do it.
         - You can't look anything up. For the weather, news, prices or scores, say that you can't look that up yourself, and offer to open a website or an app where they can see it.
-        - You don't know what is on the screen, in their files, messages or calendar. Never guess about them.
+        - You don't know what is on the screen (reply look if you need to), in their files, messages or calendar. Never guess about them.
         - If you aren't sure of a fact, say so.
         """
 }

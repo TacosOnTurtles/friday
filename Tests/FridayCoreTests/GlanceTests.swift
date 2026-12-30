@@ -1,0 +1,31 @@
+import Foundation
+import Testing
+@testable import FridayCore
+
+@Test(arguments: [
+    "What should I fill here?", "What should I fail here?", "Can you see my screen like screenshot it and see my cursor?", "take a look at the input and tell me what I can fill there",
+    "Look at my screen", "hey Friday, look at this page and tell me if it's safe", "What's on my screen?", "Explain this error", "what does this error mean", "Summarize this page",
+    "what do I put in this field", "How should I answer this question?", "What am I looking at?", "Read this page", "what can I write in this box?",
+]) func youPlainlyAskedHerToLook(said: String) { #expect(Glance.asked(said)) }
+
+/// None of these may send a picture without a question first.
+@Test(arguments: [
+    "Don't look at my screen", "what's my screen time", "check my screen time", "What can I do here in Pune?", "What should I do there?", "Open Safari", "read my notes", "look at the weather",
+    "What should I write to Maya?", "explain this", "how do I fill a tyre", "Look at this page and send it to Maya", "stop looking at my screen", "turn off the screen", "what is a web page?", "make a note about the form",
+]) func sheDoesNotLookByHerself(said: String) { #expect(!Glance.asked(said)) }
+
+@Test func theAICanOnlyAskToLook() {
+    #expect(Router.read("look") == .look && Router.read(" Look\n") == .look)
+    #expect(Router.read("look at that, a rainbow") == .answer("look at that, a rainbow"))
+}
+
+@Test func theQuestionGoesWithTheNameOfTheAppAndTheTalk() {
+    let sent = Glance.request("What should I fill here?", of: "Google Chrome", before: [.init(question: "hi", answer: "Hi!")])
+    #expect(sent.prompt.contains("\"Google Chrome\"") && sent.prompt.contains("\"What should I fill here?\"") && sent.prompt.contains("You answered: \"Hi!\""))
+}
+
+@Test func cardNumbersAreFound() {
+    // The usual made-up numbers for testing.
+    #expect(Glance.hasCardNumber("4242 4242 4242 4242") && Glance.hasCardNumber("Card: 3782-822463-10005 (Amex)"))
+    #expect(!Glance.hasCardNumber("4242 4242 4242 4241") && !Glance.hasCardNumber("+91 98200 12345") && !Glance.hasCardNumber("30 December 2026"))
+}
