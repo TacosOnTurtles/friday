@@ -6,6 +6,8 @@ let package = Package(
     platforms: [.macOS(.v15), .iOS(.v18)],
     products: [
         .library(name: "FridayCore", targets: ["FridayCore"]),
+        // Everything of the iPhone app that isn't a call to the iPhone itself.
+        .library(name: "PhoneKit", targets: ["PhoneKit"]),
     ],
     dependencies: [
         // Kokoro and Parakeet on the Mac and iPhone, without Python. Apache 2.0.
@@ -34,6 +36,9 @@ let package = Package(
         .executableTarget(name: "friday-app", dependencies: ["FridayCore", "MacHands", "Brains", "FridayEngine", "FridayUI", "StarUI", "Voice"]),
         // The star and its bar. SwiftUI only, so an iPhone app can use it too.
         .target(name: "StarUI"),
+        // The iPhone app's thinking.
+        .target(name: "PhoneKit", dependencies: ["FridayCore", "Brains"]),
+        .testTarget(name: "PhoneKitTests", dependencies: ["PhoneKit"]),
         // Friday's windows. They only show things, so they can be drawn without Friday running.
         .target(name: "FridayUI", dependencies: ["FridayCore", "StarUI"]),
         // Draws every screen into a picture, to look at the design.
