@@ -15,8 +15,12 @@ public struct Settings: Codable, Equatable, Sendable {
     public var look = Look.auto
     public var palette = Palette.midnight
     public var glass = false
-    public enum Snow: String, Codable, CaseIterable, Sendable { case winter, always, never }
-    public var snow = Snow.winter
+    public enum Air: String, Codable, CaseIterable, Sendable {
+        case season, snow, blossom, autumn, rain, sun, eerie, none
+        /// `nil`: a calm window.
+        public var weather: Weather? { self == .season ? .season() : Weather(rawValue: rawValue) }
+    }
+    public var weather = Air.season
     /// Sparks from the star drift through the window.
     public var sparks = true
     public var barPlace = Place.bottom
@@ -72,6 +76,8 @@ public struct Settings: Codable, Equatable, Sendable {
         guard var settings = try? JSONDecoder().decode(Settings.self, from: both) else { return Settings() }
         // Nobody chose the old usual key, and it opens Raycast.
         if yours["ignoreBelow"] == nil, settings.talkKey == .oldTalk { settings.talkKey = .usualTalk }
+        // Until 30 December 2026 there was only snow.
+        if yours["weather"] == nil, let snow = yours["snow"] as? String { settings.weather = ["always": .snow, "never": .none][snow] ?? .season }
         return settings
     }
 }

@@ -168,6 +168,7 @@ Each one must work 10 times out of 10 before the next.
 - [ ] **8.15 Small things without AI.** Websites and web searches, scroll and tab keys, and how the Mac's memory, processor, battery and disk are doing. *Built. Tried for real on 30 Dec 2026, in the app from the disk image: "open wikipedia" and "search youtube for snow" opened in the browser in 0.1 s, and the vitals were read. "New tab", "next tab" and "previous tab" were seen working in Chrome. Scroll, zoom, reload and back were sent, but not watched.*
 - [ ] **8.16 Start a Claude Code session with a message.** Asks first, and always when the message is delicate. *Built, never tried for real.*
 - [ ] **8.17 The big star.** Half as big again, with a glow, bursts, sparks through the window and snow in winter. *Built. The app itself uses almost no processor for it. Waits for your judgement.*
+- [ ] **8.18 Weather.** Snow, cherry blossom, autumn, rain, sun and eerie, by season or your pick, in place of the snow switch. The snow now really falls; before, it only showed at the top edge. *Built and looked at in pictures, in all six. Waits for you to see it move.*
 
 ## Step 9. Your own keys, for more choices
 

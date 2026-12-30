@@ -44,7 +44,7 @@ public struct MainWindow: View {
         sky.energy = model.voice > 0.05 ? 1 : model.isBusy ? 0.5 : 0
         sky.burst = model.burst
         sky.flies = model.settings.sparks
-        sky.snows = model.settings.snow == .always || (model.settings.snow == .winter && Sky.isWinter())
+        sky.weather = model.settings.weather.weather
         sky.isCalm = calm
         return sky
     }
