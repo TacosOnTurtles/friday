@@ -97,7 +97,8 @@ Quit Friday and move it to the Trash. What it saved is in `~/Library/Application
 |---|---|---|
 | Reminders, events, timers, alarms | "Remind me to call home at 6 pm". It checks that the thing is really there, and you can undo it | none |
 | "What's on my calendar tomorrow?" | It reads your calendar out | none |
-| Messages, WhatsApp, Telegram, Mail | It writes the message. **You press send** | none |
+| Messages, WhatsApp, Telegram, Mail | "Text Mum I'm late", or "WhatsApp Mum saying hi". It writes the message. **You press send**. Wrong app? Say "on WhatsApp" | none |
+| Other apps | "Open WhatsApp", "open my WhatsApp chat with Mum" | none |
 | Calls, maps, websites, your own shortcuts | It opens the right place | none |
 | Questions | "Why is the sky blue?" | Apple's own, on the iPhone. Or your key, or your Mac |
 | A photo | "What does this letter want from me?" | Apple's AI only gets the words in the photo. Your key or your Mac gets the photo |
@@ -113,6 +114,7 @@ Quit Friday and move it to the Trash. What it saved is in `~/Library/Application
 - Siri: "Talk to Friday", or "Ask Friday"
 
 - **"Hey Friday"**: turn it on in **Settings > Voice**. It works while Friday is open. A second switch keeps it listening in other apps and while the iPhone is locked
+- **From another app or the Home Screen,** Friday can't open an app by itself: iOS allows that only to the app on the screen. So it shows a note, "Tap to go on in WhatsApp", without names or words. One tap and it goes on. iOS asks you once to allow notes; without them, open Friday within 5 minutes and it goes on too
 - **A star on the Lock Screen** while it listens there. It says whether Friday can hear you, is thinking or is done, and never shows your words or an answer. iOS asks you once to allow it. On an iPhone with a Dynamic Island it is there too, over other apps; an iPhone without one can only show it on the Lock Screen. iOS takes it away after some hours; opening Friday brings it back
 - **The pill from the Mac,** inside the app: thinking, working, done, with a stop button
 
@@ -834,9 +836,10 @@ Only in Apple's simulator (iPhone 17, iOS 26.5), on 30 December 2026:
 - On a real iPhone 13 with iOS 27.3.1: it was installed, and it opens. Nothing else is proven there yet
 - "Hey Friday" on a real iPhone 13: three calls were all heard, and one set a timer. "Only my voice" wrongly turned the other two away (0.44 and 0.47, where 0.5 was needed). The line is now 0.4, which 8% of other made-up voices pass, instead of 4%. Not tried again yet with the real voice
 - The star on the Lock Screen, in the Dynamic Island, and the pill inside the app: looked at in the simulator, with the microphone off and a made-up AI. Not yet on a real iPhone
+- WhatsApp on a real iPhone 13, asked by a test and not by voice: "open WhatsApp" opened it, and a message to your own chat was written there, not sent. Asked while WhatsApp was in front, Friday showed its note. Tapping the note was only tried in the simulator, with Maps
 - What a locked iPhone refuses: only with made-up sentences in tests. The three voices to download: only that they build
 - The Claude app through a shortcut: in the simulator, which has no Claude app, the question reached a stand-in shortcut, and a missing shortcut was explained. An answer never came back there, because Apple's shortcut runner crashed twice at that point. On a real iPhone 13 (iOS 27.3) it answered three times, on 30 December 2026
-- Not tried: on that iPhone, talking, Siri, the Action button, the camera, a call, WhatsApp, and your yes on the iPhone to a real question from the Mac (only to a made-up one)
+- Not tried: on that iPhone, talking, Siri, the Action button, the camera, a call, and your yes on the iPhone to a real question from the Mac (only to a made-up one)
 
 ## Not tried for real
 
