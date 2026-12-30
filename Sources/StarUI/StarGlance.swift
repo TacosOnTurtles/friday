@@ -3,9 +3,12 @@ import Foundation
 import ActivityKit
 #endif
 
-/// What the star on the Lock Screen says. Anybody can see it there, so it never holds your words or an answer.
+/// What the star says on the Lock Screen and over other apps.
 public enum StarGlance: String, Codable, Hashable, Sendable, CaseIterable {
-    case starting, ready, deaf, listening, thinking, working, asking, done, failed
+    case starting, ready, deaf, listening, thinking, working, asking, offering, done, failed
+
+    /// It listens or works, so it moves.
+    public var isAwake: Bool { [.listening, .thinking, .working].contains(self) }
 
     public var title: String {
         switch self {
@@ -16,6 +19,7 @@ public enum StarGlance: String, Codable, Hashable, Sendable, CaseIterable {
         case .thinking: "Thinking"
         case .working: "Working on it"
         case .asking: "I need an answer"
+        case .offering: "Tap to go on"
         case .done: "Done"
         case .failed: "That didn't work"
         }
@@ -30,6 +34,7 @@ public enum StarGlance: String, Codable, Hashable, Sendable, CaseIterable {
         case .thinking: "Thinking"
         case .working: "Working"
         case .asking: "Answer"
+        case .offering: "Tap"
         case .done: "Done"
         case .failed: "Failed"
         }
@@ -41,12 +46,13 @@ public enum StarGlance: String, Codable, Hashable, Sendable, CaseIterable {
         case .ready: "Or tap to talk"
         case .deaf: "Tap to open me, and I'll listen again"
         case .asking, .done, .failed: "Tap to open me"
+        case .offering: "One tap, and I go on"
         }
     }
 
     public var light: Light {
         switch self {
-        case .asking: .amber
+        case .asking, .offering: .amber
         case .done: .mint
         case .failed: .coral
         case .deaf: .silver
@@ -62,7 +68,9 @@ public struct StarActivity: ActivityAttributes {
         public var glance: StarGlance
         /// One more with each change, so that the star turns.
         public var turns: Int
-        public init(_ glance: StarGlance, turns: Int) { (self.glance, self.turns) = (glance, turns) }
+        /// What you said or what came of it. Only while the iPhone is unlocked: on the Lock Screen anybody could read it.
+        public var words: String?
+        public init(_ glance: StarGlance, turns: Int, words: String? = nil) { (self.glance, self.turns, self.words) = (glance, turns, words) }
     }
     public init() {}
 }
