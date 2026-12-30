@@ -3,6 +3,13 @@ import PhoneKit
 import StarUI
 import SwiftUI
 
+/// Small words under a group.
+private struct Foot<Words: View>: View {
+    @Environment(\.theme) private var theme
+    @ViewBuilder let words: Words
+    var body: some View { words.foregroundStyle(theme.quiet) }
+}
+
 /// Every sheet has a name, a way out, and the theme behind it.
 struct Page<Content: View>: View {
     @Environment(\.theme) private var theme
@@ -127,15 +134,15 @@ struct VoicePage: View {
                 Toggle("Speak when I spoke", isOn: $phone.settings.speaks)
                 Toggle("Speak when I typed too", isOn: $phone.settings.alwaysSpeaks)
                 Toggle("Keep talking", isOn: $phone.settings.goesOn)
-            } footer: { Text("With Keep talking, I listen again after each answer. If you say nothing, I stop.") }
+            } footer: { Foot { Text("With Keep talking, I listen again after each answer. If you say nothing, I stop.") } }
             Section {
                 Picker("Voice", selection: $phone.settings.voice) { Text("The best one here").tag(""); ForEach(voices, id: \.id) { Text("\($0.name), \($0.about)").tag($0.id) } }
                 VStack(alignment: .leading) { Text("Speed"); Slider(value: $phone.settings.speed, in: 0.6...1.6) { Text("Speed") } minimumValueLabel: { Image(systemName: "tortoise") } maximumValueLabel: { Image(systemName: "hare") } }
                 Button("Say something") { phone.sample() }
-            } footer: { Text("More lifelike voices are free: Settings app, Accessibility, Read & Speak, Voices.") }
+            } footer: { Foot { Text("More lifelike voices are free: Settings app, Accessibility, Read & Speak, Voices.") } }
             Section {
                 Picker("I speak", selection: $phone.settings.language) { ForEach(languages, id: \.id) { Text($0.name).tag($0.id) } }
-            } footer: { Text("Your voice is turned into text on this iPhone. The sound never leaves it.") }
+            } footer: { Foot { Text("Your voice is turned into text on this iPhone. The sound never leaves it.") } }
         }
         .task {
             voices = Speaking.voices()
@@ -159,13 +166,13 @@ struct BrainPage: View {
             Section {
                 one("apple", "Apple", AppleBrain.trouble ?? "Free, no key, and it works offline. Nothing leaves this iPhone. Good for short questions.", canPick: AppleBrain.trouble == nil)
                 one("mac", "Your Mac", phone.pairing == nil ? "Connect your Mac first" : "The AI you picked in Friday on your Mac. It must be awake and near.", canPick: phone.pairing != nil)
-            } footer: { Text("Reminders, events, timers, alarms and messages need no AI. I do those myself.") }
+            } footer: { Foot { Text("Reminders, events, timers, alarms and messages need no AI. I do those myself.") } }
             Section {
                 ForEach(Phone.companies, id: \.0) { id, name in
                     one(id, name, phone.keys.contains(id) ? "With your own key" : "Needs your own key", canPick: true)
                         .swipeActions { if phone.keys.contains(id) { Button("Remove the key", role: .destructive) { phone.removeKey(id) } } }
                 }
-            } header: { Text("With your own key") } footer: { Text("Your question goes to that company, and you pay them. The key stays in this iPhone's Keychain.") }
+            } header: { Text("With your own key") } footer: { Foot { Text("Your question goes to that company, and you pay them. The key stays in this iPhone's Keychain.") } }
         }
         .alert("Your \(Phone.companies.first { $0.0 == adding }?.1 ?? "") key", isPresented: .init(get: { adding != nil }, set: { if !$0 { adding = nil } })) {
             SecureField("Key", text: $key)
@@ -205,7 +212,7 @@ struct MacPage: View {
                     LabeledContent(pairing.mac) { state }
                     if phone.mac == .away { Button("Look for it again") { phone.callMac() } }
                     Button("Forget this Mac", role: .destructive) { phone.forgetMac() }
-                } footer: { Text("Say \u{201C}On my Mac, make a note: call the bank\u{201D}. I ask you here before anything is sent or deleted there. Your Mac must be awake and unlocked, with Friday open.") }
+                } footer: { Foot { Text("Say \u{201C}On my Mac, make a note: call the bank\u{201D}. I ask you here before anything is sent or deleted there. Your Mac must be awake and unlocked, with Friday open.") } }
             } else {
                 Section {
                     step(1, "Open Friday on your Mac")
@@ -217,7 +224,7 @@ struct MacPage: View {
                     Button("Scan the code", systemImage: "qrcode.viewfinder") { isScanning = true }
                     #endif
                     PasteButton(payloadType: String.self) { texts in Task { @MainActor in pair(texts.first ?? "") } }.labelStyle(.titleAndIcon)
-                } footer: { Text("The code holds a secret only these two know. Everything between them is encrypted and stays on your own network.") }
+                } footer: { Foot { Text("The code holds a secret only these two know. Everything between them is encrypted and stays on your own network.") } }
             }
         }
         .alert(trouble ?? "", isPresented: .init(get: { trouble != nil }, set: { if !$0 { trouble = nil } })) { Button("OK") {} }
@@ -236,7 +243,7 @@ struct MacPage: View {
         switch phone.mac {
         case .none, .away: Text("Not in reach")
         case .calling: ProgressView()
-        case .here(let brain): Label(brain.isEmpty ? "Connected" : brain, systemImage: "checkmark.circle.fill").foregroundStyle(theme.good)
+        case .here(let brain): HStack(spacing: 6) { Image(systemName: "checkmark.circle.fill"); Text(brain.isEmpty ? "Connected" : brain) }.foregroundStyle(theme.good).fixedSize()
         }
     }
 }
@@ -258,7 +265,7 @@ struct UsagePage: View {
                     if !dollars.isEmpty { LabeledContent("About", value: dollars.reduce(0, +).formatted(.currency(code: "USD").precision(.fractionLength(2...4)))) }
                 }
             }
-            Section {} footer: { Text("What your Mac is asked is counted on the Mac.") }
+            Section {} footer: { Foot { Text("What your Mac is asked is counted on the Mac.") } }
         }
     }
 }
@@ -271,7 +278,7 @@ struct CanDoPage: View {
             part("Go somewhere", ["Take me to the airport", "Open Spotify", "Search for cheap flights to Goa", "Run my Good Night shortcut"])
             part("Answers", ["Why is the sky blue?", "Translate good night into Hindi", "A photo, and \u{201C}What does this say?\u{201D}"])
             part("On your Mac", ["On my Mac, make a note: call the bank"])
-            Section {} footer: { Text("Apple doesn't let any app press buttons in other apps on an iPhone. That's why you press send yourself.") }
+            Section {} footer: { Foot { Text("Apple doesn't let any app press buttons in other apps on an iPhone. That's why you press send yourself.") } }
         }
     }
     private func part(_ name: String, _ all: [String]) -> some View { Section(name) { ForEach(all, id: \.self) { Text($0) } } }
