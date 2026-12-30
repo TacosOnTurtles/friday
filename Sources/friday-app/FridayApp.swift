@@ -16,11 +16,13 @@ typealias Choices = FridayUI.Settings
 /// Friday, the app: a star in the menu bar, one window, the star bar, ears and a mouth.
 @MainActor
 final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopoverDelegate {
-    private let store = Store()
+    private lazy var store = script?.requests.contains("talk") == true ? Store(.temporaryDirectory.appending(path: "friday-try")) : Store()
     private var settingsFile: URL { store.folder.appending(path: "settings.json") }
     let model: AppModel
     /// For trying it out without anybody there.
     var script: (requests: [String], pictures: URL)?
+    /// Then nothing is said out loud, no microphone opens, and no AI is asked.
+    var pretend: PretendTalk?
     var isWorking: Bool { work != nil }
     /// While somebody else uses the Mac: nothing on the screen, and the keyboard stays theirs.
     var isUnseen: Bool { script?.requests.first == "unseen" }
@@ -92,6 +94,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
             return NSApp.terminate(nil)
         }
         NSApp.mainMenu = menu()
+        bar.isOff = isUnseen
         connect()
         load()
         model.local = Self.localModels()
@@ -318,11 +321,11 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
 
     private var canHear: Bool { model.isHere(model.settings.ears.rawValue) }
     /// It can take an answer by voice right now.
-    private var hearsYou: Bool { canHear && Microphone.isAllowed }
+    private var hearsYou: Bool { pretend != nil || canHear && Microphone.isAllowed }
 
-    private func say(_ words: String) async { await talk.say(words) }
-    private func listen(for seconds: Double) async -> String? { await talk.listen(for: seconds) }
-    private func ring(_ kind: Chime.Kind) { if model.settings.sounds { chime.play(kind) } }
+    private func say(_ words: String) async { if let pretend { await pretend.say(words) } else { await talk.say(words) } }
+    private func listen(for seconds: Double) async -> String? { if let pretend { await pretend.listen(for: seconds) } else { await talk.listen(for: seconds) } }
+    private func ring(_ kind: Chime.Kind) { if model.settings.sounds, pretend == nil { chime.play(kind) } }
 
     private func setKeys() {
         keys.removeAll()
@@ -490,7 +493,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
 
     // MARK: Doing
 
-    private func start(_ said: String, bySpeech: Bool) {
+    func start(_ said: String, bySpeech: Bool) {
         guard work == nil else {
             // It waits its turn.
             if queue.count < 5 { queue.append((said, bySpeech)) }
@@ -514,7 +517,8 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         model.next = "Getting ready"
         show(.thinking(said))
         let stop = StopSignal(), settings = model.settings, began = Date()
-        var engine = Engine { try await BrainChoice.make(settings.brain, model: settings.models[settings.brain]) }
+        let pretend = pretend
+        var engine = Engine { if let pretend { pretend } else { try await BrainChoice.make(settings.brain, model: settings.models[settings.brain]) } }
         engine.live = LiveChoice.steps(settings)
         way = nil
         engine.store = store
@@ -724,7 +728,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
     }
 
     /// The two buttons in the star bar.
-    private func pressed(_ agreed: Bool) {
+    func pressed(_ agreed: Bool) {
         if yes != nil { return answer(agreed) }
         guard words != nil, let question = model.missing else { return }
         guard agreed else { return stop("you pressed Cancel") }
@@ -772,7 +776,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         let mine = wordsNumber
         show(.needing(question, isListening: !aloud))
         hearing = Task {
-            let ask = AskAloud(show: { [weak self] isListening in
+            let ask = AskAloud(patience: pretend?.patience ?? 12, show: { [weak self] isListening in
                 guard let self, !Task.isCancelled, words != nil, mine == wordsNumber else { return }
                 if isListening { ring(.listen) }
                 show(.needing(question, isListening: isListening))
