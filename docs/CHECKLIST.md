@@ -206,13 +206,14 @@ As Freefall does it: a version tag makes GitHub build the app, test it, sign it 
 - [ ] **12.1 One page that shows Friday,** with the star, a real video and a download button. *Only claims that were measured. Proposed as a picture first.*
 - [x] **12.2 Docs:** start, talk, settings, safety, what leaves your Mac, your own keys, when it doesn't work. *Written as pages in `docs/`, with the designs of Skydive, Freefall and Friday, and every number we have. They move to the website when there is one.*
 - [x] **12.3 `llms.txt`:** the same facts in plain text for AI tools, made from the docs so that they never disagree. *`./llms` makes it, and a release stops if it is old.*
-- [ ] **12.4 Put online.** *Needs your yes, a name for the site, and the licence.*
+- [ ] **12.4 Put online.** *Needs your yes and a name for the site.*
 
 ## Before showing it to people
 
 - [ ] The video shows only things that really work, at real speed or marked as sped up.
 - [x] The README says what works and what doesn't.
-- [ ] A license is chosen, and the name is checked again.
+- [x] A license is chosen: MIT, on 30 December 2026.
+- [ ] The name is checked again.
 
 ## After the Mac: iPhone
 
