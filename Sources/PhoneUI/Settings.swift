@@ -174,6 +174,7 @@ extension VoicePage {
             #if os(iOS)
             if phone.settings.heyFriday, phone.settings.heyFridayAway, phone.settings.lockStar, FloatingStar.isPossible { Toggle("Star in a small window too", isOn: $phone.settings.starFromBottom) }
             #endif
+            NavigationLink("When Friday is closed too") { HeyPage() }
         } footer: {
             Foot {
                 switch phone.waking {
@@ -202,6 +203,39 @@ extension VoicePage {
             if phone.settings.onlyMyVoice, let turnedAway = phone.turnedAway { Text("At \(turnedAway.formatted(date: .omitted, time: .shortened)) I heard \u{201C}Hey Friday\u{201D}, but it didn't sound like you. If it was you, teach me your voice again, or turn this off.") }
             Text("You read three sentences. They are kept as numbers on this iPhone; the sound isn't. It helps against the TV and other people. It is not a lock.")
         } }
+    }
+}
+
+// MARK: Hey Friday, by iOS itself
+
+/// Only iOS may listen for a closed app. Its Vocal Shortcuts do, and they can run Friday's "Hey Friday" action.
+struct HeyPage: View {
+    var body: some View {
+        Page(name: "Hey Friday") {
+            Section {
+                Step(1, "Open the iPhone's Settings, then Accessibility, then Vocal Shortcuts")
+                Step(2, "Tap Set Up, then Continue. If you have one already, tap Add Action")
+                Step(3, "In the list, find Friday and pick \u{201C}Hey Friday\u{201D}")
+                Step(4, "Type \u{201C}Hey Friday\u{201D} as the phrase, and say it when it asks")
+            } header: { Text("Once") } footer: { Foot { Text("Then the iPhone listens for it, also when Friday is closed. Say \u{201C}Hey Friday\u{201D}, wait for the star, and say what you want. You stay where you are; Friday only comes up to open another app.") } }
+            Section {
+                Text("Action button, if yours has one: Settings, Action Button, Shortcut, Hey Friday")
+                Text("Two taps on the back: Settings, Accessibility, Touch, Back Tap, Hey Friday")
+            } header: { Text("Without your voice") } footer: { Foot { Text("Friday isn't in a list? In Shortcuts, tap +, add \u{201C}Hey Friday\u{201D}, and pick that shortcut instead.") } }
+        }
+    }
+}
+
+/// One step of something you set up once.
+struct Step: View {
+    @Environment(\.theme) private var theme
+    let number: Int
+    let words: String
+
+    init(_ number: Int, _ words: String) { (self.number, self.words) = (number, words) }
+
+    var body: some View {
+        Label { Text(words) } icon: { Text("\(number)").font(.footnote.weight(.bold)).foregroundStyle(theme.onGlow).frame(width: 24, height: 24).background(theme.glow, in: .circle) }
     }
 }
 
@@ -272,11 +306,11 @@ struct AnswerAppPage: View {
     var body: some View {
         Page(name: "The \(app.name)") {
             Section {
-                step(1, "In Shortcuts, tap + for a new shortcut")
-                step(2, "Search for \(app.company), and add \u{201C}Ask \(app.company)\u{201D}. Tap its arrow and turn off \u{201C}Show When Run\u{201D}")
-                step(3, "Tap Message. In the row above the keyboard, swipe left and tap \u{201C}Shortcut Input\u{201D}")
-                step(4, "Search for \u{201C}Stop and Output\u{201D} and add it. Tap Result, so that it shows \u{201C}Ask \(app.company)\u{201D} once")
-                step(5, "Tap the name on top, then Rename: \u{201C}\(app.shortcut)\u{201D}")
+                Step(1, "In Shortcuts, tap + for a new shortcut")
+                Step(2, "Search for \(app.company), and add \u{201C}Ask \(app.company)\u{201D}. Tap its arrow and turn off \u{201C}Show When Run\u{201D}")
+                Step(3, "Tap Message. In the row above the keyboard, swipe left and tap \u{201C}Shortcut Input\u{201D}")
+                Step(4, "Search for \u{201C}Stop and Output\u{201D} and add it. Tap Result, so that it shows \u{201C}Ask \(app.company)\u{201D} once")
+                Step(5, "Tap the name on top, then Rename: \u{201C}\(app.shortcut)\u{201D}")
                 Button(isCopied ? "Copied" : "Copy the name", systemImage: isCopied ? "checkmark" : "doc.on.doc") {
                     #if os(iOS)
                     UIPasteboard.general.string = app.shortcut
@@ -295,7 +329,6 @@ struct AnswerAppPage: View {
         }
     }
 
-    private func step(_ number: Int, _ words: String) -> some View { Label { Text(words) } icon: { Text("\(number)").font(.footnote.weight(.bold)).foregroundStyle(theme.onGlow).frame(width: 24, height: 24).background(theme.glow, in: .circle) } }
 }
 
 // MARK: Your Mac
@@ -316,9 +349,9 @@ struct MacPage: View {
                 } footer: { Foot { Text("Say \u{201C}On my Mac, make a note: call the bank\u{201D}. I ask you here before anything is sent or deleted there. Your Mac must be awake and unlocked, with Friday open.") } }
             } else {
                 Section {
-                    step(1, "Open Friday on your Mac")
-                    step(2, "Go to iPhone, and turn it on")
-                    step(3, "Scan the code you see there")
+                    Step(1, "Open Friday on your Mac")
+                    Step(2, "Go to iPhone, and turn it on")
+                    Step(3, "Scan the code you see there")
                 }
                 Section {
                     #if os(iOS)
@@ -339,7 +372,6 @@ struct MacPage: View {
     }
 
     private func pair(_ code: String) { do { try phone.pair(code) } catch { trouble = "\(error)" } }
-    private func step(_ number: Int, _ words: String) -> some View { Label { Text(words) } icon: { Text("\(number)").font(.footnote.weight(.bold)).foregroundStyle(theme.onGlow).frame(width: 24, height: 24).background(theme.glow, in: .circle) } }
     @ViewBuilder private var state: some View {
         switch phone.mac {
         case .none, .away: Text("Not in reach")
