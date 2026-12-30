@@ -33,23 +33,23 @@ With the second switch the orange dot stays on, and it uses more battery. If you
 
 In **Settings > Voice > Friday's voice** you can download three more lifelike voices: Supertonic (220 MB, Hindi too), Phonon (175 MB) and Kokoro (750 MB, needs a newer iPhone). In the background, and until such a voice is ready, Apple's voice speaks. These have not been tried on a real iPhone yet.
 
-## Your Claude app, without the Mac
+## Your Claude or ChatGPT app, without the Mac
 
-Only in the branch `claude-subscription`. Friday has no Claude login. It hands your question to a shortcut, the Claude app on your iPhone answers with your own plan, and the shortcut brings the answer back.
+Only in the branch `claude-subscription`. Friday has no login of its own. It hands your question to a shortcut, the Claude or ChatGPT app on your iPhone answers with your own plan, and the shortcut brings the answer back.
 
-You make the shortcut once. **Settings > Who answers > The Claude app** shows it too:
+You make the shortcut once. **Settings > Who answers** shows it too, for each app:
 
 1. In Shortcuts, tap **+**.
-2. Search for Claude, and add **Ask Claude**.
+2. Search for the app, and add **Ask Claude** or **Ask ChatGPT**.
 3. Tap its message. In the row above the keyboard, swipe left and tap **Shortcut Input**.
-4. Tap the name on top, then **Rename**: `Friday Claude`.
+4. Tap the name on top, then **Rename**: `Friday Claude` or `Friday ChatGPT`.
 5. Back in Friday, tap **Try it**. If Shortcuts asks whether text may be shared, tap **Always Allow**.
 
 - Shortcuts comes up for a moment with each question. So Friday must be open: from another app or while locked, it asks you to open it first.
-- It counts toward [your plan's limits](https://support.claude.com/en/articles/10263469-use-claude-app-intents-shortcuts-and-widgets-on-ios), and the Claude app picks the model.
-- Of a photo, Claude only gets the words.
+- It counts toward [your plan's limits](https://support.claude.com/en/articles/10263469-use-claude-app-intents-shortcuts-and-widgets-on-ios), and that app picks the model.
+- Of a photo, only the words go along.
 
-**Not proven yet:** Anthropic's page doesn't say whether "Ask Claude" hands its answer on to a shortcut. If it doesn't, this can't work, and Friday tells you that it came back empty.
+**Not proven yet:** Anthropic's page doesn't say whether "Ask Claude" hands its answer on to a shortcut, and we found no page from OpenAI about "Ask ChatGPT". If an app doesn't, this can't work with it, and Friday tells you that it came back empty.
 
 ## Put it on your iPhone
 
