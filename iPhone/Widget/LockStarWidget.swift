@@ -28,6 +28,6 @@ struct LockStarWidget: Widget {
     /// Friday says that it is alive once a minute. If that stops, it can't hear you.
     private static func now(_ context: ActivityViewContext<StarActivity>) -> StarGlance { context.isStale ? .deaf : context.state.glance }
     private static func words(_ context: ActivityViewContext<StarActivity>) -> String? { context.isStale ? nil : context.state.words }
-    /// At rest a tap starts to listen. Otherwise it only opens Friday.
-    private static func link(_ glance: StarGlance) -> URL? { URL(string: glance == .ready ? "friday://listen" : "friday://open") }
+    /// At rest, and when it needs an answer, a tap starts to listen. Otherwise it only opens Friday.
+    private static func link(_ glance: StarGlance) -> URL? { URL(string: [.ready, .asking].contains(glance) ? "friday://listen" : "friday://open") }
 }
