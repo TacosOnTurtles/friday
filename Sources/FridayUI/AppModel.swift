@@ -46,6 +46,8 @@ public struct Settings: Codable, Equatable, Sendable {
     public var live = "off"
     /// Talks over it too, so your voice goes to that company.
     public var talksLive = false
+    /// Requests from your iPhone.
+    public var iPhone = false
     // Safety
     public var answerSeconds = 30
     public var mouseStops = true
@@ -146,7 +148,7 @@ public struct HeldModifiers: Equatable, Sendable {
 }
 
 public enum Page: String, CaseIterable, Identifiable, Sendable {
-    case home, learned, activity, usage, general, voice, brain, safety, privacy, shortcuts, about
+    case home, learned, activity, usage, general, voice, brain, iPhone, safety, privacy, shortcuts, about
     public var id: Self { self }
 
     var name: String {
@@ -158,6 +160,7 @@ public enum Page: String, CaseIterable, Identifiable, Sendable {
         case .general: "Look and feel"
         case .voice: "Voice"
         case .brain: "Brain and keys"
+        case .iPhone: "iPhone"
         case .safety: "Safety"
         case .privacy: "Privacy"
         case .shortcuts: "Shortcuts"
@@ -174,6 +177,7 @@ public enum Page: String, CaseIterable, Identifiable, Sendable {
         case .general: "circle.lefthalf.filled"
         case .voice: "waveform"
         case .brain: "brain"
+        case .iPhone: "iphone"
         case .safety: "hand.raised"
         case .privacy: "eye.slash"
         case .shortcuts: "keyboard"
@@ -265,6 +269,16 @@ public struct LocalModel: Identifiable, Equatable, Sendable {
     var size: String { megabytes < 1000 ? "\(megabytes) MB" : "\((Double(megabytes) / 1000).formatted(.number.precision(.fractionLength(1)))) GB" }
 }
 
+/// The iPhone that may ask this Mac for things.
+public struct PairedPhone: Equatable, Sendable {
+    /// What the iPhone scans. It is gone once an iPhone has used it.
+    public var code: String?
+    public var isPaired = false
+    public var isHere = false
+    public var trouble: String?
+    public init(code: String? = nil, isPaired: Bool = false, isHere: Bool = false) { (self.code, self.isPaired, self.isHere) = (code, isPaired, isHere) }
+}
+
 /// Everything the windows show. They never do anything themselves; they call `act`.
 @MainActor @Observable
 public final class AppModel {
@@ -289,6 +303,7 @@ public final class AppModel {
         /// Who else uses these keys, if that is known.
         public var otherUser: (Shortcut) -> String? = { _ in nil }
         public var recordKeys: (Bool) -> Void = { _ in }
+        public var forgetPhone: () -> Void = {}
         public var finishSetup: () -> Void = {}
         public init() {}
     }
@@ -326,6 +341,7 @@ public final class AppModel {
     var starSize = 246.0
     public var burst = 0
 
+    public var iPhone = PairedPhone()
     public var history: [Entry] = []
     public var learned: [Learned] = []
     public var spending: [Spent] = []

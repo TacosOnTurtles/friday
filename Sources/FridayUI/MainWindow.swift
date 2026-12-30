@@ -58,6 +58,7 @@ public struct MainWindow: View {
         case .general: GeneralPage(model: model)
         case .voice: VoicePage(model: model)
         case .brain: BrainPage(model: model)
+        case .iPhone: PhonePage(model: model)
         case .safety: SafetyPage(model: model)
         case .privacy: PrivacyPage(model: model)
         case .shortcuts: ShortcutsPage(model: model)
@@ -75,7 +76,7 @@ private struct Sidebar: View {
         VStack(alignment: .leading, spacing: 2) {
             ForEach([Page.home, .learned, .activity, .usage]) { place($0) }
             Text("Settings").font(.label).foregroundStyle(theme.faint).padding(.leading, 10).padding(.top, 14).padding(.bottom, 3).accessibilityAddTraits(.isHeader)
-            ForEach([Page.general, .voice, .brain, .safety, .privacy, .shortcuts, .about]) { place($0) }
+            ForEach([Page.general, .voice, .brain, .iPhone, .safety, .privacy, .shortcuts, .about]) { place($0) }
             Spacer()
             status
         }
