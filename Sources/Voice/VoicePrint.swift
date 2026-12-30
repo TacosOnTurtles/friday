@@ -22,6 +22,9 @@ public actor VoicePrint {
         return new
     }
 
+    /// Loads the model, which takes some seconds the first time.
+    public func ready() async { _ = try? await load() }
+
     public func numbers(of samples: [Float]) async throws -> [Float] { try await load().extractSpeakerEmbedding(from: samples) }
 
     /// Your voice from several sentences: their middle.
@@ -40,5 +43,10 @@ public actor VoicePrint {
     }
 
     /// Measured with Kokoro's voices: the same voice is well above, others well below.
+    /// A real voice on a real iPhone 13 gave 0.44, 0.47 and 0.59. Of 15 made-up voices, 8% of the others pass 0.4, and 4% pass 0.5.
+    #if os(iOS)
+    public static let same = 0.4
+    #else
     public static let same = 0.5
+    #endif
 }
