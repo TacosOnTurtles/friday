@@ -89,6 +89,18 @@ private final class Safe: @unchecked Sendable { var all: [String: String] = [:] 
     #expect(await one.say("call Zoe")?.ending == .failed && one.hands.opened.count == 3)
 }
 
+@Test @MainActor func onWhatsAppMeansTheMessageBefore() async {
+    let one = Stage()
+    // Before any message it is no order.
+    #expect(await one.say("On WhatsApp app")?.answer.hasPrefix("You said") == true)
+    _ = await one.say("text Mum: thank you")
+    _ = await one.say("On WhatsApp app")
+    #expect(one.hands.opened == ["sms:+919876543210&body=Thank%20you", "whatsapp://send?phone=919876543210&text=Thank%20you"])
+    _ = await one.say("Naah you sending it through messages I want to go from WhatsApp")
+    #expect(one.hands.opened.count == 3 && one.hands.opened[2] == one.hands.opened[1])
+    #expect(await one.say("is Mum on WhatsApp?")?.answer.hasPrefix("You said") == true && one.hands.opened.count == 3)
+}
+
 @Test @MainActor func itAsksForWhatIsMissing() async {
     let one = Stage()
     _ = await one.say("wake me up")

@@ -229,6 +229,13 @@ public enum Order: Equatable, Sendable {
         return .words(app(verb), words, or: other)
     }
 
+    /// "On WhatsApp", "no, I want it to go from WhatsApp": an app, and nothing new to say.
+    static func elsewhere(_ said: String) -> Messenger? {
+        let text = cleaned(opening(said))
+        guard case .ask = read(said), said.last != "?", text.split(separator: " ").count <= 14, let found = text.first(#"(?:^|^.* )(?:on|in|via|through|from|using|use|with) (?:my |the )?(messages|imessage|whatsapp|telegram|mail|email)(?: app)?(?: instead)?[.! ]*$"#) else { return nil }
+        return switch found.parts[1]?.lowercased() { case "whatsapp": .whatsApp; case "telegram": .telegram; case "mail", "email": .mail; default: .messages }
+    }
+
     /// Words that are no person: "text me the address", "WhatsApp is down".
     private static func isNobody(_ words: String) -> Bool {
         words.first(#"^(me|us|it|this|that|them|him|her|you|i|an?|the|my|your|is|are|was|has|have|does|did|isn't|not|for|in|on|from|size|messages?|messaging|editor|colou?rs?)\b"#) != nil
