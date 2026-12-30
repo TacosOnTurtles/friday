@@ -1,4 +1,5 @@
 import Brains
+import FridayCore
 import PhoneKit
 import StarUI
 import SwiftUI
@@ -250,10 +251,33 @@ struct MacPage: View {
 
 // MARK: The rest
 
+private struct PlanBar: View {
+    @Environment(\.theme) private var theme
+    let name: String, window: PlanUse.Window
+
+    var body: some View {
+        let isOver = window.resets < .now, used = isOver ? 0 : min(1, max(0, window.used)), tone = used > 0.9 ? theme.bad : used > 0.7 ? theme.warn : theme.glow
+        VStack(alignment: .leading, spacing: 9) {
+            LabeledContent(name) { Text(isOver ? "Reset" : "\(Int((used * 100).rounded()))% used").monospacedDigit().foregroundStyle(theme.words) }
+            GeometryReader { place in
+                Capsule().fill(theme.raised(0.12)).overlay(alignment: .leading) { Capsule().fill(tone).frame(width: used > 0 ? max(8, place.size.width * used) : 0) }
+            }.frame(height: 8).accessibilityHidden(true)
+            Text(isOver ? "The next answer brings new numbers" : "Resets \(window.resets.formatted(.relative(presentation: .named)))").font(.footnote).foregroundStyle(theme.quiet)
+        }
+        .padding(.vertical, 5).accessibilityElement(children: .combine)
+    }
+}
+
 struct UsagePage: View {
     let phone: Phone
     var body: some View {
         Page(name: "Usage") {
+            if let plan = phone.plan {
+                Section {
+                    if let window = plan.fiveHours { PlanBar(name: "5 hours", window: window) }
+                    if let window = plan.week { PlanBar(name: "This week", window: window) }
+                } header: { Text("Your Claude plan") } footer: { Foot { Text("From your Mac, \(plan.asOf.formatted(.relative(presentation: .named))).") } }
+            }
             if phone.spending.isEmpty { Text("Nothing yet. This counts what each AI is asked from this iPhone.") }
             let brains = Dictionary(grouping: phone.spending.filter { $0.day > .now.addingTimeInterval(-30 * 86400) }, by: \.brain).sorted { $0.key < $1.key }
             ForEach(brains, id: \.key) { name, days in

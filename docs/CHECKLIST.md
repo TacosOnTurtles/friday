@@ -239,7 +239,9 @@ Built on 30 December 2026, all in Swift, with the core, themes, star and weather
 - [ ] **A whole task on the Mac, asked for on the iPhone.** The request, the steps and the end came through; the task itself was stopped by a message on the Mac's screen.
 - [ ] **On a real iPhone:** talking, Siri, the camera, WhatsApp, and how warm it gets.
 - [ ] **Kokoro's voice on the phone.** Apple's voice speaks for now.
-- [ ] **The Claude usage section, and "Ask Claude" through a shortcut** (branch `claude-subscription`).
+- [x] **A question on the iPhone, answered by the Mac's brain.** In the simulator, in 6 seconds.
+- [x] **The Claude usage section:** the Mac sends the numbers, and the phone shows them with their age (only the branch `claude-subscription` has numbers to send).
+- [ ] **"Ask Claude" through a shortcut,** without the Mac (same branch).
 
 What we know already:
 

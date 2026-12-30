@@ -657,6 +657,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         try? store.save(model.spending)
         if let use = answer.planUse {
             model.planUse = use
+            phone.send(.plan(use))
             try? store.save(use)
         }
     }

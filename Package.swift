@@ -38,7 +38,7 @@ let package = Package(
         // The star and its bar. SwiftUI only, so an iPhone app can use it too.
         .target(name: "StarUI"),
         // The locked line between the iPhone and the Mac.
-        .target(name: "MacLink"),
+        .target(name: "MacLink", dependencies: ["FridayCore"]),
         .testTarget(name: "MacLinkTests", dependencies: ["MacLink"]),
         // The iPhone app's thinking.
         .target(name: "PhoneKit", dependencies: ["FridayCore", "Brains", "MacLink", "StarUI"]),
