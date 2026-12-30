@@ -1,3 +1,4 @@
+import AVFoundation
 import Contacts
 import EventKit
 import PhoneKit
@@ -88,14 +89,104 @@ public final class Hands: PhoneHands {
         return Said.agenda(found.map { ($0.title ?? "Something", $0.startDate, $0.isAllDay) }, day)
     }
 
+    public func reminders() async throws -> String {
+        let all = try await open().sorted { ($0.dueDateComponents?.date ?? .distantFuture) < ($1.dueDateComponents?.date ?? .distantFuture) }
+        guard !all.isEmpty else { return "There is nothing on your list." }
+        let parts = all.prefix(6).map { one in (one.title ?? "Something") + (one.dueDateComponents?.date.map { ", \(Said.when($0))" } ?? "") }
+        return "On your list: " + parts.joined(separator: ". ") + (all.count > 6 ? ". And \(all.count - 6) more." : ".")
+    }
+
+    private func open() async throws -> [EKReminder] {
+        guard (try? await events.requestFullAccessToReminders()) == true else { throw PhoneTrouble(refused("Reminders")) }
+        let wanted = events.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: nil)
+        let ids = await withCheckedContinuation { go in events.fetchReminders(matching: wanted, completion: names(go)) }
+        return ids.compactMap { events.calendarItem(withIdentifier: $0) as? EKReminder }
+    }
+
+    /// The events of the next two months whose name fits.
+    private func events(_ title: String?) async throws -> [EKEvent] {
+        guard (try? await events.requestFullAccessToEvents()) == true else { throw PhoneTrouble(refused("Calendars")) }
+        let all = events.events(matching: events.predicateForEvents(withStart: .now, end: .now.addingTimeInterval(62 * 86400), calendars: nil)).filter(\.calendar.allowsContentModifications).sorted { $0.startDate < $1.startDate }
+        return title.map { title in all.filter { Self.fits($0.title, title) } } ?? all
+    }
+
+    /// Every word you said is in its name.
+    private static func fits(_ name: String?, _ said: String) -> Bool {
+        let name = (name ?? "").lowercased(), words = said.lowercased().split { !$0.isLetter && !$0.isNumber }.filter { !["the", "my", "with", "a", "to", "about"].contains($0) }
+        return !words.isEmpty && words.allSatisfy { name.contains($0) }
+    }
+
+    /// More than one could be meant: then you say which, not Friday.
+    private func one<T>(_ all: [T], _ kind: String, _ what: String?, _ name: (T) -> String) throws -> T {
+        guard let first = all.first else { throw PhoneTrouble(what.map { "I didn't find \u{201C}\($0)\u{201D}" } ?? "There is no \(kind)") }
+        guard all.count == 1 else { throw PhoneTrouble("There is more than one: \(all.prefix(3).map(name).joined(separator: ", ")). Say its name") }
+        return first
+    }
+
+    public func drop(_ kind: Order.Kind, _ what: String?) async throws -> Did {
+        switch kind {
+        case .timer, .alarm: return try await silence(kind, what)
+        case .reminder:
+            let all = try await open(), isAll = what == "all"
+            // The whole list at once is too much to lose by a word heard wrong.
+            guard !isAll else { throw PhoneTrouble("I take reminders away one by one. Say which") }
+            let old = try one(what.map { what in all.filter { Self.fits($0.title, what) } } ?? all, "reminder", what) { $0.title ?? "Something" }
+            old.isCompleted = true
+            try events.save(old, commit: true)
+            let id = old.calendarItemIdentifier
+            return Did("Ticked off: \(old.title ?? "it")") { [events] in if let old = events.calendarItem(withIdentifier: id) as? EKReminder { old.isCompleted = false; try? events.save(old, commit: true) } }
+        case .event:
+            guard what != "all" else { throw PhoneTrouble("I take events away one by one. Say which") }
+            let old = try one(try await events(what), "event", what) { $0.title ?? "Something" }
+            guard !old.hasAttendees else { throw PhoneTrouble("Others are invited to that. Please cancel it in Calendar yourself") }
+            let new = EKEvent(eventStore: events), title = old.title ?? "It", when = Said.when(old.startDate)
+            (new.title, new.startDate, new.endDate, new.calendar, new.location, new.notes, new.isAllDay) = (old.title, old.startDate, old.endDate, old.calendar, old.location, old.notes, old.isAllDay)
+            try events.remove(old, span: .thisEvent, commit: true)
+            return Did("\(title) \(when) is out of your calendar") { [events] in try? events.save(new, span: .thisEvent, commit: true) }
+        }
+    }
+
+    public func move(_ title: String, to date: Date, hasTime: Bool) async throws -> Did {
+        let one = try one(try await events(title), "event", title) { $0.title ?? "Something" }
+        guard !one.hasAttendees else { throw PhoneTrouble("Others are invited to that. Please move it in Calendar yourself") }
+        let (start, end) = (one.startDate!, one.endDate!), calendar = Calendar.current
+        let clock = calendar.dateComponents([.hour, .minute], from: start)
+        let new = hasTime ? date : calendar.date(bySettingHour: clock.hour ?? 9, minute: clock.minute ?? 0, second: 0, of: date) ?? date
+        (one.startDate, one.endDate) = (new, new.addingTimeInterval(end.timeIntervalSince(start)))
+        try events.save(one, span: .thisEvent, commit: true)
+        guard let id = one.eventIdentifier, events.event(withIdentifier: id)?.startDate == new else { throw PhoneTrouble("The calendar didn't keep it") }
+        return Did("\(one.title ?? "It") is now \(Said.when(new))") { [events] in if let one = events.event(withIdentifier: id) { (one.startDate, one.endDate) = (start, end); try? events.save(one, span: .thisEvent, commit: true) } }
+    }
+
+    // MARK: The iPhone itself
+
+    public func light(_ on: Bool) async throws {
+        #if os(iOS)
+        guard let camera = AVCaptureDevice.default(for: .video), camera.hasTorch else { throw PhoneTrouble("There is no light on this iPhone") }
+        do { try camera.lockForConfiguration(); defer { camera.unlockForConfiguration() }; camera.torchMode = on ? .on : .off } catch { throw PhoneTrouble("The light didn't switch. Is the camera in use?") }
+        #else
+        throw PhoneTrouble("There is no light here")
+        #endif
+    }
+
+    public var battery: (level: Double, isCharging: Bool)? {
+        #if os(iOS)
+        let one = UIDevice.current
+        one.isBatteryMonitoringEnabled = true
+        return one.batteryLevel < 0 ? nil : (Double(one.batteryLevel), one.batteryState == .charging || one.batteryState == .full)
+        #else
+        return nil
+        #endif
+    }
+
     // MARK: Timers and alarms
 
-    public func timer(_ seconds: Int) async throws -> Did { try await ring("Timer: \(Said.length(seconds))", at: .now.addingTimeInterval(Double(seconds)), "The timer rings in \(Said.length(seconds))", image: "timer") }
-    public func alarm(_ date: Date) async throws -> Did { try await ring("Alarm", at: date, "The alarm rings \(Said.when(date))", image: "alarm") }
+    public func timer(_ seconds: Int) async throws -> Did { try await ring("Timer: \(Said.length(seconds))", at: .now.addingTimeInterval(Double(seconds)), "The timer rings in \(Said.length(seconds))", .timer) }
+    public func alarm(_ date: Date) async throws -> Did { try await ring("Alarm", at: date, "The alarm rings \(Said.when(date))", .alarm) }
 
     #if canImport(AlarmKit)
     /// Rings like the Clock app, also when the phone is silent.
-    private func ring(_ title: String, at date: Date, _ words: String, image: String) async throws -> Did {
+    private func ring(_ title: String, at date: Date, _ words: String, _ kind: Order.Kind) async throws -> Did {
         guard #available(iOS 26, *) else { throw PhoneTrouble("Timers and alarms need iOS 26. I can set a reminder instead") }
         let manager = AlarmManager.shared
         guard (try? await manager.requestAuthorization()) == .authorized else { throw PhoneTrouble(refused("Alarms")) }
@@ -104,12 +195,38 @@ public final class Hands: PhoneHands {
         let id = UUID()
         do { _ = try await manager.schedule(id: id, configuration: .alarm(schedule: .fixed(date), attributes: look)) } catch { throw PhoneTrouble("The iPhone didn't take the alarm") }
         guard try manager.alarms.contains(where: { $0.id == id }) else { throw PhoneTrouble("The iPhone didn't keep the alarm") }
-        return Did(words) { try? AlarmManager.shared.cancel(id: id) }
+        rings[id.uuidString] = "\(kind.rawValue) \(date.timeIntervalSinceReferenceDate)"
+        return Did(words) { [weak self] in try? AlarmManager.shared.cancel(id: id); self?.rings[id.uuidString] = nil }
+    }
+
+    /// Which of Friday's own rings is a timer and which an alarm, and when. The Clock app's are its own: no app sees those.
+    private var rings: [String: String] {
+        get { UserDefaults.standard.dictionary(forKey: "rings") as? [String: String] ?? [:] }
+        set { UserDefaults.standard.set(newValue, forKey: "rings") }
+    }
+
+    private func silence(_ kind: Order.Kind, _ what: String?) async throws -> Did {
+        guard #available(iOS 26, *) else { throw PhoneTrouble("Timers and alarms need iOS 26") }
+        let there = Set((try? AlarmManager.shared.alarms.map(\.id.uuidString)) ?? [])
+        rings = rings.filter { there.contains($0.key) }
+        let mine = rings.compactMap { id, words -> (id: String, date: Date)? in
+            let parts = words.split(separator: " ")
+            return parts.first.map(String.init) == kind.rawValue ? parts.last.flatMap { Double($0) }.map { (id, Date(timeIntervalSinceReferenceDate: $0)) } : nil
+        }.sorted { $0.date < $1.date }
+        guard !mine.isEmpty else { throw PhoneTrouble("I have no \(kind.rawValue) running. One you set in the Clock app, only you can stop") }
+        // Without a name, the one that was set last is meant if there is only one; else you say which.
+        let named = what.flatMap { what in what == "all" ? mine : mine.filter { Said.when($0.date).localizedCaseInsensitiveContains(what) || $0.date.formatted(date: .omitted, time: .shortened).hasPrefix(what) } } ?? mine
+        guard what == "all" || named.count == 1, !named.isEmpty else { throw PhoneTrouble("There is more than one: \(mine.prefix(3).map { Said.when($0.date) }.joined(separator: ", ")). Say \u{201C}cancel all \(kind.rawValue)s\u{201D}, or which") }
+        for one in named { if let id = UUID(uuidString: one.id) { try? AlarmManager.shared.cancel(id: id) }; rings[one.id] = nil }
+        let left = Set((try? AlarmManager.shared.alarms.map(\.id.uuidString)) ?? [])
+        guard named.allSatisfy({ !left.contains($0.id) }) else { throw PhoneTrouble("The iPhone didn't take the \(kind.rawValue) away") }
+        return Did(named.count == 1 ? "The \(kind.rawValue) is off" : "All \(kind.rawValue)s are off")
     }
     @available(iOS 26, *)
     private struct Nothing: AlarmMetadata {}
     #else
-    private func ring(_ title: String, at date: Date, _ words: String, image: String) async throws -> Did { throw PhoneTrouble("Timers and alarms only work on the iPhone") }
+    private func ring(_ title: String, at date: Date, _ words: String, _ kind: Order.Kind) async throws -> Did { throw PhoneTrouble("Timers and alarms only work on the iPhone") }
+    private func silence(_ kind: Order.Kind, _ what: String?) async throws -> Did { throw PhoneTrouble("Timers and alarms only work on the iPhone") }
     #endif
 
     // MARK: People
@@ -133,6 +250,9 @@ public final class Hands: PhoneHands {
 
     private func refused(_ what: String) -> String { "I'm not allowed to use \(what) yet. You can turn it on in the Settings app, under Friday" }
 }
+
+// Made outside of the main actor, because the phone calls it on its own thread. Only names cross over.
+private func names(_ go: CheckedContinuation<[String], Never>) -> @Sendable ([EKReminder]?) -> Void { { go.resume(returning: ($0 ?? []).map(\.calendarItemIdentifier)) } }
 
 /// Times and lists the way people say them.
 enum Said {

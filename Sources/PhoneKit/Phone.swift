@@ -11,6 +11,13 @@ import StarUI
     func timer(_ seconds: Int) async throws -> Did
     func alarm(_ date: Date) async throws -> Did
     func agenda(_ day: Order.Day) async throws -> String
+    func reminders() async throws -> String
+    /// Takes one away: the only one, the one you named, or "all".
+    func drop(_ kind: Order.Kind, _ what: String?) async throws -> Did
+    func move(_ title: String, to date: Date, hasTime: Bool) async throws -> Did
+    func light(_ on: Bool) async throws
+    /// How full it is, 0 to 1, and whether it is charging.
+    var battery: (level: Double, isCharging: Bool)? { get }
     /// The one person this can be. `nil` if there is nobody, or more than one.
     func number(of who: String) async -> (name: String, number: String)?
     func open(_ url: URL) async -> Bool
@@ -22,6 +29,15 @@ import StarUI
     func takeBackOffer()
     /// iOS asks you once. It only can while the app is on the screen.
     func mayOffer() async
+}
+
+/// Not every place Friday runs in can do all of it.
+extension PhoneHands {
+    public func reminders() async throws -> String { throw PhoneTrouble("I can't read your reminders here") }
+    public func drop(_ kind: Order.Kind, _ what: String?) async throws -> Did { throw PhoneTrouble("I can't take that away here") }
+    public func move(_ title: String, to date: Date, hasTime: Bool) async throws -> Did { throw PhoneTrouble("I can't move that here") }
+    public func light(_ on: Bool) async throws { throw PhoneTrouble("There is no light here") }
+    public var battery: (level: Double, isCharging: Bool)? { nil }
 }
 
 public struct Did: Sendable {
@@ -119,6 +135,14 @@ public final class Phone {
     /// Another app to open, once you are back.
     @ObservationIgnored private var later: (link: String, date: Date)?
     @ObservationIgnored private var lastMessage: (who: String?, what: String, date: Date)?
+    /// Whom "him" and "her" mean.
+    @ObservationIgnored private var lastPerson: (name: String, number: String)?
+    /// What each of several steps came to, until all are done.
+    @ObservationIgnored private var gathered: (turn: UUID, all: [(words: String, ending: Turn.Ending)])?
+    /// Only one other app can come up at a time. The rest goes on when you are back.
+    @ObservationIgnored private var rest: (orders: [Order], said: String, date: Date)?
+    /// The Mac's words, when they are a plan for the iPhone and not yet an answer.
+    @ObservationIgnored private var macPlan: (id: Int, words: String?, went: Bool)?
     @ObservationIgnored private var undoing: (turn: UUID, undo: @MainActor @Sendable () async -> Void)?
     public private(set) var canUndo: UUID?
 
@@ -287,9 +311,13 @@ public final class Phone {
         hands.takeBackOffer()
         // Said from another app, "open WhatsApp" needs one tap on a note.
         if settings.heyFriday, settings.heyFridayAway, settings.welcomed { Task { await hands.mayOffer() } }
-        guard let one = later else { return }
-        later = nil
-        if one.date.timeIntervalSinceNow > -300, let url = URL(string: one.link) { openLink(url) }
+        if let one = later {
+            later = nil
+            if one.date.timeIntervalSinceNow > -300, let url = URL(string: one.link) { openLink(url) }
+        } else if let one = rest, work == nil {
+            rest = nil
+            if one.date.timeIntervalSinceNow > -300 { start(said: one.said, order: one.orders.count == 1 ? one.orders[0] : .several(one.orders)) }
+        }
     }
 
     /// Another app is in front, or the iPhone is locked.
@@ -365,22 +393,28 @@ public final class Phone {
         return whole + said
     }
 
-    private func start(said: String, picture: (png: Data, words: @Sendable () async -> String)? = nil) {
+    private func start(said: String, order: Order? = nil, picture: (png: Data, words: @Sendable () async -> String)? = nil) {
         called = nil
         turns.append(Turn(said: said))
         let id = turns[turns.count - 1].id
         show(.thinking(said))
         work = Task {
             do {
-                if let picture { try await look(said, picture.png, words: picture.words, id) } else { try await perform(elsewhere(said) ?? Order.read(said), said, id) }
+                if let picture { try await look(said, picture.png, words: picture.words, id) } else { try await perform(order ?? elsewhere(said) ?? Order.read(said, usual: usual), said, id) }
             } catch is CancellationError {} catch { end(id, Self.plain(error), .failed) }
+            gathered = nil
             work = nil
         }
     }
 
+    /// Where a message goes if you name no app.
+    private var usual: Order.Messenger { Order.Messenger(rawValue: settings.messenger) ?? .messages }
+
     /// "No, on WhatsApp": the message you just had written, in the app you meant.
     private func elsewhere(_ said: String) -> Order? {
         guard let last = lastMessage, last.date.timeIntervalSinceNow > -300, let app = Order.elsewhere(said) else { return nil }
+        // You said it once, so the next one goes there too.
+        if app != .mail { settings.messenger = app.rawValue }
         return .message(app, to: last.who, last.what)
     }
 
@@ -392,9 +426,13 @@ public final class Phone {
     /// For Siri: the answer in words, without a sound or a window. What needs another app waits for you to open Friday.
     public func quietly(_ said: String) async -> String {
         guard work == nil else { return "I'm still busy with something else" }
-        switch Order.read(said) {
-        case .remind, .event, .timer, .alarm, .agenda, .ask: break
-        case .missing(let question, _): return "\(question) Please say it all in one go"
+        let order = Order.read(said, usual: usual)
+        switch order {
+        case .several(let all) where !all.contains(where: \.leaves): break
+        case .several: return "Open me for that, because it needs another app"
+        case _ where !order.leaves:
+            if case .mac = order { return "Open me for that, because it needs another app" }
+            if case .missing(let question, _) = order { return "\(question) Please say it all in one go" }
         default: return "Open me for that, because it needs another app"
         }
         start(said: said)
@@ -412,13 +450,20 @@ public final class Phone {
 
     private func perform(_ order: Order, _ said: String, _ id: UUID) async throws {
         func did(_ did: Did) {
-            if let undo = did.undo { (undoing, canUndo) = ((id, undo), id) }
+            if let undo = did.undo {
+                // Several steps are taken back together, the last one first.
+                let before = undoing?.turn == id ? undoing?.undo : nil
+                (undoing, canUndo) = ((id, { await undo(); await before?() }), id)
+            }
             end(id, did.words, .done)
         }
         /// A number you say yourself needs no look into your contacts.
         func one(_ who: String) async -> (name: String, number: String)? {
+            if who.first(#"^(him|her|them)(?: again| back)?$"#) != nil { return lastPerson }
             let isNumber = who.filter(\.isNumber).count >= 3 && who.allSatisfy { $0.isNumber || " +-()".contains($0) }
-            return isNumber ? (who, who.filter { $0.isNumber || $0 == "+" }) : await hands.number(of: who)
+            let found = isNumber ? (who, who.filter { $0.isNumber || $0 == "+" }) : await hands.number(of: who)
+            if let found { lastPerson = found }
+            return found
         }
         func open(_ link: String, _ words: String, or trouble: String, in app: String) async {
             guard hands.isInFront else {
@@ -432,7 +477,7 @@ public final class Phone {
         if hands.isLocked {
             // Whoever is near could ask.
             switch order {
-            case .agenda, .message, .words, .chat, .call, .mac: throw PhoneTrouble("Unlock your iPhone for that")
+            case .agenda, .reminders, .message, .words, .chat, .call, .mac, .drop, .move, .instead: throw PhoneTrouble("Unlock your iPhone for that")
             default: break
             }
         }
@@ -479,7 +524,27 @@ public final class Phone {
             link.queryItems = [.init(name: "name", value: name)]
             await open(link.string ?? "", "Started the shortcut \(name)", or: "I couldn't open Shortcuts", in: "Shortcuts")
         case .mac(let said): try await onMac(id) { .ask(id: $0, said: said) }
+        case .several(let all): try await performAll(all, first: nil, said, id)
+        case .instead(let kind, let order):
+            // Without an old one this is simply a new one.
+            _ = try? await hands.drop(kind, nil)
+            try await perform(order, said, id)
+        case .drop(let kind, let what): did(try await hands.drop(kind, what))
+        case .move(let title, let date, let hasTime): did(try await hands.move(title, to: date, hasTime: hasTime))
+        case .reminders: end(id, try await hands.reminders(), .answered)
+        case .light(let on):
+            try await hands.light(on)
+            did(Did(on ? "The light is on" : "The light is off") { [hands] in try? await hands.light(!on) })
+        case .clock(let isDate): end(id, isDate ? "It's \(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)))" : "It's \(Date.now.formatted(date: .omitted, time: .shortened))", .answered)
+        case .battery:
+            guard let now = hands.battery else { throw PhoneTrouble("I can't see the battery here") }
+            end(id, "The battery is at \(Int((now.level * 100).rounded())) percent" + (now.isCharging ? ", and charging" : ""), .answered)
+        case .sum(let words): end(id, words, .answered)
+        case .no(let words): end(id, words, .failed)
+        case .settings(let page): await open(page.link, "No app may switch that on an iPhone, so here is the page: \(page.rawValue)", or: "No app may switch that on an iPhone. It's in the Settings app, under \(page.rawValue)", in: "Settings")
+        case .find(let finder, let what): await open(finder.link(what), finder == .web ? "Here is what the web says" : "Here is \(what) in \(finder == .appStore ? "the App Store" : finder.rawValue)", or: "I couldn't open that", in: finder == .web ? "your browser" : finder.rawValue)
         case .missing(let question, let whole):
+            if gathered != nil { throw PhoneTrouble("\(question) Please say that part again") }
             self.whole = whole
             missing = question
             show(.asking(question, message: "", yes: "Answer"))
@@ -487,6 +552,22 @@ public final class Phone {
             if bySpeech, missing != nil { work = nil; listen() }
         case .ask(let question): try await answer(question, id)
         }
+    }
+
+    /// One after the other. What needs another app comes last, because Friday can't go on behind it.
+    private func performAll(_ all: [Order], first: String?, lost: Int = 0, _ said: String, _ id: UUID) async throws {
+        let away = all.filter(\.leaves)
+        gathered = (id, first.map { [($0, .answered)] } ?? [])
+        for order in all.filter({ !$0.leaves }) + away.prefix(1) {
+            do { try await perform(order, said, id) } catch is CancellationError { gathered = nil; throw CancellationError() } catch { gathered?.all.append((Self.plain(error), .failed)) }
+            try Task.checkCancellation()
+        }
+        if lost > 0 { gathered?.all.append((lost == 1 ? "One part of it I can't do" : "\(lost) parts of it I can't do", .failed)) }
+        let came = gathered?.all ?? []
+        gathered = nil
+        rest = away.count > 1 ? (Array(away.dropFirst()), said, .now) : nil
+        let words = came.map { $0.words.trimmingCharacters(in: CharacterSet(charactersIn: " .")).sentence + ($0.words.hasSuffix("?") ? "" : ".") }.joined(separator: " ")
+        end(id, words + (rest == nil ? "" : " Come back to me for the rest."), came.contains { $0.ending == .failed } ? .failed : came.contains { $0.ending == .done } ? .done : .answered)
     }
 
     static func chat(_ app: Order.Messenger, _ number: String) -> URL {
@@ -528,24 +609,43 @@ public final class Phone {
     private func answer(_ question: String, _ id: UUID) async throws {
         if let reply = PhoneTalk.small(question) { return end(id, reply, .answered) }
         if PhoneTalk.isLive(question), settings.brain != "mac" || pairing == nil {
-            if case .site(let site)? = Quick.read("google \(question.tidy)") { change(id) { ($0.link, $0.linkName) = (site.url, "Search the web") } }
-            return end(id, "I can't look that up myself, but I can search for it.", .answered)
+            if question.first(#"\b(weather|forecast|temperature|rain)"#) != nil, let weather = PhoneApp.named("weather") { return try await perform(.open(weather), question, id) }
+            return try await perform(.find(.web, question.tidy), question, id)
         }
-        let before = turns.dropLast().suffix(6).filter { $0.ending == .answered }.map { Planner.Exchange(question: $0.said, answer: $0.answer) }
-        guard let (name, brain) = try brain() else {
-            let think = PhoneTalk.prompt(question, before: Array(before), isSmall: false)
-            // A locked iPhone gets answers, but starts nothing on your Mac.
-            let isLocked = hands.isLocked
-            return try await onMac(id, orOnly: think) { isLocked ? .think(id: $0, system: think.system, prompt: think.prompt, png: nil) : .ask(id: $0, said: question) }
+        let before = Array(turns.dropLast().suffix(6).filter { [.answered, .done].contains($0.ending) && !$0.said.isEmpty }.map { Planner.Exchange(question: $0.said, answer: $0.answer) })
+        // A locked iPhone gets answers, but nothing is started.
+        var isPlan = !hands.isLocked
+        let sent = hands.isLocked ? PhoneTalk.prompt(question, before: before, isSmall: false) : PhonePlan.prompt(question, before: before, hasMac: pairing != nil, usual: usual)
+        let text: String
+        if let (name, brain) = try brain() {
+            if name == "apple", Order.isBeyond(question) { return end(id, "I can't do that on the iPhone." + (pairing == nil ? " Settings shows what I can do." : " For your Mac, start with \u{201C}on my Mac\u{201D}."), .failed) }
+            // Apple's small AI is good for answers, not for plans.
+            if name == "apple" { isPlan = false }
+            let sent = name == "apple" ? PhoneTalk.prompt(question, before: before, isSmall: true) : sent
+            change(id) { $0.by = brain.name }
+            lastSent = sent.description
+            let answer = try await brain.answer(system: sent.system, prompt: sent.prompt)
+            try Task.checkCancellation()
+            count(answer, brain.name)
+            text = answer.text
+        } else {
+            text = try await thinkOnMac(sent, id)
         }
-        if name == "apple", Order.isBeyond(question) { return end(id, "I can't do that on the iPhone." + (pairing == nil ? " Settings shows what I can do." : " For your Mac, start with \u{201C}on my Mac\u{201D}."), .failed) }
-        let sent = PhoneTalk.prompt(question, before: Array(before), isSmall: name == "apple")
-        change(id) { $0.by = brain.name }
-        lastSent = sent.description
-        let answer = try await brain.answer(system: sent.system, prompt: sent.prompt)
         try Task.checkCancellation()
-        count(answer, brain.name)
-        end(id, PhoneTalk.read(answer.text), .answered)
+        guard isPlan, let plan = PhonePlan.read(text, said: question, hasMac: pairing != nil) else { return end(id, PhoneTalk.read(text), .answered) }
+        if !plan.steps.isEmpty { return try await performAll(plan.steps, first: plan.say.map(PhoneTalk.read), lost: plan.lost, question, id) }
+        if let ask = plan.ask { return try await perform(.missing(ask, whole: question + ". "), question, id) }
+        end(id, plan.say.map(PhoneTalk.read) ?? "I don't know how to do that on an iPhone yet.", plan.say == nil ? .failed : .answered)
+    }
+
+    /// Your Mac's AI thinks, and the iPhone does it.
+    private func thinkOnMac(_ sent: Planner.Sent, _ id: UUID) async throws -> String {
+        defer { macPlan = nil }
+        try await onMac(id, isPlan: true) { .think(id: $0, system: sent.system, prompt: sent.prompt, png: nil) }
+        try Task.checkCancellation()
+        guard let macPlan, let words = macPlan.words else { throw PhoneTrouble("I lost your Mac on the way") }
+        guard macPlan.went else { throw PhoneTrouble(words) }
+        return words
     }
 
     private func look(_ question: String, _ png: Data, words: @Sendable () async -> String, _ id: UUID) async throws {
@@ -625,13 +725,14 @@ public final class Phone {
     }
 
     /// `orOnly`: what a locked Mac can still answer.
-    private func onMac(_ id: UUID, orOnly think: Planner.Sent? = nil, _ message: (Int) -> ToMac) async throws {
+    private func onMac(_ id: UUID, orOnly think: Planner.Sent? = nil, isPlan: Bool = false, _ message: (Int) -> ToMac) async throws {
         change(id) { $0.by = "Mac" }
         show(.working("Asking your Mac", proven: 0, of: 1))
         let line = try await macLine()
         try Task.checkCancellation()
         count += 1
         let number = count
+        if isPlan { macPlan = (number, nil, false) }
         await withCheckedContinuation { go in
             onMac = (number, id, think, go)
             let message = message(number)
@@ -675,6 +776,7 @@ public final class Phone {
             ask(question)
         case .ended(let id, let words, let went) where id == onMac.id:
             (agreeing, missing) = (nil, nil)
+            if macPlan?.id == id { macPlan = (id, words, went); return letGo() }
             let steps = turns.first { $0.id == onMac.turn }?.steps ?? []
             end(onMac.turn, went ? words : words.sentence, went ? (steps.isEmpty ? .answered : .done) : .failed)
             letGo()
@@ -707,6 +809,7 @@ public final class Phone {
         if let onMac, let call { call.send(.stop(id: onMac.id)) }
         (missing, whole, agreeing) = (nil, nil, nil)
         work?.cancel()
+        (rest, gathered) = (nil, nil)
         if let last = turns.last, last.ending == .going { end(last.id, "Stopped", .failed, aloud: false) }
         letGo()
         work = nil
@@ -733,6 +836,7 @@ public final class Phone {
 
     private func end(_ id: UUID, _ words: String, _ ending: Turn.Ending, aloud: Bool = true) {
         guard turns.first(where: { $0.id == id })?.ending == .going else { return }
+        if gathered?.turn == id { gathered?.all.append((words, ending)); return }
         change(id) { ($0.answer, $0.ending) = (words, ending) }
         if ending == .failed { failed += 1 } else { finished += 1 }
         if settings.keepsHistory, let turn = turns.first(where: { $0.id == id }) {

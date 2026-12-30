@@ -106,6 +106,32 @@ func questionsStayQuestions(_ said: String) { #expect(read(said) == .ask(said)) 
 }
 
 @Test func whatItCantDoIsSaid() {
-    for said in ["turn on the flashlight", "play some jazz", "delete all my photos", "book a table for two"] { #expect(read(said) == .ask(said) && Order.isBeyond(said), "\(said)") }
+    for said in ["turn off the lights", "delete all my photos", "book a table for two"] { #expect(read(said) == .ask(said) && Order.isBeyond(said), "\(said)") }
     for said in ["why is the sky blue", "write a poem", "open question: what is time?", "translate good night"] { #expect(!Order.isBeyond(said), "\(said)") }
+}
+
+@Test func everydayThings() {
+    let tests: [(String, Order)] = [
+        ("open YouTube and search for lo-fi music", .find(.youTube, "lo-fi music")), ("play Arijit Singh on Spotify", .find(.spotify, "Arijit Singh")), ("search YouTube for biryani recipe", .find(.youTube, "biryani recipe")), ("play some jazz", .find(.youTube, "jazz")),
+        ("turn on the flashlight", .light(true)), ("torch off", .light(false)), ("how much battery do I have", .battery), ("what time is it", .clock(isDate: false)), ("what's the date today?", .clock(isDate: true)),
+        ("open Bluetooth settings", .settings(.bluetooth)), ("turn on Wi-Fi", .settings(.wifi)), ("turn on do not disturb", .settings(.focus)),
+        ("let Rahul know I'll be ten minutes late", .message(.messages, to: "Rahul", "I'll be ten minutes late")), ("ask Priya if she is free tonight on WhatsApp", .message(.whatsApp, to: "Priya", "Are you free tonight?")), ("ask Mum to call me", .message(.messages, to: "Mum", "Please call me")),
+        ("I need to buy eggs tomorrow", .remind("Buy eggs", day(31, 9))), ("don't let me forget the passport on Monday", .remind("The passport", day(4, 9, month: 1, year: 2027))), ("in 10 minutes tell me to check the oven", .remind("Check the oven", day(30, 10, 10))),
+        ("I have a dentist appointment on Friday at 4", .event("Dentist appointment", day(1, 16, month: 1, year: 2027), minutes: 60)), ("move my dentist appointment to Saturday", .move("dentist", day(2, 9, month: 1, year: 2027), hasTime: false)),
+        ("cancel my alarm", .drop(.alarm, nil)), ("stop the timer", .drop(.timer, nil)), ("delete all my alarms", .drop(.alarm, "all")), ("delete the reminder about the bank", .drop(.reminder, "the bank")), ("change the timer to ten minutes", .instead(.timer, .timer(seconds: 600))),
+        ("what are my reminders", .reminders), ("am I free tomorrow afternoon", .agenda(.tomorrow)), ("how do I get to the airport", .map("The airport")), ("take me home", .map("Home")), ("write a note: buy a gift for Asha", .remind("Buy a gift for Asha", nil)),
+    ]
+    for (said, order) in tests { #expect(read(said) == order, "\(said)") }
+    for said in ["pause the music", "stop the music", "set the volume to 50 percent", "read my messages"] { if case .no = read(said) {} else { Issue.record("\(said)") } }
+    // They only look like orders.
+    for said in ["I have a question", "I have to go", "I need help", "ask me a question", "let me know when it rains", "play with me", "how do I get to be rich", "cancel my subscription", "tell me about India"] { #expect(read(said) == .ask(said), "\(said)") }
+}
+
+@Test func severalThingsInOneSentence() {
+    #expect(read("set a timer for five minutes and open WhatsApp") == .several([.timer(seconds: 300), .open(PhoneApp.named("WhatsApp")!)]))
+    #expect(read("remind me to call the bank tomorrow at nine and put lunch with Sam in my calendar on Friday at one") == .several([.remind("Call the bank", day(31, 9)), .event("Lunch with Sam", day(1, 13, month: 1, year: 2027), minutes: 60)]))
+    #expect(read("make a shopping list with milk, eggs and bread") == .several([.remind("Milk", nil), .remind("Eggs", nil), .remind("Bread", nil)]) && read("add milk and eggs to my shopping list") == .several([.remind("Milk", nil), .remind("Eggs", nil)]))
+    // An "and" inside of what you want to say or remember stays there.
+    #expect(read("remind me to buy milk and eggs") == .remind("Buy milk and eggs", nil) && read("remind me to call Mum and pay the rent") == .remind("Call Mum and pay the rent", nil))
+    #expect(read("text Mum: I'm late and I will call you") == .message(.messages, to: "Mum", "I'm late and I will call you"))
 }
