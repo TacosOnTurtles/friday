@@ -12,6 +12,8 @@ public struct PhoneSettings: Codable, Equatable, Sendable {
     /// "apple", "mac", or a company you have a key for.
     public var brain = "apple"
     public var models: [String: String] = [:]
+    /// Where a message goes if you name no app. "No, on WhatsApp" changes it too.
+    public var messenger = "Messages"
     public var speaks = true
     /// Also when you typed.
     public var alwaysSpeaks = false
@@ -40,7 +42,7 @@ public struct PhoneSettings: Codable, Equatable, Sendable {
     public init(from decoder: any Decoder) throws {
         let box = try decoder.container(keyedBy: CodingKeys.self)
         func read<T: Decodable>(_ key: CodingKeys, _ into: inout T) { if let value = try? box.decodeIfPresent(T.self, forKey: key) { into = value } }
-        read(.palette, &palette); read(.look, &look); read(.weather, &weather); read(.brain, &brain); read(.models, &models); read(.speaks, &speaks); read(.alwaysSpeaks, &alwaysSpeaks)
+        read(.palette, &palette); read(.look, &look); read(.weather, &weather); read(.brain, &brain); read(.models, &models); read(.messenger, &messenger); read(.speaks, &speaks); read(.alwaysSpeaks, &alwaysSpeaks)
         read(.goesOn, &goesOn); read(.voice, &voice); read(.speed, &speed); read(.language, &language); read(.haptics, &haptics); read(.keepsHistory, &keepsHistory); read(.welcomed, &welcomed)
         read(.heyFriday, &heyFriday); read(.heyFridayAway, &heyFridayAway); read(.onlyMyVoice, &onlyMyVoice); read(.sounds, &sounds); read(.sparks, &sparks); read(.lockStar, &lockStar)
     }

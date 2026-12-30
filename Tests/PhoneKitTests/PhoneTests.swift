@@ -52,14 +52,22 @@ private struct FakeBrain: Brain {
     let name = "Fake"
     func answer(system: String, prompt: String) async throws -> BrainAnswer { BrainAnswer(text: "**You said** \(prompt.suffix(30))", tokensIn: 10, tokensOut: 5) }
 }
+/// Answers with the next of these, and keeps what it was asked.
+private final class PlanBrain: Brain, @unchecked Sendable {
+    let name = "Planner"
+    var plans: [String], asked: [String] = []
+    init(_ plans: [String]) { self.plans = plans }
+    func answer(system: String, prompt: String) async throws -> BrainAnswer { asked.append(prompt); return BrainAnswer(text: plans.removeFirst(), tokensIn: 10, tokensOut: 5) }
+}
 private final class Safe: @unchecked Sendable { var all: [String: String] = [:] }
 
 @MainActor private struct Stage {
     let hands = FakeHands(), ears = FakeEars(), mouth = FakeMouth(), waker = FakeWaker(), folder = URL.temporaryDirectory.appending(path: UUID().uuidString), safe = Safe()
     let phone: Phone
-    init(brain: Bool = true) {
+    init(brain: Bool = true, plans: PlanBrain? = nil) {
         let safe = safe
-        phone = Phone(hands: hands, ears: ears, mouth: mouth, waker: waker, store: PhoneStore(folder), vault: .init(read: { safe.all[$0] }, save: { safe.all[$1] = $0 }, forget: { safe.all[$0] = nil }), brain: brain ? { @Sendable in $0 == "mac" ? nil : FakeBrain() } : nil)
+        phone = Phone(hands: hands, ears: ears, mouth: mouth, waker: waker, store: PhoneStore(folder), vault: .init(read: { safe.all[$0] }, save: { safe.all[$1] = $0 }, forget: { safe.all[$0] = nil }), brain: brain ? { @Sendable in $0 == "mac" ? nil : plans.map { $0 as any Brain } ?? FakeBrain() } : nil)
+        if plans != nil { safe.all["claude"] = "x"; phone.settings.brain = "claude" }
     }
     func until(_ what: @MainActor () -> Bool) async { for _ in 0..<400 where !what() { try? await Task.sleep(for: .milliseconds(10)) }; #expect(what()) }
     func say(_ said: String) async -> Turn? { phone.say(said); await until { !phone.isBusy }; return phone.turns.last }
@@ -116,7 +124,7 @@ private final class Safe: @unchecked Sendable { var all: [String: String] = [:] 
     #expect(await one.say("why is the sky blue")?.answer.hasPrefix("You said") == true && one.phone.spending.first?.tokensIn == 10)
     #expect(await one.say("good morning")?.answer.hasPrefix("Good morning!") == true && one.phone.spending.first?.calls == 1)
     // Not known by any AI here, so none is asked.
-    #expect(await one.say("what's the weather tomorrow")?.link?.host() == "www.google.com" && one.phone.spending.first?.calls == 1)
+    #expect(await one.say("what's the weather tomorrow")?.ending == .done && one.hands.opened == ["weather://"] && one.phone.spending.first?.calls == 1)
     #expect(one.mouth.said.isEmpty)
     one.ears.says = ["why is grass green"]
     one.phone.listen()
@@ -394,4 +402,74 @@ private final class Safe: @unchecked Sendable { var all: [String: String] = [:] 
     #expect(one.phone.glance == .ready)
     one.phone.settings.lockStar = false
     #expect(one.phone.glance == nil)
+}
+
+@Test func onlyWhatTheIPhoneCanDoIsTakenFromAPlan() throws {
+    let calendar = Calendar.current, now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 30, hour: 10))!
+    func read(_ text: String, _ said: String = "x", mac: Bool = false) -> PhonePlan? { PhonePlan.read(text, said: said, now: now, calendar: calendar, hasMac: mac) }
+    let plan = try #require(read("""
+        Sure! ```json
+        {"do":[{"act":"remind","what":"Pack","at":"2026-12-31T20:00"},{"act":"timer","seconds":600},{"act":"find","in":"YouTube","what":"lo-fi"},{"act":"message","app":"WhatsApp","to":"Mum","text":"On my way"}],"say":""}
+        ```
+        """))
+    #expect(plan == PhonePlan(say: nil, ask: nil, steps: [.remind("Pack", calendar.date(from: DateComponents(year: 2026, month: 12, day: 31, hour: 20))!), .timer(seconds: 600), .find(.youTube, "lo-fi"), .message(.whatsApp, to: "Mum", "On my way")]))
+    // Unknown steps, a time that is no time or is over, an app that isn't known, a shortcut you didn't name, no Mac.
+    let wrong = read(#"{"do":[{"act":"erase"},{"act":"remind","what":"A","at":"soon"},{"act":"alarm","at":"2020-01-01T07:00"},{"act":"open","app":"Nonsense"},{"act":"shortcut","name":"Unlock Door"},{"act":"mac","text":"x"},{"act":"timer","seconds":-5}]}"#)
+    #expect(wrong?.steps == [] && wrong?.lost == 7)
+    #expect(read(#"{"do":[{"act":"shortcut","name":"Good Night"}]}"#, "run good night")?.steps == [.shortcut("Good Night")] && read(#"{"do":[{"act":"mac","text":"x"}]}"#, mac: true)?.steps == [.mac("x")])
+    #expect(read("The sky is blue because of light.") == nil && read("Use {braces} here") == nil)
+}
+
+@Test @MainActor func anAIPlansAndTheIPhoneDoesIt() async {
+    let brain = PlanBrain([#"{"do":[{"act":"message","app":"WhatsApp","to":"Mum","text":"I'm late"},{"act":"timer","seconds":1200},{"act":"remind","what":"Buy flowers"}]}"#, #"{"do":[],"say":"Paris."}"#, #"{"do":[],"ask":"For how many people?"}"#, #"{"do":[{"act":"remind","what":"Dinner for four"}],"say":""}"#, #"{"do":[{"act":"fly"},{"act":"timer","seconds":60}]}"#])
+    let one = Stage(plans: brain)
+    // What needs another app comes last, and every step says itself what happened.
+    let all = await one.say("sort out my evening with Mum")
+    #expect(one.hands.did == ["timer 1200", "remind Buy flowers"] && one.hands.opened == ["whatsapp://send?phone=919876543210&text=I%27m%20late"])
+    #expect(all?.answer == "Timer set. Reminder set: Buy flowers. Your message to Mum is written in WhatsApp. You press send." && all?.ending == .done && one.phone.canUndo == all?.id)
+    #expect(await one.say("which city has the Eiffel tower")?.answer == "Paris.")
+    // What was done before goes along, so that "it" means something.
+    #expect(brain.asked[1].contains("Reminder set: Buy flowers"))
+    _ = await one.say("get something ready for tonight")
+    #expect(one.phone.missing == "For how many people?")
+    _ = await one.say("four")
+    #expect(one.hands.did.last == "remind Dinner for four" && brain.asked[3].contains("get something ready for tonight. four"))
+    // A part it can't do is said, not hidden.
+    let half = await one.say("fly me to the moon and time it")
+    #expect(half?.answer == "Timer set. One part of it I can't do." && half?.ending == .failed)
+}
+
+@Test @MainActor func severalStepsWithoutAI() async {
+    let one = Stage()
+    #expect(await one.say("set a timer for five minutes and open WhatsApp")?.answer.hasPrefix("Timer set. ") == true && one.hands.did == ["timer 300"] && one.hands.opened == ["whatsapp://"])
+    // Undone together.
+    _ = await one.say("make a shopping list with milk and eggs")
+    one.phone.undo()
+    await one.until { one.hands.did.filter { $0 == "undone" }.count == 2 }
+    // The second app waits until you are back.
+    #expect(await one.say("open WhatsApp and then play jazz on YouTube")?.answer.hasSuffix("Come back to me for the rest.") == true && one.hands.opened.count == 2)
+    one.phone.cameBack()
+    await one.until { one.hands.opened.count == 3 }
+    #expect(one.hands.opened.last?.contains("youtube.com/results?search_query=jazz") == true)
+    #expect(one.phone.spending.isEmpty)
+}
+
+@Test @MainActor func itRemembersWhoAndWhere() async {
+    let one = Stage()
+    _ = await one.say("call Mum")
+    #expect(await one.say("call him again")?.answer.contains("Mum") == true && one.hands.opened.count == 2 && one.hands.opened[0] == one.hands.opened[1])
+    // "No, on WhatsApp" is remembered for the next message.
+    _ = await one.say("text Mum: thank you")
+    _ = await one.say("On WhatsApp app")
+    _ = await one.say("tell Mum I reached")
+    #expect(one.hands.opened.last == "whatsapp://send?phone=919876543210&text=I%20reached" && one.phone.settings.messenger == "WhatsApp")
+    _ = await one.say("send an SMS to Mum saying hi")
+    #expect(one.hands.opened.last?.hasPrefix("sms:") == true)
+}
+
+@Test @MainActor func aLockedIPhoneStartsNothingFromAPlan() async {
+    let brain = PlanBrain([#"{"do":[{"act":"timer","seconds":60},{"act":"open","app":"WhatsApp"}]}"#]), one = Stage(plans: brain)
+    one.hands.isLocked = true
+    _ = await one.say("make my evening nice")
+    #expect(brain.asked.count == 1 && one.hands.did.isEmpty && one.hands.opened.isEmpty)
 }

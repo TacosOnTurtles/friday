@@ -21,6 +21,22 @@ public enum Order: Equatable, Sendable {
     case shortcut(String)
     /// On your Mac, by the Friday there.
     case mac(String)
+    /// More than one thing in one sentence, in that order.
+    case several([Order])
+    /// "Change the timer to ten minutes": the old one goes, then this.
+    indirect case instead(Kind, Order)
+    case drop(Kind, String?)
+    case move(String, Date, hasTime: Bool)
+    case reminders
+    case find(Finder, String)
+    case light(Bool)
+    case clock(isDate: Bool)
+    case battery
+    case sum(String)
+    /// A page of the Settings app, because no app may switch these.
+    case settings(SettingsPage)
+    /// Something no iPhone app may do, and what to do instead.
+    case no(String)
     /// It is clear what you want, but something is missing.
     case missing(String, whole: String)
     /// Everything else is for the AI.
@@ -28,14 +44,55 @@ public enum Order: Equatable, Sendable {
 
     public enum Messenger: String, Sendable, CaseIterable { case messages = "Messages", whatsApp = "WhatsApp", mail = "Mail", telegram = "Telegram" }
     public enum Day: String, Sendable { case today, tomorrow, week }
+    public enum Kind: String, Sendable, CaseIterable { case timer, alarm, reminder, event }
+    public enum SettingsPage: String, Sendable, CaseIterable { case wifi = "Wi-Fi", bluetooth = "Bluetooth", mobile = "Mobile Data", focus = "Focus", display = "Display", battery = "Battery", sounds = "Sounds"
+        /// The page itself where iOS takes the hint, and else the first page.
+        var link: String {
+            let page = switch self { case .wifi: "WIFI"; case .bluetooth: "Bluetooth"; case .mobile: "MOBILE_DATA_SETTINGS_ID"; case .focus: "DO_NOT_DISTURB"; case .display: "DISPLAY"; case .battery: "BATTERY_USAGE"; case .sounds: "Sounds" }
+            return "App-prefs:" + page
+        }
+    }
+    /// Where something can be searched. Each opens in its app if you have it, and else in the browser.
+    public enum Finder: String, Sendable, CaseIterable {
+        case web = "Web", youTube = "YouTube", spotify = "Spotify", maps = "Maps", appStore = "App Store", amazon = "Amazon"
 
-    public static func read(_ said: String, now: Date = .now, calendar: Calendar = .current) -> Order {
+        func link(_ what: String) -> String {
+            let words = what.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
+            return switch self {
+            case .web: "https://www.google.com/search?q=\(words)"
+            case .youTube: "https://www.youtube.com/results?search_query=\(words)"
+            case .spotify: "https://open.spotify.com/search/\(words)"
+            case .maps: "https://maps.apple.com/?q=\(words)"
+            case .appStore: "itms-apps://search.itunes.apple.com/WebObjects/MZSearch.woa/wa/search?media=software&term=\(words)"
+            case .amazon: "https://www.amazon.in/s?k=\(words)"
+            }
+        }
+        static func named(_ said: String?) -> Finder? {
+            guard let plain = said?.lowercased().filter(\.isLetter) else { return nil }
+            if ["google", "internet", "safari", "chrome", "browser", "web"].contains(plain) { return .web }
+            return allCases.first { $0.rawValue.lowercased().filter(\.isLetter) == plain }
+        }
+    }
+
+    /// Another app comes up for it.
+    var leaves: Bool {
+        switch self {
+        case .message, .words, .chat, .call, .site, .map, .open, .shortcut, .find, .settings: true
+        case .instead(_, let order): order.leaves
+        default: false
+        }
+    }
+
+    /// `usual`: where a message goes if you name no app.
+    public static func read(_ said: String, now: Date = .now, calendar: Calendar = .current, usual: Messenger = .messages) -> Order {
         let text = opening(said.replacing("’", with: "'").replacing("“", with: "\"").replacing("”", with: "\""))
         guard !text.isEmpty else { return .ask(said) }
+        // These start like a question, or like a "no".
+        if let order = readFirst(text, now, calendar) { return order }
         // "Don't remind me" is no order.
         if text.first(#"^(don't|do not|never|stop|cancel|delete|remove|how|why|should|did|does|do i need|can i|what if)\b"#) != nil { return .ask(said) }
         let readers: [() -> Order?] = [
-            { readMac(text) }, { readTimer(text) }, { readAlarm(text, now, calendar) }, { readRemind(text, said, now, calendar) }, { readEvent(text, said, now, calendar) }, { readAgenda(text) }, { readMessage(text) },
+            { readMac(text) }, { readFind(text) }, { readSeveral(text, now, calendar, usual) }, { readList(text) }, { readSmall(text, said, now, calendar) }, { readTimer(text) }, { readAlarm(text, now, calendar) }, { readRemind(text, said, now, calendar) }, { readEvent(text, said, now, calendar) }, { readAgenda(text) }, { readMessage(text, usual) }, { readTell(text, said, usual) },
             { readCall(text) }, { readMap(text) }, { readShortcut(text) }, { readOpen(text) }, { readSite(text) },
         ]
         var found: Order?
@@ -46,12 +103,135 @@ public enum Order: Equatable, Sendable {
         }
         // "Set a tier for 5 minutes": one letter wrong, by the keyboard or by the ears.
         if let mended = mended(text), mended != text {
-            switch read(mended, now: now, calendar: calendar) {
+            switch read(mended, now: now, calendar: calendar, usual: usual) {
             case .ask, .missing: break
             case let order: return order
             }
         }
         return found ?? .ask(said)
+    }
+
+    /// "Set a timer for 5 minutes and open WhatsApp". The words of a message or a reminder may hold an "and" too, so there only a plain second order counts.
+    private static func readSeveral(_ text: String, _ now: Date, _ calendar: Calendar, _ usual: Messenger) -> Order? {
+        if text.first(#"^(?:open|launch|start|go to) (?:up )?(?:the |my )?(?:whatsapp|telegram|messages|mail)(?: app)?(?:,? and(?: then)?|,| then) (?:send|write|text|message|tell|say)\b"#) != nil { return nil }
+        for place in text.matches(of: #/,? (?:and then|and also|and|then) |, /#) {
+            let first = String(text[..<place.range.lowerBound]), rest = String(text[place.range.upperBound...])
+            guard first.contains(" "), rest.contains(" ") else { continue }
+            let left = read(first, now: now, calendar: calendar, usual: usual), right = read(rest, now: now, calendar: calendar, usual: usual)
+            let isPlain = switch left { case .timer, .alarm, .open, .light, .find, .clock, .battery, .agenda, .drop, .instead, .settings: true; default: false }
+            let isOrder = switch left { case .remind, .event, .words, .chat, .call, .map, .move: true; default: isPlain }
+            guard isOrder else { continue }
+            let all: [Order] = if case .several(let more) = right { more } else { [right] }
+            let fits = all.allSatisfy { switch $0 { case .remind, .event, .timer, .alarm, .open, .light, .agenda, .drop, .instead, .settings, .clock, .battery, .find, .reminders: true; case .message, .words, .chat, .call, .map, .site: isPlain; default: false } }
+            if fits { return .several([left] + all) }
+        }
+        return nil
+    }
+
+    private static func readFirst(_ text: String, _ now: Date, _ calendar: Calendar) -> Order? {
+        let plain = text.trimmingCharacters(in: CharacterSet(charactersIn: " ?.!"))
+        if plain.first(#"^(?:what(?:'s| is)? (?:the )?time(?: is it)?(?: now| right now)?|what time is it(?: now| right now)?|tell me the time|the time)$"#) != nil { return .clock(isDate: false) }
+        if plain.first(#"^(?:what(?:'s| is)? (?:the |today's )?(?:date|day)(?: is it)?(?: today)?|what day is (?:it|today)(?: today)?|today's date)$"#) != nil { return .clock(isDate: true) }
+        if plain.first(#"^(?:how much (?:battery|charge|power)\b.*|(?:what's|what is|how's|check|show)(?: me)? (?:my |the )?(?:battery|charge)(?: level| percentage| at| now| left)?|(?:my )?battery(?: level| percentage)?)$"#) != nil { return .battery }
+        if let sum = Sums.answer(plain) { return .sum(sum) }
+        if let place = plain.first(#"^how (?:do|can) i (?:get|go|drive|walk) to (?!(?:be|become|know|meet|see|do|have|make|use|sleep|bed)\b)(.+)$"#)?.parts[1]?.tidy { return .map(place.sentence) }
+        if plain.first(#"^(?:take me|drive me|navigate|directions?|the way|let's go) (?:to )?(?:my )?home$"#) != nil { return .map("Home") }
+        if plain.first(#"^(?:open|show(?: me)?) (?:my |the )?(?:last|latest|recent) whatsapp (?:chats?|messages?)$"#) != nil { return PhoneApp.named("whatsapp").map { .open($0) } }
+        if let found = plain.first(#"^don't let me forget (?:to |about )?(.+)$"#), let words = found.parts[1] { return read("remind me to " + words, now: now, calendar: calendar) }
+        if plain.first(#"^(pause|stop|skip|resume|next|previous)\b.*\b(music|song|track|video|podcast)$|^(next|skip|pause|resume)$"#) != nil { return .no("An iPhone lets no app control another one's music. Swipe down from the top right corner for its buttons") }
+        // "Cancel my alarm", "stop the timer", "delete the reminder about the bank".
+        if let found = plain.first(#"^(?:cancel|delete|remove|stop|turn off|clear|end) (all )?(?:of )?(?:my |the |that |this |all )*(?:(.+?) )?(timer|alarm|reminder|appointment|event|meeting)(s)?(?: (?:for|about|to|with|called|at|named) (.+))?$"#), let word = found.parts[3]?.lowercased() {
+            let kind: Kind = switch word { case "timer": .timer; case "alarm": .alarm; case "reminder": .reminder; default: .event }
+            let what = [found.parts[2], found.parts[5]].compactMap { $0?.tidy }.filter { !$0.isEmpty }.joined(separator: " ")
+            let isAll = found.parts[1] != nil || found.parts[4] != nil && what.isEmpty
+            return .drop(kind, isAll ? "all" : what.isEmpty ? nil : what)
+        }
+        return nil
+    }
+
+    /// "Play lo-fi on YouTube", "open Spotify and search for jazz".
+    private static func readFind(_ text: String) -> Order? {
+        let place = #"(youtube|spotify|google|amazon|(?:the )?app store|(?:apple |google )?maps|the web|the internet|safari|chrome)"#
+        func made(_ name: String?, _ what: String?) -> Order? {
+            let name = name?.lowercased().replacing("the ", with: "").replacing("apple ", with: "")
+            guard let what = what?.trimmingCharacters(in: CharacterSet(charactersIn: " \"?.!")), !what.isEmpty, let finder = name == "google maps" ? .maps : Finder.named(name) else { return nil }
+            return .find(finder, what)
+        }
+        if let found = text.first(#"^(?:open|go to|launch|start) \#(place)(?: app)?(?:,? and(?: then)?|,| to) (?:search|look|find|play|put on)(?: for| up)? (.+)$"#) { return made(found.parts[1], found.parts[2]) }
+        if let found = text.first(#"^(?:play|put on|search(?: for)?|look(?: up| for)|find|watch|listen to) (.+?) (?:on|in|with) \#(place)(?: app)?[.!]?$"#) { return made(found.parts[2], found.parts[1]) }
+        if let found = text.first(#"^search \#(place) for (.+)$"#) { return made(found.parts[1], found.parts[2]) }
+        if text.first(#"^(?:play|put on|start)(?: me)? (?:some |my |the )?(?:music|songs?|a song)[.!]?$"#) != nil { return PhoneApp.named("music").map { .open($0) } }
+        // Music has no other door on an iPhone.
+        if let what = text.first(#"^play (?:me )?(?:some |the song |the video )?(.+)$"#)?.parts[1]?.tidy, what.first(#"^(it|this|that|them|with|a game|games?|next|previous|the next|again|dead|along)\b"#) == nil { return made("youtube", what) }
+        return nil
+    }
+
+    /// "Make a shopping list with milk, eggs and bread": each thing by itself, so you can tick it off.
+    private static func readList(_ text: String) -> Order? {
+        guard let found = text.first(#"^(?:make|create|write|start)(?: me)? (?:an? |my |the )?(?:new )?(?:shopping |grocery |packing |to-?do |to do )?list (?:with|of|for|:) ?(.+)$"#) ?? text.first(#"^(?:add|put) (.+?) (?:to|on) (?:my |the )?(?:shopping|grocery|packing) list[.!]?$"#), let words = found.parts[1] else { return nil }
+        let things = words.split(separator: #/, and |,| and /#).map { String($0).tidy }.filter { !$0.isEmpty }
+        guard things.count > 1, things.count <= 20 else { return nil }
+        return .several(things.map { .remind($0.sentence, nil) })
+    }
+
+    private static func readSmall(_ text: String, _ said: String, _ now: Date, _ calendar: Calendar) -> Order? {
+        let plain = text.trimmingCharacters(in: CharacterSet(charactersIn: " .!"))
+        if let found = plain.first(#"^(?:turn|switch|put) (on|off) (?:the |my )?(?:flash ?light|torch|light)$|^(?:turn|switch|put) (?:the |my )?(?:flash ?light|torch|light) (on|off)$|^(?:flash ?light|torch) (on|off)$"#) { return .light(found.parts.dropFirst().contains { $0?.lowercased() == "on" }) }
+        // No app may switch these, only show you the page.
+        let pages: [(String, SettingsPage)] = [("wi-?fi", .wifi), ("bluetooth", .bluetooth), ("(?:mobile|cellular) data|airplane mode|flight mode|hotspot", .mobile), ("do not disturb|dnd|focus(?: mode)?", .focus), ("brightness|dark mode|light mode|display", .display), ("low power mode|battery saver|battery", .battery), ("sounds?|ringtone|silent mode", .sounds)]
+        for (names, page) in pages where plain.first("^(?:turn|switch|put|set|open|show|go to|connect|disconnect|enable|disable|increase|lower|raise|change)\\b.*\\b(?:\(names))\\b(?: (?:on|off|settings?|page|up|down|to .+))*$") != nil && plain.first(#"\b(timer|alarm|remind|message|text)\b"#) == nil { return .settings(page) }
+        if plain.first(#"\bvolume\b"#) != nil, plain.first(#"^(turn|set|raise|lower|increase|decrease|make|volume|mute)\b"#) != nil { return .no("An iPhone lets no app change the volume. The buttons on its side do that") }
+        if plain.first(#"^(read|check|show)(?: me)? (?:my |the )?(?:new |last |latest |unread )?(messages?|whatsapps?|whatsapp messages?|emails?|mails?|notifications?)$"#) != nil { return .no("An iPhone lets no app read your messages. Say \u{201C}open WhatsApp\u{201D} or \u{201C}open Mail\u{201D}, and I'll take you there") }
+        if plain.first(#"^(?:take|snap|click) (?:a |an |me a )?(?:selfie|photo|picture|video)$"#) != nil { return PhoneApp.named("camera").map { .open($0) } }
+        if plain.first(#"^(?:open|show)(?: me)? (?:my |the )?(?:photos|pictures|gallery)\b"#) != nil { return PhoneApp.named("photos").map { .open($0) } }
+        if plain.first(#"^(?:book|get|call|order)(?: me)? (?:an? )?(?:cab|taxi|uber|ride)\b"#) != nil { return PhoneApp.named("uber").map { .open($0) } }
+        if plain.first(#"^(?:what are|what're|show|read|list|tell)(?: me)? (?:my |the |all )*(?:reminders|to-?dos?|to-?do list|shopping list|list)$|^what('s| is) on my (?:to-?do |shopping |reminders? )?list$|^what did i ask you to remind me\b.*$|^do i have (?:any |some )?reminders\b.*$"#) != nil { return .reminders }
+        if plain.first(#"^am i (?:free|busy|available)\b"#) != nil { return .agenda(plain.first(#"\bweek\b"#) != nil ? .week : plain.first(#"\btomorrow\b"#) != nil ? .tomorrow : .today) }
+        // "Change the timer to ten minutes".
+        if let found = plain.first(#"^(?:change|set|move|make|extend) (?:the |my |that )?(timer|alarm) (?:to|for|at) (.+)$"#), let word = found.parts[1]?.lowercased(), let what = found.parts[2], plain.first(#"^set (?:an? )"#) == nil {
+            switch word == "timer" ? readTimer("set a timer for " + what) : readAlarm("set an alarm for " + what, now, calendar) {
+            case .timer(let seconds)?: return plain.lowercased().hasPrefix("set") ? .timer(seconds: seconds) : .instead(.timer, .timer(seconds: seconds))
+            case .alarm(let date)?: return plain.lowercased().hasPrefix("set") ? .alarm(date) : .instead(.alarm, .alarm(date))
+            default: break
+            }
+        }
+        if let found = plain.first(#"^(?:move|shift|reschedule|change|postpone) (?:my |the )?(.+?) (?:to|until|for) (.+)$"#), let what = found.parts[1]?.tidy, let words = found.parts[2], let when = When.read(words, now: now, calendar: calendar), when.rest.isEmpty {
+            let name = what.replacingOccurrences(of: #" (appointment|meeting|event)$"#, with: "", options: [.regularExpression, .caseInsensitive])
+            return .move(name, when.date, hasTime: when.hasTime)
+        }
+        // "In 10 minutes tell me to check the oven".
+        if let found = plain.first(#"^((?:in|at|on|tomorrow|tonight|later)\b.+?),? (?:remind|tell) me (?:to |that |about )?(.+)$"#), let when = found.parts[1], let what = found.parts[2] { return readRemind("remind me to \(what) \(when)", said, now, calendar) }
+        // "I have the dentist on Friday at 4", "I need to buy eggs tomorrow".
+        if let found = plain.first(#"^i(?:'ve| have) (?:got )?(?:an? |my |the )?(.*\b(?:appointment|meeting|interview|exam|class|flight|lunch|dinner|party|call|dentist|doctor)\b.*)$"#), let words = found.parts[1], When.read(words, now: now, calendar: calendar)?.hasTime == true { return readEvent("add " + words + " to my calendar", said, now, calendar) }
+        if let found = plain.first(#"^i (?:need|have|must|should|gotta|got) (?:to )?(.+)$"#), plain.first(#"^i (?:need|have) to\b|^i (?:must|should|gotta)\b"#) != nil, let words = found.parts[1], When.read(words, now: now, calendar: calendar) != nil { return readRemind("remind me to " + words, said, now, calendar) }
+        // Notes lets no other app write in it.
+        if let words = plain.first(#"^(?:make|write|take|add|create)(?: me)? (?:an? )?note(?:[:,]| that| saying| to| about)? (.+)$"#)?.parts[1]?.tidy { return .remind(words.sentence, nil) }
+        return nil
+    }
+
+    /// "Tell Papa I reached", "let Rahul know I'm late", "ask Priya if she is free tonight".
+    private static func readTell(_ text: String, _ said: String, _ usual: Messenger) -> Order? {
+        var text = cleaned(text), app = usual
+        if let found = text.first(#" (?:on|in|via|through) (whatsapp|telegram|messages|imessage)[.!?]*$"#), let name = found.parts[1]?.lowercased() {
+            app = name == "whatsapp" ? .whatsApp : name == "telegram" ? .telegram : .messages
+            text.removeSubrange(found.range)
+        }
+        if let found = text.first(#"^let (\S+(?: \S+)?) know (?:that |about )?(.+)$"#), let who = found.parts[1], let what = found.parts[2]?.tidy, !isNobody(who) { return .message(app, to: who, what.sentence) }
+        if let found = text.first(#"^tell (\S+(?: \S+)?) that (.+)$"#), let who = found.parts[1], let what = found.parts[2]?.tidy, !isNobody(who) { return .message(app, to: who, what.sentence) }
+        if let found = text.first(#"^ask (\S+(?: \S+)?) ((?:if|whether|when|where|what|why|how|to)\b.+)$"#), let who = found.parts[1], let what = found.parts[2]?.tidy, !isNobody(who), let asked = asked(what) { return .message(app, to: who, asked) }
+        if let words = text.first(#"^tell (.+)$"#)?.parts[1]?.tidy, words.contains(" "), !isNobody(words) { return .words(app, words, or: .ask(said)) }
+        return nil
+    }
+
+    /// "If she is free tonight", said to her: "Are you free tonight?"
+    private static func asked(_ words: String) -> String? {
+        if let what = words.first(#"^to (.+)$"#)?.parts[1] { return "Please \(what)" }
+        guard let found = words.first(#"^(if|whether|when|where|what|why|how) (?:he|she|they)(?:'s|'re)? ?(is|are|was|were|can|will|could|would|has|have|did|wants? to|needs?)? ?(.*)$"#), let how = found.parts[1]?.lowercased() else { return nil }
+        let verb = switch found.parts[2]?.lowercased() { case "is", "are", nil, "": "are you"; case "was", "were": "were you"; case "has", "have": "have you"; case "wants to", "want to": "do you want to"; case "need", "needs": "do you need"; case let other?: "\(other) you" }
+        guard let rest = found.parts[3]?.tidy, !rest.isEmpty || how != "if" else { return nil }
+        // "If she likes it" has no such word, and guessing would write nonsense.
+        if found.parts[2] == nil, words.first(#"^\S+ (?:he|she|they)(?:'s|'re)"#) == nil { return nil }
+        return ((["if", "whether"].contains(how) ? "" : how + " ") + verb + (rest.isEmpty ? "" : " " + rest)).sentence + "?"
     }
 
     private static let keywords = ["timer", "alarm", "reminder", "calendar", "remind", "minutes", "seconds", "hours", "tomorrow"]
@@ -178,7 +358,7 @@ public enum Order: Equatable, Sendable {
             .replacingOccurrences(of: #"(?<=\w )what'?s[ -]?app\b|^whats[ -]app\b"#, with: "WhatsApp", options: [.regularExpression, .caseInsensitive])
     }
 
-    private static func readMessage(_ said: String) -> Order? {
+    private static func readMessage(_ said: String, _ usual: Messenger) -> Order? {
         var text = cleaned(said)
         let names = #"(whatsapp|telegram|imessage|mail|email|e-mail|text|sms|message)"#
         // "Text Mum on WhatsApp saying hi": the app stands after the person. Later it may be part of what you say: "text Sam: I saw it on WhatsApp".
@@ -194,7 +374,7 @@ public enum Order: Equatable, Sendable {
             text = start + text[found.range.upperBound...]
         }
         func app(_ name: String?) -> Messenger {
-            switch (named ?? name)?.lowercased() { case "whatsapp": .whatsApp; case "telegram": .telegram; case "mail", "email", "e-mail": .mail; default: .messages }
+            switch (named ?? name)?.lowercased() { case "whatsapp": .whatsApp; case "telegram": .telegram; case "mail", "email", "e-mail": .mail; case "sms", "imessage", "messages": .messages; default: usual }
         }
         // "Write a WhatsApp message to Mum that I'll be late", "text Sam: on my way", "WhatsApp Mum I'm late".
         let patterns: [(String, app: Int?, who: Int?, what: Int)] = [
@@ -206,6 +386,8 @@ public enum Order: Equatable, Sendable {
         for (pattern, appPart, whoPart, whatPart) in patterns {
             guard let found = text.first(pattern), let what = found.parts[whatPart]?.trimmingCharacters(in: CharacterSet(charactersIn: " \"")), !what.isEmpty else { continue }
             let who = whoPart.flatMap { found.parts[$0] }?.tidy
+            // "Text Mum happy birthday, and have a great day": no name is that long, so the comma is yours.
+            if let who, who.split(separator: " ").count > 2, text.contains(who + ",") { continue }
             return .message(app(appPart.flatMap { found.parts[$0] }), to: who?.isEmpty == true ? nil : who, what.sentence)
         }
         if let found = text.first(#"^(?:send|write|make) (?:an? )?(?:new )?\#(names)(?: message)?(?: to (.+))?$"#), found.parts[1] != nil { return .missing("What should it say?", whole: cleaned(said) + ": ") }
@@ -284,11 +466,13 @@ public struct PhoneApp: Equatable, Sendable {
         ("Podcasts", "podcasts://"), ("App Store", "itms-apps://"), ("Shortcuts", "shortcuts://"), ("Files", "shareddocuments://"), ("Find My", "findmy://"), ("Phone", "mobilephone://"), ("FaceTime", "facetime://"), ("Clock", "clock-alarm://"), ("Books", "ibooks://"), ("Weather", "weather://"),
         ("Spotify", "spotify://"), ("Instagram", "instagram://"), ("YouTube", "youtube://"), ("Telegram", "tg://"), ("Google Maps", "comgooglemaps://"), ("Gmail", "googlegmail://"), ("Chrome", "googlechrome://"), ("X", "twitter://"), ("LinkedIn", "linkedin://"), ("Reddit", "reddit://"),
         ("Netflix", "nflx://"), ("Slack", "slack://"), ("Discord", "discord://"), ("Uber", "uber://"), ("Claude", "claude://"), ("ChatGPT", "chatgpt://"), ("Notion", "notion://"), ("Google Pay", "gpay://"), ("Zomato", "zomato://"), ("Swiggy", "swiggy://"), ("Amazon", "com.amazon.mobile.shopping://"),
+        ("Settings", "App-prefs:"), ("Camera", "camera://"), ("Health", "x-apple-health://"), ("Wallet", "shoebox://"), ("Voice Memos", "voicememos://"), ("Facebook", "fb://"), ("Snapchat", "snapchat://"), ("Ola", "olacabs://"), ("Flipkart", "flipkart://"), ("PhonePe", "phonepe://"),
+        ("Paytm", "paytmmp://"), ("Truecaller", "truecaller://"), ("Zoom", "zoomus://"), ("Teams", "msteams://"), ("Google", "google://"), ("Google Drive", "googledrive://"), ("Google Photos", "googlephotos://"), ("Prime Video", "aiv://"), ("Pinterest", "pinterest://"), ("Signal", "sgnl://"),
     ].map { PhoneApp(name: $0.0, link: $0.1) }
 
     static func named(_ said: String) -> PhoneApp? {
         func plain(_ text: String) -> String { text.lowercased().filter { $0.isLetter || $0.isNumber } }
-        let other = ["twitter": "x", "imessage": "messages", "email": "mail", "appstore": "appstore", "calender": "calendar"][plain(said)]
+        let other = ["twitter": "x", "imessage": "messages", "email": "mail", "appstore": "appstore", "calender": "calendar", "setting": "settings", "gallery": "photos", "insta": "instagram", "fb": "facebook", "yt": "youtube", "applemusic": "music", "applemaps": "maps", "gpay": "googlepay", "phonepay": "phonepe"][plain(said)]
         return all.first { plain($0.name) == other ?? plain(said) }
     }
 }
