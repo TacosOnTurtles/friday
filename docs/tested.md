@@ -75,10 +75,10 @@ Only in Apple's simulator (iPhone 17, iOS 26.5), on 30 December 2026:
 - On a real iPhone 13 with iOS 27.3.1: it was installed, and it opens. Nothing else is proven there yet
 - "Hey Friday" on a real iPhone 13: three calls were all heard, and one set a timer. "Only my voice" wrongly turned the other two away (0.44 and 0.47, where 0.5 was needed). The line is now 0.4, which 8% of other made-up voices pass, instead of 4%. Not tried again yet with the real voice
 - The star on the Lock Screen, in the Dynamic Island, and the pill inside the app: looked at in the simulator, with the microphone off and a made-up AI. Not yet on a real iPhone
-- WhatsApp on a real iPhone 13, asked by a test and not by voice: "open WhatsApp" opened it, and a message to your own chat was written there, not sent. Asked while WhatsApp was in front, Friday showed its note. Tapping the note was only tried in the simulator, with Maps
+- WhatsApp on a real iPhone 13, first asked by a test: "open WhatsApp" opened it, and a message to your own chat was written there, not sent. Asked while WhatsApp was in front, Friday showed its note. Said out loud with Friday on the screen, "open WhatsApp" worked too. By voice from the Home Screen: not proven yet. Tapping the note was only tried in the simulator, with Maps
 - What a locked iPhone refuses: only with made-up sentences in tests. The three voices to download: only that they build
 - The Claude app through a shortcut: in the simulator, which has no Claude app, the question reached a stand-in shortcut, and a missing shortcut was explained. An answer never came back there, because Apple's shortcut runner crashed twice at that point. On a real iPhone 13 (iOS 27.3) it answered three times, on 30 December 2026
-- Not tried: on that iPhone, talking, Siri, the Action button, the camera, a call, and your yes on the iPhone to a real question from the Mac (only to a made-up one)
+- Not tried: on that iPhone, Siri, the Action button, the camera, a call, and your yes on the iPhone to a real question from the Mac (only to a made-up one)
 
 ## Not tried for real
 
