@@ -144,6 +144,8 @@ public final class Phone {
     public private(set) var offered: String?
     /// iOS called it from outside, and it is on it now. The star shows that in any case.
     public private(set) var isCalled = false
+    /// When iOS did that last.
+    public private(set) var calledAt = Date.distantPast
     /// Called from outside, it needs no tap: it comes to the front by itself. These are the words for the tap, if iOS doesn't let it.
     @ObservationIgnored private var comes: (tap: String, note: String)?
     /// What each of several steps came to, until all are done.
@@ -284,7 +286,7 @@ public final class Phone {
         guard !isCalled else { return false }
         // Its own ears were quicker, and it asks for the tap already. Now it may go on without.
         if offered != nil, let last = turns.last, last.date.timeIntervalSinceNow > -10 { return true }
-        (isCalled, comes) = (true, nil)
+        (isCalled, calledAt, comes) = (true, .now, nil)
         defer { isCalled = false }
         let last = turns.last?.id
         if waking == .on, !isListening, work == nil {

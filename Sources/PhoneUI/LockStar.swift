@@ -56,6 +56,8 @@ public final class LockStar {
             while sight != shown {
                 // What came of it stays for a while, unless something new begins.
                 if let next = sight, [.ready, .starting, .deaf].contains(next.glance), readable > .now, !isLocking, UIApplication.shared.applicationState != .active { try? await Task.sleep(for: .milliseconds(100)); continue }
+                // It is just coming up. A change right now, and iOS drops that.
+                if -raised.timeIntervalSinceNow < Self.rises, sight != nil, !isLocking, UIApplication.shared.applicationState != .active { try? await Task.sleep(for: .milliseconds(100)); continue }
                 let next = sight
                 await show(next)
                 shown = next
@@ -81,8 +83,11 @@ public final class LockStar {
         }
     }
 
-    /// How long iOS leaves it up, and how long until it is really gone.
-    private static let up = 6.0, gone = 7.0
+    /// How long it needs to come up, how long iOS leaves it there, and how long until it is really gone.
+    private static let rises = 1.2, up = 6.0, gone = 7.0
+
+    /// iOS shows a sign of its own for the phrase it heard, and nobody can turn that off. Two at once is one too many, so "I'm listening" waits until that one is gone.
+    private func isTooSoon(_ sight: Sight) -> Bool { sight.glance == .listening && -phone.calledAt.timeIntervalSinceNow < 2.5 }
 
     /// Whether it comes up now, over the app you are in. While it is still up, a new one would push the old one out and get lost itself, so then it only changes in place.
     private func raises(_ sight: Sight) -> Bool {
@@ -90,6 +95,7 @@ public final class LockStar {
         guard Self.loud.contains(sight.glance) || sight.glance.isAwake, UIApplication.shared.applicationState != .active else { return false }
         // Only this one can be tapped to go on, so it comes up in any case.
         guard sight.glance == .offering || !isElsewhere() else { return false }
+        guard !isTooSoon(sight) else { return false }
         let since = -raised.timeIntervalSinceNow
         if since > Self.gone { raised = .now; return true }
         // Too little time left to read it, or to tap it: it comes once more.
@@ -136,7 +142,8 @@ public final class LockStar {
             let isInFront = UIApplication.shared.applicationState == .active
             guard isInFront || phone.isCalled, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
             one = try? Activity.request(attributes: StarActivity(), content: content(sight)).id
-            if let one, !isInFront { raised = .now; await Self.update(one, content(sight), comesUp: true) }
+            // A new one iOS brings up by itself, for 3 seconds, and what Friday brings up meanwhile goes away with it. So from then on it's Friday's turn.
+            if one != nil, !isInFront { raised = .now.addingTimeInterval(2.7 - Self.gone) }
         }
         guard one != nil, beat == nil else { return }
         beat = Task {
