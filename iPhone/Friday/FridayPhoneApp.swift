@@ -12,17 +12,21 @@ struct FridayPhoneApp: App {
 
     /// The star on the Lock Screen.
     static let lockStar = LockStar(phone)
+    /// The star at the bottom, over other apps.
+    static let floatingStar = FloatingStar(phone)
 
     init() {
         // Not made before somebody asks for it, so ask now.
         _ = Self.lockStar
         Self.hands.starIsThere = { Self.lockStar.isThere }
+        Self.lockStar.isElsewhere = { Self.floatingStar.isUp }
         TalkIntent.act = { Self.phone.settings.welcomed = true; if !Self.phone.isListening { Self.phone.listen() } }
     }
 
     var body: some Scene {
         WindowGroup {
             PhoneRoom(phone)
+                .background(alignment: .bottom) { FloatingPlace(Self.floatingStar).frame(width: 60, height: 60).accessibilityHidden(true) }
                 .onOpenURL { url in
                     // A widget or a link: friday://listen. It can only start listening, never do something by itself.
                     if url.scheme == "friday", url.host() == "listen" { TalkIntent.act?() }

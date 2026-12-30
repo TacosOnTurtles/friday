@@ -19,6 +19,8 @@ public final class LockStar {
     private var readable = Date.distantPast
     /// It is there, so it can come up over other apps.
     public var isThere: Bool { Activity<StarActivity>.activities.contains { $0.id == one && ($0.activityState == .active || $0.activityState == .stale) } }
+    /// Friday's small window shows it already.
+    public var isElsewhere: () -> Bool = { false }
     private var work: Task<Void, Never>?, beat: Task<Void, Never>?, turning: Task<Void, Never>?, again: Task<Void, Never>?
     /// Without a sign of life for this long, it says that it can't hear you.
     private static let alive = 180.0
@@ -84,6 +86,8 @@ public final class LockStar {
     private func raises(_ sight: Sight) -> Bool {
         again?.cancel()
         guard Self.loud.contains(sight.glance) || sight.glance.isAwake, UIApplication.shared.applicationState != .active else { return false }
+        // Only this one can be tapped to go on, so it comes up in any case.
+        guard sight.glance == .offering || !isElsewhere() else { return false }
         let since = -raised.timeIntervalSinceNow
         if since > Self.gone { raised = .now; return true }
         // Too little time left to read it: it comes once more.
