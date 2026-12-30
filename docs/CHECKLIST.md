@@ -241,7 +241,7 @@ Built on 30 December 2026, all in Swift, with the core, themes, star and weather
 - [ ] **Kokoro's voice on the phone.** Apple's voice speaks for now.
 - [x] **A question on the iPhone, answered by the Mac's brain.** In the simulator, in 6 seconds.
 - [x] **The Claude usage section:** the Mac sends the numbers, and the phone shows them with their age (only the branch `claude-subscription` has numbers to send).
-- [ ] **"Ask Claude" through a shortcut,** without the Mac (same branch).
+- [ ] **"Ask Claude" through a shortcut,** without the Mac (same branch). *Built. The answer has not come back from the real Claude app yet: try it on the iPhone.*
 
 What we know already:
 
