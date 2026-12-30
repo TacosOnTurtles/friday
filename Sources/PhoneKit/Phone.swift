@@ -260,6 +260,8 @@ public final class Phone {
             deafUntil = .now
             guard isMine else { return }
             let said = last.trimmingCharacters(in: .whitespacesAndNewlines)
+            // You said its name again, because iOS had heard it but Friday wasn't there yet. That isn't what you want from it.
+            if isCalled, WakeWord.request(in: said) == "" { return listen() }
             if said.isEmpty { if case .listening = star { show(waiting) } } else { say(said, bySpeech: true) }
         }
     }

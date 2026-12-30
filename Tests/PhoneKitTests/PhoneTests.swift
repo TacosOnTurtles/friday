@@ -561,6 +561,14 @@ private final class Safe: @unchecked Sendable { var all: [String: String] = [:] 
     await one.until { one.hands.opened == ["whatsapp://"] }
 }
 
+@Test @MainActor func calledFromOutsideItsNameAloneIsNoRequest() async {
+    let one = Stage()
+    one.phone.settings.welcomed = true
+    one.ears.says = ["Hey Friday", "what's 5 plus 5"]
+    #expect(await one.phone.calledFromOutside(stays: 0.2) == false)
+    #expect(one.phone.turns.map(\.answer) == ["That's 10"])
+}
+
 @Test @MainActor func beforeTheWelcomeACallOpensTheApp() async {
     let one = Stage()
     one.phone.settings.welcomed = false
