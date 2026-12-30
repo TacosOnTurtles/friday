@@ -44,7 +44,12 @@ iOS lets no closed app use the microphone. But its own **Vocal Shortcuts** can l
 
 Say "Hey Friday", wait for the star, then say what you want. You stay in the app you are in. For "open WhatsApp", Friday comes to the front by itself and goes on, without a tap (iOS 26 or later). The same shortcut fits the Action button and Back Tap.
 
-**The action works in Apple's simulator, with Friday fully closed. Vocal Shortcuts are not in the simulator, so saying it out loud this way has not been tried yet.** [Apple about Vocal Shortcuts](https://support.apple.com/guide/iphone/use-vocal-shortcuts-iph7f242ea2c/ios)
+**It worked on a real iPhone 13 on 30 December 2026:** with Friday closed, "Hey Friday", then "open WhatsApp", and WhatsApp opened without a tap.
+
+- **Two signs come up, one after the other.** The first is the iPhone's own: it shows the phrase it heard. No setting turns that off. Friday's pill waits until it is gone.
+- **The screen must be on.** Apple's Vocal Shortcuts stop listening when the screen goes dark, unless the iPhone is charging.
+
+[Apple about Vocal Shortcuts](https://support.apple.com/guide/iphone/use-vocal-shortcuts-iph7f242ea2c/ios)
 
 ## The star outside of Friday
 
@@ -58,7 +63,7 @@ A slim dark pill with round ends, like the one on your Mac. It turns while Frida
 
 - iOS decides the width of the pill, about 95% of the screen, and shows it for some seconds.
 - The floating window is iOS's own, the one for videos. It has iOS's corners, and it stays on the screen while you are away from Friday: an app can't open it later. A tap on it can't open another app.
-- **On the Lock Screen it never shows your words or an answer**, only whether Friday listens, thinks or is done. While the iPhone is unlocked, the pill shows both.
+- **On the Lock Screen it shows no words**, only whether Friday listens, thinks or is done. While the iPhone is unlocked, the pill shows what you said and the answer. iOS can be some seconds late in telling Friday that you locked it, so an answer from just before may stay readable that long.
 - If you called with the first way and another app is needed, the pill asks for one tap: iOS lets only the app on the screen open another one. You can also open Friday within 5 minutes, and it goes on.
 - iOS asks you once to allow it, and takes it away after some hours. Opening Friday brings it back.
 
