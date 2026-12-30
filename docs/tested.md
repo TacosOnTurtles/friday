@@ -66,6 +66,7 @@ Only in Apple's simulator (iPhone 17, iOS 26.5), on 30 December 2026:
 - A question for the Mac's AI came back to the iPhone in 6 seconds, and so did one about a photo of flowers
 - On a real iPhone 13 with iOS 27.3.1: it was installed, and it opens. Nothing else is proven there yet
 - "Hey Friday" on a real iPhone 13: three calls were all heard, and one set a timer. "Only my voice" wrongly turned the other two away (0.44 and 0.47, where 0.5 was needed). The line is now 0.4, which 8% of other made-up voices pass, instead of 4%. Not tried again yet with the real voice
+- The star on the Lock Screen, in the Dynamic Island, and the pill inside the app: looked at in the simulator, with the microphone off and a made-up AI. Not yet on a real iPhone
 - What a locked iPhone refuses: only with made-up sentences in tests. The three voices to download: only that they build
 - Not tried: on that iPhone, talking, Siri, the Action button, the camera, a call, WhatsApp, and your yes on the iPhone to a real question from the Mac (only to a made-up one)
 
