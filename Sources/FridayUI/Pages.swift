@@ -495,7 +495,7 @@ struct VoicePage: View {
 
     private var source: String {
         switch model.settings.mouth {
-        case .kokoro, .phonon, .supertonic, .mac: "Nothing leaves this Mac. For a voice service with your own key, see Brain and keys."
+        case .kokoro, .phonon, .supertonic, .ru, .mac: "Nothing leaves this Mac. For a voice service with your own key, see Brain and keys."
         case .elevenLabs, .huggingFace: "What Friday says is sent to them. If that fails, a voice on this Mac takes over."
         }
     }
@@ -553,6 +553,8 @@ private struct LocalRow: View {
                     if let part { ProgressView(value: part).tint(theme.glow) } else { ProgressView().progressViewStyle(.linear).tint(theme.glow) }
                     Text(part.map { "\(Int($0 * 100)) % of \(one.size)" } ?? "Getting ready").font(.system(size: 10.5).monospacedDigit()).foregroundStyle(theme.faint)
                 }.frame(width: 112)
+            // Friday didn't bring it, so it doesn't remove it either.
+            case .here where one.megabytes == 0: Text("Your own").font(.note).foregroundStyle(theme.faint)
             case .here:
                 Text(one.size).font(.note).foregroundStyle(theme.faint)
                 Button { asks = true } label: { Image(systemName: "trash").font(.system(size: 11)) }.buttonStyle(SoftButton()).disabled(isOn).help(isOn ? "Friday uses this one now" : "Remove").accessibilityLabel("Remove \(one.name)")
@@ -894,7 +896,7 @@ struct AboutPage: View {
             Text("An AI writes the plan once. Friday does it, checks every step, and remembers what worked.").font(.system(size: 14)).foregroundStyle(theme.quiet).multilineTextAlignment(.center).frame(maxWidth: 380).padding(.top, 8)
             Button("Go through setup again") { model.isSetUp = false }.buttonStyle(SoftButton()).padding(.top, 14)
             Spacer()
-            Text("Hearing and voice: FluidAudio (Apache 2.0), Parakeet (NVIDIA and Moondream, CC BY 4.0), Kokoro (Apache 2.0), Phonon (Gradium, Apache 2.0), Supertonic 3 (Supertone, OpenRAIL-M)").font(.system(size: 11)).foregroundStyle(theme.faint).padding(.bottom, 24)
+            Text("Hearing and voice: FluidAudio (Apache 2.0), Parakeet (NVIDIA and Moondream, CC BY 4.0), Kokoro (Apache 2.0), Phonon (Gradium, Apache 2.0), Supertonic 3 (Supertone, OpenRAIL-M), Ru\u{2019}s ZONOS3-Mini (Zyphra, Apache 2.0)").font(.system(size: 11)).foregroundStyle(theme.faint).padding(.bottom, 24)
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
