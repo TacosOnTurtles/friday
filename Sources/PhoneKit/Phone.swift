@@ -226,6 +226,11 @@ public final class Phone {
             if let undo = did.undo { (undoing, canUndo) = ((id, undo), id) }
             end(id, did.words, .done)
         }
+        /// A number you say yourself needs no look into your contacts.
+        func one(_ who: String) async -> (name: String, number: String)? {
+            let isNumber = who.filter(\.isNumber).count >= 3 && who.allSatisfy { $0.isNumber || " +-()".contains($0) }
+            return isNumber ? (who, who.filter { $0.isNumber || $0 == "+" }) : await hands.number(of: who)
+        }
         func open(_ link: String, _ words: String, or trouble: String) async {
             if let url = URL(string: link), await hands.open(url) { end(id, words, .done) } else { end(id, trouble, .failed) }
         }
@@ -236,16 +241,13 @@ public final class Phone {
         case .alarm(let date): did(try await hands.alarm(date))
         case .agenda(let day): end(id, try await hands.agenda(day), .answered)
         case .message(let app, let who, let what):
-            let person = await who.asyncMap { await hands.number(of: $0) } ?? nil
+            let person = await who.asyncMap { await one($0) } ?? nil
             let link = Self.link(app, person?.number, what)
             let to = person.map { " to \($0.name)" } ?? ""
             let words = app != .mail && person == nil ? "It's written in \(app.rawValue). Pick who gets it, and press send." : "Your message\(to) is written in \(app.rawValue). You press send."
             await open(link.absoluteString, words, or: "I couldn't open \(app.rawValue). Is it on this iPhone?")
         case .call(let who):
-            let digits = who.filter(\.isNumber).count >= 3 && who.allSatisfy { $0.isNumber || " +-()".contains($0) } ? who.filter { $0.isNumber || $0 == "+" } : nil
-            var number = digits, name = who
-            if number == nil, let person = await hands.number(of: who) { (number, name) = (person.number, person.name) }
-            guard let number else { throw PhoneTrouble("I didn't find one clear number for \(who) in your contacts") }
+            guard let (name, number) = await one(who) else { throw PhoneTrouble("I didn't find one clear number for \(who) in your contacts") }
             await open("tel:\(number.filter { $0.isNumber || $0 == "+" })", "Calling \(name)", or: "This iPhone can't make that call")
         case .site(let site): await open(site.url.absoluteString, "Opened \(site.name)", or: "I couldn't open that")
         case .map(let place):
