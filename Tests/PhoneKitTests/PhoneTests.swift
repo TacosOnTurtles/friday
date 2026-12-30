@@ -178,3 +178,11 @@ private final class Safe: @unchecked Sendable { var all: [String: String] = [:] 
     #expect(await one.phone.quietly("set a timer").hasSuffix("Please say it all in one go"))
     #expect(await one.phone.quietly("why is the sky blue").contains("sky blue") && one.mouth.said.isEmpty && !one.phone.isBusy)
 }
+
+@Test @MainActor func aPictureShowsAtOnceThatItWorks() async {
+    let one = Stage()
+    one.phone.ask(about: Data([1]), words: { "Pay by Friday" }, "What is this about?")
+    #expect(one.phone.isBusy && one.phone.turns.last?.said == "What is this about?")
+    await one.until { !one.phone.isBusy }
+    #expect(one.phone.turns.last?.answer.contains("What is this about?") == true)
+}

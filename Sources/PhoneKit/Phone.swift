@@ -180,7 +180,7 @@ public final class Phone {
         return whole + said
     }
 
-    private func start(said: String, picture: (png: Data, words: String)? = nil) {
+    private func start(said: String, picture: (png: Data, words: @Sendable () async -> String)? = nil) {
         turns.append(Turn(said: said))
         let id = turns[turns.count - 1].id
         show(.thinking(said))
@@ -210,8 +210,8 @@ public final class Phone {
         return turns.last?.answer ?? "That didn't work"
     }
 
-    /// `words`: what the phone itself could read in the picture.
-    public func ask(about png: Data, words: String, _ question: String) {
+    /// `words`: what the phone itself can read in the picture. That takes a moment, so it is only asked for if it's needed.
+    public func ask(about png: Data, words: @escaping @Sendable () async -> String, _ question: String) {
         guard work == nil else { return }
         mouth.hush()
         bySpeech = false
@@ -313,7 +313,7 @@ public final class Phone {
         end(id, PhoneTalk.read(answer.text), .answered)
     }
 
-    private func look(_ question: String, _ png: Data, words: String, _ id: UUID) async throws {
+    private func look(_ question: String, _ png: Data, words: @Sendable () async -> String, _ id: UUID) async throws {
         guard let (name, brain) = try brain() else {
             let sent = PhoneTalk.aboutPicture(question)
             return try await onMac(id) { .think(id: $0, system: sent.system, prompt: sent.prompt, png: png) }
@@ -321,6 +321,7 @@ public final class Phone {
         change(id) { $0.by = brain.name }
         let answer: BrainAnswer
         if name == "apple" {
+            let words = await words()
             guard words.contains(where: \.isLetter) else { throw PhoneTrouble("Apple's AI can't see pictures, only the words in them, and there are none here. Your Mac or your own key can see it") }
             let sent = PhoneTalk.aboutWords(question, words: words)
             answer = try await brain.answer(system: sent.system, prompt: sent.prompt)

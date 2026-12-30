@@ -154,7 +154,7 @@ struct Home: View {
         if let photo {
             (draft, self.photo) = ("", nil)
             typing = false
-            Task { let read = await Pictures.words(in: photo); phone.ask(about: photo, words: read, words.trimmingCharacters(in: .whitespacesAndNewlines)) }
+            phone.ask(about: photo, words: { await Pictures.words(in: photo) }, words.trimmingCharacters(in: .whitespacesAndNewlines))
         } else if !words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             draft = ""
             typing = false

@@ -72,6 +72,7 @@ public final class Hands: PhoneHands {
         let look = AlarmAttributes<Nothing>(presentation: AlarmPresentation(alert: alert), tintColor: Color(red: 0.55, green: 0.8, blue: 1))
         let id = UUID()
         do { _ = try await manager.schedule(id: id, configuration: .alarm(schedule: .fixed(date), attributes: look)) } catch { throw PhoneTrouble("The iPhone didn't take the alarm") }
+        guard try manager.alarms.contains(where: { $0.id == id }) else { throw PhoneTrouble("The iPhone didn't keep the alarm") }
         return Did(words) { try? AlarmManager.shared.cancel(id: id) }
     }
     @available(iOS 26, *)
