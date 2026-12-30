@@ -3,6 +3,9 @@ import FridayCore
 import PhoneKit
 import StarUI
 import SwiftUI
+#if os(iOS)
+import UIKit
+#endif
 
 /// Small words under a group.
 struct Foot<Words: View>: View {
@@ -61,7 +64,7 @@ struct SettingsSheet: View {
     }
 
     private var answers: String {
-        switch phone.settings.brain { case "apple": "Apple"; case "mac": "Your Mac"; default: Phone.companies.first { $0.0 == phone.settings.brain }?.1 ?? "" }
+        switch phone.settings.brain { case "apple": "Apple"; case "mac": "Your Mac"; case ClaudeApp.id: "Claude app"; default: Phone.companies.first { $0.0 == phone.settings.brain }?.1 ?? "" }
     }
     private var macState: String { switch phone.mac { case .none: "Not connected"; case .away: "Away"; case .calling: "Looking"; case .here: "Connected" } }
 }
@@ -209,6 +212,13 @@ struct BrainPage: View {
             Section {
                 one("apple", "Apple", AppleBrain.trouble ?? "Free, no key, and it works offline. Nothing leaves this iPhone. Good for short questions.", canPick: AppleBrain.trouble == nil)
                 one("mac", "Your Mac", phone.pairing == nil ? "Connect your Mac first" : "The AI you picked in Friday on your Mac. It must be awake and near.", canPick: phone.pairing != nil)
+                NavigationLink { ClaudeAppPage(phone: phone) } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 3) { Text("The Claude app"); Text("Your own Claude plan, without your Mac. It takes a shortcut that you make once.").font(.footnote).foregroundStyle(theme.quiet) }
+                        Spacer()
+                        if phone.settings.brain == ClaudeApp.id { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(theme.glow) }
+                    }
+                }
             } footer: { Foot { Text("Reminders, events, timers, alarms and messages need no AI. I do those myself.") } }
             Section {
                 ForEach(Phone.companies, id: \.0) { id, name in
@@ -238,6 +248,42 @@ struct BrainPage: View {
         }
         .buttonStyle(.plain).disabled(!canPick).opacity(canPick ? 1 : 0.55).accessibilityAddTraits(phone.settings.brain == id ? .isSelected : [])
     }
+}
+
+// MARK: The Claude app
+
+struct ClaudeAppPage: View {
+    @Environment(\.theme) private var theme
+    @Bindable var phone: Phone
+    @State private var isCopied = false
+    @State private var asked: UUID?
+
+    var body: some View {
+        Page(name: "The Claude app") {
+            Section {
+                step(1, "In Shortcuts, tap + for a new shortcut")
+                step(2, "Search for Claude, and add \u{201C}Ask Claude\u{201D}")
+                step(3, "Tap its message. In the row above the keyboard, swipe left and tap \u{201C}Shortcut Input\u{201D}")
+                step(4, "Tap the name on top, then Rename: \u{201C}\(ClaudeApp.shortcut)\u{201D}")
+                Button(isCopied ? "Copied" : "Copy the name", systemImage: isCopied ? "checkmark" : "doc.on.doc") {
+                    #if os(iOS)
+                    UIPasteboard.general.string = ClaudeApp.shortcut
+                    #endif
+                    isCopied = true
+                }
+                Button("Open Shortcuts", systemImage: "square.stack.3d.up") { if let url = URL(string: "shortcuts://create-shortcut") { phone.openLink(url) } }
+            } header: { Text("Once") } footer: { Foot { Text("You need the Claude app, with you signed in. The name must be exactly the same.") } }
+            Section {
+                Toggle("Let the Claude app answer", isOn: Binding { phone.settings.brain == ClaudeApp.id } set: { phone.settings.brain = $0 ? ClaudeApp.id : "apple" })
+                Button("Try it") { phone.settings.brain = ClaudeApp.id; phone.say("Say hello in one short sentence"); asked = phone.turns.last?.id }.disabled(phone.isBusy)
+                if let turn = phone.turns.first(where: { $0.id == asked }) {
+                    if turn.ending == .going { ProgressView() } else { Label(turn.answer, systemImage: turn.ending == .failed ? "exclamationmark.circle" : "checkmark.circle").foregroundStyle(turn.ending == .failed ? theme.bad : theme.good) }
+                }
+            } footer: { Foot { Text("Shortcuts opens for a moment with each question, and then you are back here. If it asks whether text may be shared, tap Always Allow. It counts toward your Claude plan. Of a picture, Claude only gets the words.") } }
+        }
+    }
+
+    private func step(_ number: Int, _ words: String) -> some View { Label { Text(words) } icon: { Text("\(number)").font(.footnote.weight(.bold)).foregroundStyle(theme.onGlow).frame(width: 24, height: 24).background(theme.glow, in: .circle) } }
 }
 
 // MARK: Your Mac
@@ -356,7 +402,7 @@ struct PrivacyPage: View {
     var body: some View {
         Page(name: "Privacy") {
             Section("Stays on this iPhone") { Text("Your voice, your reminders, your calendar, your contacts, and what I did for you."); Text("With Apple as who answers, your questions too.") }
-            Section("Leaves it") { Text("A question or a picture, only to the company whose key you added, or to your own Mac if you picked that.") }
+            Section("Leaves it") { Text("A question or a picture, only to the company whose key you added, to your own Mac, or to the Claude app if you picked that.") }
             if let sent = phone.lastSent { Section { DisclosureGroup("See exactly what was sent last") { Text(sent).font(.caption.monospaced()).textSelection(.enabled) } } }
             Section { Toggle("Keep a history", isOn: $phone.settings.keepsHistory); Button("Delete the history", role: .destructive) { isSure = true }.disabled(phone.history.isEmpty) }
         }
