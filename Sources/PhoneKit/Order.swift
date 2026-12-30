@@ -31,7 +31,7 @@ public enum Order: Equatable, Sendable {
         // "Don't remind me" is no order.
         if text.first(#"^(don't|do not|never|stop|cancel|delete|remove|how|why|should|did|does|do i need|can i|what if)\b"#) != nil { return .ask(said) }
         let readers: [() -> Order?] = [
-            { readMac(text) }, { readTimer(text) }, { readAlarm(text, now, calendar) }, { readRemind(text, said, now, calendar) }, { readEvent(text, said, now, calendar) }, { readAgenda(text) }, { readMessage(text, said) },
+            { readMac(text) }, { readTimer(text) }, { readAlarm(text, now, calendar) }, { readRemind(text, said, now, calendar) }, { readEvent(text, said, now, calendar) }, { readAgenda(text) }, { readMessage(text) },
             { readCall(text) }, { readMap(text) }, { readShortcut(text) }, { readOpen(text) }, { readSite(text) },
         ]
         var found: Order?
@@ -79,7 +79,8 @@ public enum Order: Equatable, Sendable {
     static func opening(_ said: String) -> String {
         var text = said.trimmingCharacters(in: .whitespacesAndNewlines)
         while let found = text.first(#"^(hey|hi|hello|ok|okay|friday|please|now|can you|could you|would you|will you|i want you to|i need you to|just)\b[ ,.!]*"#), !found.range.isEmpty { text.removeSubrange(found.range) }
-        while let found = text.first(#"[ ,]+(please|friday|thanks|thank you)[.!?]*$"#) { text.removeSubrange(found.range) }
+        // Not the words you want to send: "text Mum saying thank you".
+        while let found = text.first(#"(?<!saying|says|that|:)[ ,]+(please|friday|thanks|thank you)[.!?]*$"#) { text.removeSubrange(found.range) }
         return text
     }
 
@@ -167,10 +168,24 @@ public enum Order: Equatable, Sendable {
         return .agenda(plain.first(#"\bweek\b"#) != nil ? .week : plain.first(#"\btomorrow\b"#) != nil ? .tomorrow : .today)
     }
 
-    private static func readMessage(_ text: String, _ said: String) -> Order? {
+    /// "Send uh what's app message to Mum": as it was meant.
+    private static func cleaned(_ text: String) -> String {
+        text.replacingOccurrences(of: #"\b(uh+|um+|erm+)\b(?!,? huh)[, ]*"#, with: "", options: [.regularExpression, .caseInsensitive])
+            .replacingOccurrences(of: #"(?<=\w )what'?s[ -]?app\b|^whats[ -]app\b"#, with: "WhatsApp", options: [.regularExpression, .caseInsensitive])
+    }
+
+    private static func readMessage(_ said: String) -> Order? {
+        var text = cleaned(said)
         let names = #"(whatsapp|telegram|imessage|mail|email|e-mail|text|sms|message)"#
+        // "Text Mum on WhatsApp saying hi": the app stands after the person. Later it may be part of what you say: "text Sam: I saw it on WhatsApp".
+        var named: String?
+        let place = #" (?:on|in|via|using|through|over|with) (?:my )?(whatsapp|telegram|imessage|mail|email)(?: app)?"#
+        if let found = text.first(#"^((?:send|write|make|text|message)\b(?:(?! saying | that |[:,]).)*?)\#(place)(?=$|[:,.!]| saying | that )"#) ?? text.first(#"^((?:send|write) (?:an? )?message\b[^:,]*? saying .+)\#(place)[.!]?$"#), let start = found.parts[1] {
+            named = found.parts[2]
+            text = start + text[found.range.upperBound...]
+        }
         func app(_ name: String?) -> Messenger {
-            switch name?.lowercased() { case "whatsapp": .whatsApp; case "telegram": .telegram; case "mail", "email", "e-mail": .mail; default: .messages }
+            switch (named ?? name)?.lowercased() { case "whatsapp": .whatsApp; case "telegram": .telegram; case "mail", "email", "e-mail": .mail; default: .messages }
         }
         // "Write a WhatsApp message to Mum that I'll be late", "text Sam: on my way", "WhatsApp Mum I'm late".
         let patterns: [(String, app: Int?, who: Int?, what: Int)] = [
@@ -184,7 +199,9 @@ public enum Order: Equatable, Sendable {
             let who = whoPart.flatMap { found.parts[$0] }?.tidy
             return .message(app(appPart.flatMap { found.parts[$0] }), to: who?.isEmpty == true ? nil : who, what.sentence)
         }
-        if let found = text.first(#"^(?:send|write|make) (?:an? )?(?:new )?\#(names)(?: message)?(?: to (.+))?$"#), found.parts[1] != nil { return .missing("What should it say?", whole: text + ": ") }
+        if let found = text.first(#"^(?:send|write|make) (?:an? )?(?:new )?\#(names)(?: message)?(?: to (.+))?$"#), found.parts[1] != nil { return .missing("What should it say?", whole: cleaned(said) + ": ") }
+        // "Send hi to Mum on WhatsApp".
+        if named != nil, let found = text.first(#"^(?:send|write) (.+?) to (.+)$"#), let what = found.parts[1]?.tidy, let who = found.parts[2]?.tidy, !what.isEmpty, !who.isEmpty { return .message(app(nil), to: who, what.sentence) }
         return nil
     }
 
@@ -208,7 +225,7 @@ public enum Order: Equatable, Sendable {
     }
 
     private static func readOpen(_ text: String) -> Order? {
-        guard let name = text.first(#"^(?:open|launch|start|go to|show)(?: up)? (?:the |my )?(.+?)(?: app)?$"#)?.parts[1]?.tidy else { return nil }
+        guard let name = cleaned(text).first(#"^(?:open|launch|start|go to|show)(?: up)? (?:the |my )?(.+?)(?: app)?$"#)?.parts[1]?.tidy else { return nil }
         return PhoneApp.named(name).map { .open($0) }
     }
 

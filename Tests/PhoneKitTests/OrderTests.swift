@@ -55,10 +55,23 @@ private func read(_ said: String) -> Order { Order.read(said, now: now, calendar
         ("send a message on WhatsApp saying happy new year", .message(.whatsApp, to: nil, "Happy new year")),
         ("tell Asha on WhatsApp that dinner is ready", .message(.whatsApp, to: "Asha", "Dinner is ready")),
         ("write an email to Ravi saying the report is done", .message(.mail, to: "Ravi", "The report is done")),
+        ("Can you text Mum Smith on WhatsApp saying thank you", .message(.whatsApp, to: "Mum Smith", "Thank you")),
+        ("send a message to Mum on WhatsApp saying I'll be late", .message(.whatsApp, to: "Mum", "I'll be late")),
+        ("message Mum on what's app that I'm late", .message(.whatsApp, to: "Mum", "I'm late")),
+        ("send uh WhatsApp message to Mum saying hi", .message(.whatsApp, to: "Mum", "Hi")),
+        ("send a Whats App message to Mum saying hi", .message(.whatsApp, to: "Mum", "Hi")),
+        ("send message to Mum saying hi on WhatsApp", .message(.whatsApp, to: "Mum", "Hi")),
+        ("send hi to Mum on WhatsApp", .message(.whatsApp, to: "Mum", "Hi")),
+        ("text Mum on Telegram: hi", .message(.telegram, to: "Mum", "Hi")),
+        ("text Sam: I saw it on WhatsApp", .message(.messages, to: "Sam", "I saw it on WhatsApp")),
+        ("text Sam that I sent it on WhatsApp", .message(.messages, to: "Sam", "I sent it on WhatsApp")),
         ("call Mum", .call("Mum")), ("Call the dentist please", .call("The dentist")),
     ]
     for (said, order) in tests { #expect(read(said) == order, "\(said)") }
     guard case .missing("What should it say?", _) = read("send a WhatsApp message to Mum") else { Issue.record("no words"); return }
+    guard case .missing(_, let whole) = read("send a message to Mum on WhatsApp") else { Issue.record("no words"); return }
+    #expect(read(whole + "hi there") == .message(.whatsApp, to: "Mum", "Hi there"))
+    #expect(read("what's app store") == .ask("what's app store"))
 }
 
 @Test func theRest() {
