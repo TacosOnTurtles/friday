@@ -1,0 +1,28 @@
+#!/bin/sh
+# Puts the built program into an app: ./bundle <program> <Friday.app> <who signs, or - for nobody>
+set -eu
+program=$1 app=$2 who=$3
+here=$(cd "$(dirname "$0")" && pwd)
+version=$(cat "$here/VERSION")
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+cp "$program" "$app/Contents/MacOS/friday-app"
+cp "$here/art/Friday.icns" "$app/Contents/Resources/Friday.icns"
+cat > "$app/Contents/Info.plist" <<P
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>dev.friday.app</string>
+<key>CFBundleName</key><string>Friday</string>
+<key>CFBundleExecutable</key><string>friday-app</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>$version</string>
+<key>CFBundleVersion</key><string>$version</string>
+<key>LSMinimumSystemVersion</key><string>15.0</string>
+<key>LSUIElement</key><true/>
+<key>NSHighResolutionCapable</key><true/>
+<key>CFBundleIconFile</key><string>Friday</string>
+<key>NSMicrophoneUsageDescription</key><string>To hear what you want done. The sound stays on this Mac unless you turn on live talk.</string>
+<key>NSSpeechRecognitionUsageDescription</key><string>To turn Hindi, Marathi and other languages into text, on this Mac only.</string>
+</dict></plist>
+P
+codesign --force --sign "$who" --options runtime --entitlements "$here/Friday.entitlements" "$app" 2>/dev/null || { echo "Signing didn't work." >&2; exit 1; }

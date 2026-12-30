@@ -33,7 +33,7 @@ esac
 app="$PWD/.build/Friday.app"
 # Nothing changed since the last build, so the app only has to open.
 if [ "${1:-app}" = app ] && [ -f .build/friday-app.built ] && codesign --verify "$app" 2>/dev/null \
-  && [ -z "$(find Sources Package.swift Package.resolved friday Friday.entitlements art -newer .build/friday-app.built | head -1)" ]; then
+  && [ -z "$(find Sources Package.swift Package.resolved friday bundle VERSION Friday.entitlements art -newer .build/friday-app.built | head -1)" ]; then
   exec open "$app"
 fi
 [ "${1:-app}" = app ] || ./practice-window --build-only
@@ -44,32 +44,12 @@ echo "Friday has changed, so I'm building it. This can take 3 to 4 minutes; it o
 swift build -q -c release --scratch-path .build/practice --product friday-app
 new=.build/practice/release/friday-app
 # The Mac remembers a permission by the signature, so always sign with the same Apple certificate.
-if ! cmp -s "$new" .build/friday-app.signed || ! codesign --verify "$app" 2>/dev/null; then
+if ! cmp -s "$new" .build/friday-app.signed || ! cmp -s VERSION .build/friday-app.version || ! codesign --verify "$app" 2>/dev/null; then
   who=$(security find-identity -v -p codesigning | awk '/"Apple Development/ {print $2; exit}')
   [ -n "$who" ] || { echo "No Apple Development certificate on this Mac, so Friday can't keep its permission." >&2; exit 1; }
-  mkdir -p "$app/Contents/MacOS"
-  mkdir -p "$app/Contents/Resources"
-  cp "$new" "$app/Contents/MacOS/friday-app"
-  cp art/Friday.icns "$app/Contents/Resources/Friday.icns"
-  cat > "$app/Contents/Info.plist" <<'P'
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-<key>CFBundleIdentifier</key><string>dev.friday.app</string>
-<key>CFBundleName</key><string>Friday</string>
-<key>CFBundleExecutable</key><string>friday-app</string>
-<key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.1</string>
-<key>LSMinimumSystemVersion</key><string>15.0</string>
-<key>LSUIElement</key><true/>
-<key>NSHighResolutionCapable</key><true/>
-<key>CFBundleIconFile</key><string>Friday</string>
-<key>NSMicrophoneUsageDescription</key><string>To hear what you want done. The sound stays on this Mac unless you turn on live talk.</string>
-<key>NSSpeechRecognitionUsageDescription</key><string>To turn Hindi, Marathi and other languages into text, on this Mac only.</string>
-</dict></plist>
-P
-  codesign --force --sign "$who" --options runtime --entitlements Friday.entitlements "$app" 2>/dev/null || { echo "Signing didn't work." >&2; exit 1; }
+  ./bundle "$new" "$app" "$who"
   cp "$new" .build/friday-app.signed
+  cp VERSION .build/friday-app.version
 fi
 mv .build/friday-app.building .build/friday-app.built
 [ "${1:-}" = "--build-only" ] && exit 0
