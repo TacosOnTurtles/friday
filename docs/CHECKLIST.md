@@ -165,7 +165,7 @@ Each one must work 10 times out of 10 before the next.
 - [x] **8.12 Pick your own models.** Download, use and remove what hears and speaks on the Mac. *Built. Parakeet Ultra, Phonon and Supertonic 3 were each downloaded and tried: 12 of 12 spoken sentences could be understood, German and Spanish too. Removing was tried with stand-in files: they went to the Trash, and the app saw that the model was gone. Hindi speaks, but nobody has judged how it sounds.*
 - [ ] **8.13 Pick your own talk key.** One key alone, which side it is on, double-tap to keep listening, and a warning when another app has it. The usual one is Right ⌘, because ⌥ Space is Raycast's. *Built. Waits for you to press it.*
 - [ ] **8.14 Talk on.** After an answer you can go on for 10 seconds without the name. While it works you can correct it, or say what comes next. *Built, tested without a microphone.*
-- [ ] **8.15 Small things without AI.** Websites and web searches, scroll and tab keys, and how the Mac's memory, processor, battery and disk are doing. *Built. Tried for real on 30 Dec 2026, in the app from the disk image: "open wikipedia" and "search youtube for snow" opened in the browser in 0.1 s, and the vitals were read. The scroll and tab keys were sent, but nobody has looked at what they did.*
+- [ ] **8.15 Small things without AI.** Websites and web searches, scroll and tab keys, and how the Mac's memory, processor, battery and disk are doing. *Built. Tried for real on 30 Dec 2026, in the app from the disk image: "open wikipedia" and "search youtube for snow" opened in the browser in 0.1 s, and the vitals were read. "New tab", "next tab" and "previous tab" were seen working in Chrome. Scroll, zoom, reload and back were sent, but not watched.*
 - [ ] **8.16 Start a Claude Code session with a message.** Asks first, and always when the message is delicate. *Built, never tried for real.*
 - [ ] **8.17 The big star.** Half as big again, with a glow, bursts, sparks through the window and snow in winter. *Built. The app itself uses almost no processor for it. Waits for your judgement.*
 
@@ -197,7 +197,7 @@ As Freefall does it: a version tag makes GitHub build the app, test it, sign it 
 
 - [x] **11.1 One command makes a disk image** (`Friday.dmg`) with a version number. *Done when: it opens and runs on this Mac.* *`./release`: 12 MB, and it checks itself. The app from it was opened without a window on the screen: it drew its pages, showed version 0.1.0 and answered.*
 - [ ] **11.2 Apple's approval.** Without it, other people's Macs block the app. *Needs the paid Apple Developer Program. This Mac has only a development certificate. Yours to decide.*
-- [ ] **11.3 GitHub does it by itself** for each tag: tests, disk image, checksum, notes from the commits, as a draft.
+- [x] **11.3 GitHub does it by itself** for each tag: tests, disk image, checksum and notes, as a draft. *Version 0.1.0 was made this way on 30 Dec 2026. The notes are written by hand, in `docs/releases`. The downloaded copy matched its checksum, opened and answered.*
 - [ ] **11.4 The app says when there is a newer version.**
 - [ ] **11.5 Homebrew,** once the download is public.
 
