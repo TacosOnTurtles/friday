@@ -5,6 +5,8 @@ program=$1 app=$2 who=$3
 here=$(cd "$(dirname "$0")" && pwd)
 version=$(cat "$here/VERSION")
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+# A new file, not over the old one: the Mac ends a running app whose program changes.
+rm -f "$app/Contents/MacOS/friday-app"
 cp "$program" "$app/Contents/MacOS/friday-app"
 cp "$here/art/Friday.icns" "$app/Contents/Resources/Friday.icns"
 cat > "$app/Contents/Info.plist" <<P

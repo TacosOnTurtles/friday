@@ -3,9 +3,10 @@
 set -eu
 cd "$(dirname "$0")"
 case "${1:-app}" in
-  app | allow | do | tasks | forget | update | sent | brain | look | calculator | sums | notes-look | notes-ten | whatsapp-look | whatsapp-ten | app-look | whatsapp | notes | esc | message | send | ten | --build-only) ;;
+  app | install | allow | do | tasks | forget | update | sent | brain | look | calculator | sums | notes-look | notes-ten | whatsapp-look | whatsapp-ten | app-look | whatsapp | notes | esc | message | send | ten | --build-only) ;;
   *)
     echo "  ./friday            open the Friday app"
+    echo "  ./friday install    put it in Applications, so that Spotlight and Raycast find it"
     echo "  ./friday allow      ask the Mac to let Friday read and press (once)"
     echo "  ./friday do \"tell Maya I'll be late\"    say it in your own words"
     echo "  ./friday tasks      show what Friday can repeat without AI"
@@ -30,16 +31,22 @@ case "${1:-app}" in
     echo "To stop Friday: press Esc twice, or move the mouse."
     exit 2 ;;
 esac
-app="$PWD/.build/Friday.app"
+# .build is hidden, so Spotlight and Raycast never find an app in there. Once it is in Applications, it stays there.
+app="$PWD/.build/Friday.app" installed=/Applications/Friday.app
+if [ -e "$installed" ] && codesign -dvv "$installed" 2>&1 | grep -q "Authority=Apple Development"; then app=$installed
+elif [ "${1:-app}" = install ]; then
+  [ ! -e "$installed" ] || { echo "There is another Friday in Applications, perhaps a downloaded one. Move that to the Trash first." >&2; exit 1; }
+  app=$installed
+fi
 # Nothing changed since the last build, so the app only has to open.
 if [ "${1:-app}" = app ] && [ -f .build/friday-app.built ] && codesign --verify "$app" 2>/dev/null \
   && [ -z "$(find Sources Package.swift Package.resolved friday bundle VERSION Friday.entitlements art -newer .build/friday-app.built | head -1)" ]; then
   exec open "$app"
 fi
-[ "${1:-app}" = app ] || ./practice-window --build-only
+case "${1:-app}" in app | install) ;; *) ./practice-window --build-only ;; esac
 # Changed while it builds, it must build again next time.
 touch .build/friday-app.building
-echo "Friday has changed, so I'm building it. This can take 3 to 4 minutes; it opens by itself."
+echo "Friday has changed, so I'm building it. This can take 3 to 4 minutes."
 # The fast build: this is what you use every day.
 swift build -q -c release --scratch-path .build/practice --product friday-app
 new=.build/practice/release/friday-app
@@ -53,6 +60,7 @@ if ! cmp -s "$new" .build/friday-app.signed || ! cmp -s VERSION .build/friday-ap
 fi
 mv .build/friday-app.building .build/friday-app.built
 [ "${1:-}" = "--build-only" ] && exit 0
+[ "${1:-}" = install ] && { echo "Friday is in Applications. Search for Friday in Spotlight or Raycast."; exit 0; }
 case "${1:-app}" in app) exec open "$app" ;; esac
 # These touch no window, so they need no permission.
 case "$1" in
