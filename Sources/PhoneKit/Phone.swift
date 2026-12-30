@@ -114,6 +114,8 @@ public final class Phone {
     @ObservationIgnored private var isSpeaking = false
     /// What was said before this was said by Friday itself, or to it.
     @ObservationIgnored private var deafUntil = Date.distantPast
+    /// You only said its name: what you say next, until then, belongs to it.
+    @ObservationIgnored private var called: (since: Date, until: Date)?
     /// Another app to open, once you are back.
     @ObservationIgnored private var later: (link: String, date: Date)?
     @ObservationIgnored private var lastMessage: (who: String?, what: String, date: Date)?
@@ -251,18 +253,29 @@ public final class Phone {
 
     private func overheard(_ one: Overheard) async {
         if let pupil { self.pupil = nil; return pupil.resume(returning: one.sound) }
+        // "Hey Friday", a breath, "open WhatsApp": the second half came while it was still getting ready to listen.
+        if let called, one.since > called.since, one.since < called.until, lesson == nil, work == nil, !isSpeaking, case let more = WakeWord.request(in: one.words) ?? one.words, !more.isEmpty {
+            // Somebody else's words leave it listening to you.
+            guard await isYou(one), self.called != nil, work == nil else { return }
+            return say(more, bySpeech: true)
+        }
         // Not its own voice, and not what you are saying to it already.
         guard lesson == nil, !isListening, !isSpeaking, one.since > deafUntil else { return }
         let request = WakeWord.request(in: one.words), isStop = WakeWord.isNeverMind(request ?? one.words)
         // Anybody may stop it.
         if work != nil, agreeing == nil, missing == nil { if isStop { stop() }; return }
         guard let request else { return }
-        if settings.onlyMyVoice, let mine, let waker {
-            guard await waker.isSame(one.sound, as: mine) else { return turnedAway = .now }
-            turnedAway = nil
-            guard awake != nil, !isListening else { return }
-        }
-        if request.isEmpty { listen() } else { say(request, bySpeech: true) }
+        guard await isYou(one) else { return turnedAway = .now }
+        turnedAway = nil
+        guard awake != nil, !isListening else { return }
+        guard request.isEmpty else { return say(request, bySpeech: true) }
+        listen()
+        called = (one.since, .now.addingTimeInterval(4))
+    }
+
+    private func isYou(_ one: Overheard) async -> Bool {
+        guard settings.onlyMyVoice, let mine, let waker else { return true }
+        return await waker.isSame(one.sound, as: mine)
     }
 
     private func changed(_ old: PhoneSettings) {
@@ -360,6 +373,7 @@ public final class Phone {
     }
 
     private func start(said: String, picture: (png: Data, words: @Sendable () async -> String)? = nil) {
+        called = nil
         turns.append(Turn(said: said))
         let id = turns[turns.count - 1].id
         show(.thinking(said))
