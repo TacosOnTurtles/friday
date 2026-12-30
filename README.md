@@ -1,4 +1,5 @@
 <h1 align="center">
+<meta name="viewport" content="width=device-width, initial-scale=1">
   <img src="docs/images/star.png" alt="Friday's star" width="112"><br>
   Friday
 </h1>
