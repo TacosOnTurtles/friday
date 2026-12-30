@@ -254,6 +254,7 @@ struct BrainPage: View {
             Section {
                 one("apple", "Apple", AppleBrain.trouble ?? "Free, no key, and it works offline. Nothing leaves this iPhone. Good for short questions.", canPick: AppleBrain.trouble == nil)
                 one("mac", "Your Mac", phone.pairing == nil ? "Connect your Mac first" : "The AI you picked in Friday on your Mac. It must be awake and near.", canPick: phone.pairing != nil)
+                one("chatgpt", "ChatGPT", "Its iPhone app takes no questions from other apps. Connect your Mac, and pick your ChatGPT plan there.", canPick: false)
             } footer: { Foot { Text("Reminders, events, timers, alarms and messages need no AI. I do those myself.") } }
             Section {
                 ForEach(Phone.companies, id: \.0) { id, name in
