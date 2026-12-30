@@ -1,3 +1,5 @@
+import Foundation
+
 /// Whether you spoke to Friday, by the words alone. "Friday" is also a day, so it must come first or right after
 /// a greeting, and "Hello, Friday is fine" or "Friday works for me" don't count.
 public enum WakeWord {
@@ -76,6 +78,16 @@ public enum WakeWord {
     /// You changed your mind while Friday waits for an answer.
     public static func isNeverMind(_ heard: String) -> Bool {
         ["never mind", "nevermind", "cancel", "stop", "forget it", "forget about it", "cancel that", "cancel it", "leave it"].contains(Words(heard).list.filter { !["friday", "please", "oh", "no", "just"].contains($0) }.joined(separator: " "))
+    }
+
+    /// What you answered when Friday asked for something. `nil` if you only called it, or only said that you will answer: the answer comes next.
+    public static func reply(in heard: String) -> String? {
+        let first = heard.split(whereSeparator: \.isWhitespace).first.map { folded(String($0)).filter(\.isLetter) } ?? ""
+        // Asked for a day, "Friday" alone is an answer. After a "hey" it is a name.
+        let said = ["hey", "hay", "hi", "hello", "hej", "yo"].contains(first) ? request(in: heard) ?? heard : heard
+        let words = Words(said).list.filter { !["um", "uh", "hmm", "so", "please"].contains($0) }.joined(separator: " ")
+        let announced: Set = ["", "answer", "yes answer", "i ll answer", "i will answer", "yes i ll answer", "yes i will answer", "let me answer", "wait", "one second", "one moment", "hold on", "let me think", "let me see"]
+        return announced.contains(words) ? nil : said.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// Only a clear yes or no, for answering a question out loud. Anything else is `nil`, and is asked again.
