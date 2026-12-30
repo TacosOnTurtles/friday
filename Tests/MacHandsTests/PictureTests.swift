@@ -49,3 +49,12 @@ private func words(in image: CGImage) throws -> String {
     #expect(left.contains("Work email") && left.contains("Priya") && !left.contains("4242") && !left.contains("hunter"), "\(left)")
     #expect(data.count <= Picture.most)
 }
+
+@Test func theWindowInUseIsPickedNotItsBar() {
+    let bar = CGRect(x: 0, y: 0, width: 1512, height: 81), page = CGRect(x: 0, y: 0, width: 1512, height: 982), small = CGRect(x: 300, y: 200, width: 500, height: 400)
+    #expect(FrontWindow.pick([bar, page], used: page) == 1)
+    #expect(FrontWindow.pick([bar, page], used: nil) == 1)
+    #expect(FrontWindow.pick([small, page], used: nil) == 0)
+    #expect(FrontWindow.pick([small, page], used: page) == 1)
+    #expect(FrontWindow.pick([bar], used: nil) == 0 && FrontWindow.pick([], used: nil) == nil)
+}
