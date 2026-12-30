@@ -4,7 +4,7 @@ import WidgetKit
 
 @main
 struct FridayWidgets: WidgetBundle {
-    var body: some Widget { TalkWidget(); TalkControl() }
+    var body: some Widget { TalkWidget(); TalkControl(); LockStarWidget() }
 }
 
 private struct Now: TimelineEntry { let date = Date.now }

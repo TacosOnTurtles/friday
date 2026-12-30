@@ -317,3 +317,19 @@ private final class Safe: @unchecked Sendable { var all: [String: String] = [:] 
     one.phone.cameBack()
     await one.until { one.phone.waking == .on }
 }
+
+@Test @MainActor func theStarOnTheLockScreenKeepsYourWordsToItself() async {
+    let one = Stage()
+    one.phone.settings.welcomed = true
+    one.phone.settings.heyFriday = true
+    await one.until { one.phone.waking == .on }
+    #expect(one.phone.glance == nil)
+    one.phone.settings.heyFridayAway = true
+    #expect(one.phone.glance == .ready)
+    _ = await one.say("set a timer for ten minutes")
+    #expect(one.phone.glance == .done)
+    one.phone.stop()
+    #expect(one.phone.glance == .ready)
+    one.phone.settings.lockStar = false
+    #expect(one.phone.glance == nil)
+}
