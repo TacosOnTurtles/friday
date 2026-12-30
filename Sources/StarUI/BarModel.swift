@@ -13,13 +13,15 @@ public enum BarState: Equatable, Sendable {
     case working(String, proven: Int, of: Int)
     /// Waits for a yes. No answer means no.
     case asking(String, message: String, yes: String)
+    /// A question that wants words. It is asked out loud, and then it listens: there is nothing to press.
+    case needing(String, isListening: Bool)
     case done(String)
     case stopped(String)
 
     var words: String {
         switch self {
         case .hidden: ""
-        case .listening(let words), .thinking(let words), .working(let words, _, _), .asking(let words, _, _), .done(let words), .stopped(let words): words
+        case .listening(let words), .thinking(let words), .working(let words, _, _), .asking(let words, _, _), .needing(let words, _), .done(let words), .stopped(let words): words
         }
     }
 
@@ -32,11 +34,12 @@ public enum BarState: Equatable, Sendable {
         case .asking: 4
         case .done: 5
         case .stopped: 6
+        case .needing: 7
         }
     }
 
     /// There is something to stop.
-    var canStop: Bool { kind == 2 || kind == 3 }
+    var canStop: Bool { kind == 2 || kind == 3 || kind == 7 }
     var isAsking: Bool { kind == 4 }
 }
 
@@ -76,6 +79,8 @@ public final class BarModel {
     /// 0: no glass. 1: all there.
     private(set) var glass = Glide(0, response: 0.3)
     private(set) var card = Glide(0, response: 0.3)
+    /// "I'm listening", under a question.
+    private(set) var note = Glide(0, response: 0.3)
     private(set) var energy = Glide(0.3, response: 0.3)
     /// 1: the star has the bar to itself.
     private(set) var alone = Glide(0, response: 0.3)
@@ -117,8 +122,11 @@ public final class BarModel {
     var light: Light { Light(r: red.value, g: green.value, b: blue.value) }
     /// The last question, so that it can fade out.
     var asked: BarState? { question }
-    /// An end with more to say than one line holds.
-    var isPage: Bool { state.kind >= 5 && Self.measure(state.words) > longest }
+    /// An end with more to say than one line holds, or a question with a line below it.
+    var isPage: Bool { state.kind == 7 || state.kind >= 5 && Self.measure(state.words) > longest }
+    /// Your turn to speak.
+    var isYourTurn: Bool { if case .needing(_, true) = state { true } else { false } }
+    static let noteHeight = 17.0
     /// Nothing is left to draw.
     public var isGone: Bool { state == .hidden && star.value < 0.01 && glass.value < 0.01 }
     public var size: (width: Double, height: Double) { (width.value, height.value) }
@@ -178,8 +186,9 @@ public final class BarModel {
         glass.target = hidden ? 0 : 1
         card.target = state.isAsking ? 1 : 0
         stop.target = state.canStop ? 1 : 0
+        note.target = isYourTurn ? 1 : 0
         let low = state.words.isEmpty ? Self.dot : Self.low
-        height.target = state.isAsking ? Self.cardSize.height : isPage ? Self.pageHeight(state.words) : low
+        height.target = state.isAsking ? Self.cardSize.height : isPage ? Self.pageHeight(state.words) + (isYourTurn ? Self.noteHeight : 0) : low
         starY.target = state.isAsking ? 21 : isPage ? 18 : low / 2
         alone.target = state.words.isEmpty ? 1 : 0
         if state.isAsking {
@@ -188,6 +197,9 @@ public final class BarModel {
             width.target = Self.dot
         } else if state.words.isEmpty {
             width.target = Self.quiet
+        } else if state.kind == 7 {
+            // As wide as its words, with room for "I'm listening" and the stop.
+            width.target = Self.words + max(96, min(Self.pageRoom, Self.measure(state.words))) + 32
         } else if isPage {
             width.target = Self.pageWidth
         } else {
@@ -207,7 +219,7 @@ public final class BarModel {
         // It goes out in the colour it had.
         let light: Light = switch state {
         case .hidden: Light(r: red.target, g: green.target, b: blue.target)
-        case .asking: .amber
+        case .asking, .needing(_, false): .amber
         case .done: .mint
         case .stopped: .coral
         default: usual
@@ -222,7 +234,7 @@ public final class BarModel {
         time += dt
         age += dt
         energy.target = switch state {
-        case .listening: 0.32 + 0.68 * min(1, max(0, voice)).squareRoot()
+        case .listening, .needing(_, true): 0.32 + 0.68 * min(1, max(0, voice)).squareRoot()
         case .thinking: 0.45
         case .working: 0.42
         case .done: 0.4 + 0.6 * max(0, 1 - age / 0.7)
@@ -233,7 +245,7 @@ public final class BarModel {
         // The lit edge of a finished task calms down.
         if state.kind == 5, age > 0.5 { edge.target = 0.35 }
         width.step(dt); height.step(dt); starX.step(dt); starY.step(dt)
-        star.step(dt); glass.step(dt); card.step(dt); energy.step(dt); alone.step(dt)
+        star.step(dt); glass.step(dt); card.step(dt); note.step(dt); energy.step(dt); alone.step(dt)
         proven.step(dt); edge.step(dt); turn.step(dt); stop.step(dt)
         red.step(dt); green.step(dt); blue.step(dt)
         flown += dt * (0.35 + 1.3 * energy.value)

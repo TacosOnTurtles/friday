@@ -54,6 +54,12 @@ Then say one of them again with other words in it, such as "make a note: call th
 
 After an answer you can go on for 10 seconds without saying its name.
 
+**When something is missing, it asks you.** "Plan a trip to France" gets "Where are you flying from?", out loud. The pill shows the question, and "I'm listening" when it is your turn. Just say the answer: there is nothing to press, and Friday's window stays closed. If it hears nothing it asks once more, and then leaves it. "Never mind" ends it. Later you can still say "Hey Friday, from Mumbai".
+
+If you typed, the pill has an **Answer** button, and you can also type the answer in the menu bar. Only without a microphone does the window open.
+
+**Before it sends, deletes, pays or signs in,** the pill has two buttons, and "yes" or "no" out loud works too.
+
 ## The voice
 
 Pick these in **Voice**. All of them run on your Mac.

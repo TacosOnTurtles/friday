@@ -30,7 +30,8 @@ public enum StarGlance: String, Codable, Hashable, Sendable, CaseIterable {
         case .starting, .listening, .thinking, .working: "Friday"
         case .ready: "Or tap to talk"
         case .deaf: "Tap to open me, and I'll listen again"
-        case .asking, .done, .failed: "Tap to open me"
+        case .asking: "Tap to answer"
+        case .done, .failed: "Tap to open me"
         case .offering: "One tap, and I go on"
         }
     }

@@ -21,6 +21,15 @@ import Testing
     for words in ["", "Yes I saw him at the shop today", "Send Maya a card", "hmm", "yes but later"] { #expect(WakeWord.answer(in: words) == nil, "\(words)") }
 }
 
+@Test func anAnswerIsTakenAsYouSayIt() {
+    #expect(WakeWord.reply(in: "From Mumbai.") == "From Mumbai.")
+    #expect(WakeWord.reply(in: "Hey Friday, from Mumbai") == "From Mumbai")
+    // Asked for a day, this is one.
+    for words in ["Friday.", "Friday evening", "On Friday", "Yes", "No, only one way", "Two please"] { #expect(WakeWord.reply(in: words) == words, "\(words)") }
+    // The answer itself comes next.
+    for words in ["", "Hey Friday", "Answer", "Yes, answer.", "I'll answer", "Um", "Wait", "Let me think"] { #expect(WakeWord.reply(in: words) == nil, "\(words)") }
+}
+
 @Test func itsNameAloneAndOtherGreetingsCountToo() {
     #expect(WakeWord.request(in: "Friday, open GitHub in Chrome.") == "Open GitHub in Chrome")
     #expect(WakeWord.request(in: "Friday open Mail") == "Open Mail")

@@ -31,6 +31,17 @@ enum Film {
         }
     }
 
+    /// A picture of the bar as it goes through these states, one second each.
+    static func picture(of states: [BarState], voice: Double = 0.4, to path: String, light: Bool) throws {
+        let model = BarModel()
+        for state in states {
+            model.show(state)
+            model.voice = voice
+            for _ in 0..<60 { model.step(1 / 60) }
+        }
+        if let image = picture(Scene(model: model, light: light, glass: .drawn)) { try save(image, to: path) }
+    }
+
     /// Writes one part of the video as raw pictures, for ffmpeg to read.
     static func frames(part: Int, of parts: Int, light: Bool) {
         let all = Int(Story.full.length * 60)

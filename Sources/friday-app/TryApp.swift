@@ -1,4 +1,6 @@
 import AppKit
+import Brains
+import FridayCore
 import FridayUI
 import StarUI
 
@@ -27,6 +29,10 @@ extension FridayApp {
                         if model.history.count > count, let last = model.history.last { count = model.history.count; print("\(last.ending): \(last.said) → \(last.words)") }
                         try? await Task.sleep(for: .milliseconds(200))
                     }
+                    continue
+                }
+                if words == "talk" {
+                    await tryTalk()
                     continue
                 }
                 if words == "say" {
@@ -79,5 +85,55 @@ extension FridayApp {
             }
             NSApp.terminate(nil)
         }
+    }
+
+    /// A question from Friday, answered in every way there is. Friday's window must stay closed each time.
+    private func tryTalk() async {
+        let ask = #"need "Where are you flying from?""#, end = "From Mumbai it is about ten hours."
+        window?.orderOut(nil)
+        for (name, spoken, brain, ears) in [
+            ("said", true, [ask, end], ["Hey Friday", "From Mumbai"]), ("said late", true, [ask, end], [nil, "Mumbai"]), ("nobody there", true, [ask], []),
+            ("never mind", true, [ask], ["Never mind"]), ("typed, then Answer", false, [ask, end], ["Mumbai"]), ("typed, then Cancel", false, [ask], []),
+        ] as [(String, Bool, [String], [String?])] {
+            let room = PretendTalk(brain: brain, ears: ears)
+            pretend = room
+            start("I'm planning a vacation to France from January 1st to January 10th", bySpeech: spoken)
+            var seen: [BarState] = [], isPressed = false
+            while isWorking {
+                if seen.last != model.bar { seen.append(model.bar) }
+                if case .asking = model.bar, !isPressed { isPressed = true; pressed(name.hasSuffix("Answer")) }
+                try? await Task.sleep(for: .milliseconds(5))
+            }
+            try? await Task.sleep(for: .milliseconds(300))
+            seen.append(model.bar)
+            print("\(name): window \(window?.isVisible == true ? "OPENED" : "stays closed")")
+            for state in seen { print("    \(state)") }
+            print("    out loud: \(room.said)")
+            print("    the AI got: \(room.asked.last?.split(separator: "\n").suffix(2).joined(separator: " / ") ?? "")")
+        }
+        pretend = nil
+    }
+}
+
+/// Stands in for the AI, the ears and the mouth.
+@MainActor final class PretendTalk: Brain {
+    nonisolated let name = "Pretend"
+    let patience = 0.4
+    private(set) var said: [String] = [], asked: [String] = []
+    private var brain: [String], ears: [String?]
+    init(brain: [String], ears: [String?]) { (self.brain, self.ears) = (brain, ears) }
+
+    func answer(system: String, prompt: String) async throws -> BrainAnswer {
+        asked.append(prompt)
+        return BrainAnswer(text: brain.isEmpty ? "Nothing more." : brain.removeFirst(), tokensIn: 0, tokensOut: 0)
+    }
+
+    func say(_ words: String) async { said.append(words); try? await Task.sleep(for: .milliseconds(30)) }
+
+    func listen(for seconds: Double) async -> String? {
+        try? await Task.sleep(for: .milliseconds(30))
+        if !ears.isEmpty, let heard = ears.removeFirst() { return heard }
+        try? await Task.sleep(for: .seconds(seconds))
+        return nil
     }
 }

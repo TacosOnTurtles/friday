@@ -57,7 +57,7 @@ public struct GlanceWords: View {
 
     private var title: String {
         switch glance {
-        case .done, .failed, .asking, .offering: words ?? glance.title
+        case .done, .failed, .asking, .offering, .listening: words ?? glance.title
         default: glance.title
         }
     }
@@ -66,13 +66,15 @@ public struct GlanceWords: View {
         case .thinking, .working: words
         case .deaf, .ready: glance.hint
         case .done, .failed, .asking: words == nil ? glance.hint : nil
-        case .starting, .listening, .offering: nil
+        // The question stays while it listens to your answer.
+        case .listening: words == nil ? nil : glance.title
+        case .starting, .offering: nil
         }
     }
 
     public var body: some View {
         VStack(alignment: isCentered ? .center : .leading, spacing: 1) {
-            Text(title).font(title.count > 40 ? .footnote.weight(.medium) : .callout.weight(.semibold)).foregroundStyle(.white.opacity(glance == .deaf ? 0.8 : 0.97)).lineLimit(hint == nil ? 3 : 1)
+            Text(title).font(title.count > 40 ? .footnote.weight(.medium) : .callout.weight(.semibold)).foregroundStyle(.white.opacity(glance == .deaf ? 0.8 : 0.97)).lineLimit(hint == nil ? 3 : glance == .listening ? 2 : 1)
             if let hint { Text(hint).font(.footnote).foregroundStyle(.white.opacity(0.58)).lineLimit(1) }
         }
         .multilineTextAlignment(isCentered ? .center : .leading).minimumScaleFactor(0.86).id(title).transition(.push(from: .bottom).combined(with: .opacity))
