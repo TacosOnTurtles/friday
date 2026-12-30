@@ -208,6 +208,16 @@ As Freefall does it: a version tag makes GitHub build the app, test it, sign it 
 - [x] **12.3 `llms.txt`:** the same facts in plain text for AI tools, made from the docs so that they never disagree. *`./llms` makes it, and a release stops if it is old.*
 - [ ] **12.4 Put online.** *Needs your yes and a name for the site.*
 
+## Step 13. She sees what you see, and knows you
+
+Asked for on 30 December 2026, after real use: "What should I fill here?" in a browser got "I can't see your screen", and "good morning" wasn't greeted back.
+
+- [x] **13.0 Greet back.** "Good morning" gets "Good morning!", and "Good morning, Friday" calls her too. *Tested without a microphone.*
+- [ ] **13.1 Look when you ask.** "Look at my screen" or "what should I fill here?" takes one picture of the window in front, and she answers from it. Never by herself, and passwords are covered. The picture goes to your AI with everything else that is in the window, so Privacy must say so. If you didn't plainly ask her to look, she asks first. *Done when: 10 of 10 questions about real windows and forms get a useful answer, and without a yes nothing is sent.*
+- [ ] **13.2 About you.** A page for your name, email, phone, address, work and links, all optional, kept on this Mac. She greets you by name. No passwords, card numbers or ID numbers. *Done when: nothing in it is sent unless a task needs it, and you can see which part was.*
+- [ ] **13.3 Your files.** Add a CV or another document. It is read on this Mac. *Done when: she answers "what was my last job?" from it.*
+- [ ] **13.4 Fill in a form.** Plain boxes such as name and email are filled by plain code, with no AI. Open questions are written from your CV, and shown to you before they are typed. She never invents a fact about you, leaves open what she doesn't know, and never presses Submit: you read it and press it. *Done when: 10 forms on practice pages are right, with no invented fact. Then one real one, by you.*
+
 ## Before showing it to people
 
 - [ ] The video shows only things that really work, at real speed or marked as sped up.
