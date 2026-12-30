@@ -1,7 +1,6 @@
 // Gives 20 plain requests to the real AI and runs its plans in the pretend chat app.
 //   measure CLAUDE     every request
 //   measure CLAUDE 3 7 only these
-// Give the place of Codex instead, and it asks your ChatGPT plan.
 
 import Brains
 import Foundation
@@ -70,7 +69,7 @@ struct Outcome: Sendable {
 
 let words = Array(CommandLine.arguments.dropFirst())
 let place = words.first ?? ""
-let brain: any Brain = place.hasSuffix("/codex") ? try await ChatGPTPlan(at: place) : try await ClaudeCode(at: place)
+let brain = try await ClaudeCode(at: place)
 var numbers = words.dropFirst().compactMap(Int.init).filter(cases.indices.map { $0 + 1 }.contains)
 if numbers.isEmpty { numbers = cases.indices.map { $0 + 1 } }
 if words.contains("sums") {
