@@ -1,0 +1,21 @@
+#!/bin/sh
+# Puts all the docs into docs/llms.txt, plain text for AI tools: ./llms
+# ./llms --check only says whether it still matches.
+set -eu
+cd "$(dirname "$0")"
+new=$(mktemp)
+trap 'rm -f "$new"' EXIT
+{
+  echo "# Friday"
+  echo
+  echo "> A voice assistant for the Mac. An AI writes the plan once, plain code carries it out and proves every step, and what worked is repeated with no AI. Version $(cat VERSION), early: see \"Tested\" for what was really tried. No licence yet."
+  for page in start how-it-works compared safety privacy keys help tested; do
+    printf '\n\n---\n<!-- docs/%s.md -->\n\n' "$page"
+    cat "docs/$page.md"
+  done
+} > "$new"
+if [ "${1:-}" = --check ]; then
+  cmp -s "$new" docs/llms.txt || { echo "docs/llms.txt is old. Run ./llms" >&2; exit 1; }
+else
+  cp "$new" docs/llms.txt
+fi
