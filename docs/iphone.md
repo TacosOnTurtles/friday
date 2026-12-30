@@ -36,12 +36,13 @@ With the second switch the orange dot stays on, and it uses more battery. If you
 
 iOS lets no closed app use the microphone. But its own **Vocal Shortcuts** can listen for a phrase and then run Friday's "Hey Friday" action. You set it up once. **Settings > Voice > When Friday is closed too** shows it as well:
 
-1. On the iPhone, open **Settings > Accessibility > Vocal Shortcuts**.
-2. Tap **Set Up**, then **Continue**.
-3. Find Friday in the list and pick **Hey Friday**. Not there? In Shortcuts, tap **+**, add the action **Hey Friday**, and pick that shortcut.
-4. Type `Hey Friday` as the phrase, and say it when it asks.
+1. In Shortcuts, tap **+**. Search for `Hey Friday` and add that action.
+2. Tap the name on top, then **Rename**: `Hey Friday`.
+3. Open **Settings > Accessibility > Vocal Shortcuts**.
+4. Tap **Set Up**, then **Continue**, and pick your shortcut **Hey Friday**.
+5. Type `Hey Friday` as the phrase, and say it when it asks.
 
-Say "Hey Friday", wait for the star, then say what you want. You stay in the app you are in. For "open WhatsApp", Friday comes to the front by itself and goes on, without a tap (iOS 26 or later). The same action fits the Action button and Back Tap.
+Say "Hey Friday", wait for the star, then say what you want. You stay in the app you are in. For "open WhatsApp", Friday comes to the front by itself and goes on, without a tap (iOS 26 or later). The same shortcut fits the Action button and Back Tap.
 
 **The action works in Apple's simulator, with Friday fully closed. Vocal Shortcuts are not in the simulator, so saying it out loud this way has not been tried yet.** [Apple about Vocal Shortcuts](https://support.apple.com/guide/iphone/use-vocal-shortcuts-iph7f242ea2c/ios)
 

@@ -174,7 +174,7 @@ extension VoicePage {
             #if os(iOS)
             if phone.settings.heyFriday, phone.settings.heyFridayAway, phone.settings.lockStar, FloatingStar.isPossible { Toggle("Star in a small window too", isOn: $phone.settings.starFromBottom) }
             #endif
-            NavigationLink("When Friday is closed too") { HeyPage() }
+            NavigationLink("When Friday is closed too") { HeyPage(phone: phone) }
         } footer: {
             Foot {
                 switch phone.waking {
@@ -210,18 +210,22 @@ extension VoicePage {
 
 /// Only iOS may listen for a closed app. Its Vocal Shortcuts do, and they can run Friday's "Hey Friday" action.
 struct HeyPage: View {
+    let phone: Phone
+
     var body: some View {
         Page(name: "Hey Friday") {
             Section {
-                Step(1, "Open the iPhone's Settings, then Accessibility, then Vocal Shortcuts")
-                Step(2, "Tap Set Up, then Continue. If you have one already, tap Add Action")
-                Step(3, "In the list, find Friday and pick \u{201C}Hey Friday\u{201D}")
-                Step(4, "Type \u{201C}Hey Friday\u{201D} as the phrase, and say it when it asks")
+                Step(1, "In Shortcuts, tap + for a new shortcut. Search for \u{201C}Hey Friday\u{201D} and add it")
+                Step(2, "Tap the name on top, then Rename: \u{201C}Hey Friday\u{201D}")
+                Button("Open Shortcuts", systemImage: "square.stack.3d.up") { if let url = URL(string: "shortcuts://create-shortcut") { phone.openLink(url) } }
+                Step(3, "Open the iPhone's Settings, then Accessibility, then Vocal Shortcuts")
+                Step(4, "Tap Set Up, then Continue. Pick your shortcut \u{201C}Hey Friday\u{201D}")
+                Step(5, "Type \u{201C}Hey Friday\u{201D} as the phrase, and say it when it asks")
             } header: { Text("Once") } footer: { Foot { Text("Then the iPhone listens for it, also when Friday is closed. Say \u{201C}Hey Friday\u{201D}, wait for the star, and say what you want. You stay where you are; Friday only comes up to open another app.") } }
             Section {
-                Text("Action button, if yours has one: Settings, Action Button, Shortcut, Hey Friday")
-                Text("Two taps on the back: Settings, Accessibility, Touch, Back Tap, Hey Friday")
-            } header: { Text("Without your voice") } footer: { Foot { Text("Friday isn't in a list? In Shortcuts, tap +, add \u{201C}Hey Friday\u{201D}, and pick that shortcut instead.") } }
+                Text("Action button, if yours has one: Settings, Action Button, Shortcut")
+                Text("Two taps on the back: Settings, Accessibility, Touch, Back Tap")
+            } header: { Text("Without your voice") } footer: { Foot { Text("The same shortcut works there.") } }
         }
     }
 }
