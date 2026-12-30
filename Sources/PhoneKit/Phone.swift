@@ -392,8 +392,10 @@ public final class Phone {
         case .message(let app, let who, let what):
             let person = await who.asyncMap { await one($0) } ?? nil
             let link = Self.link(app, person?.number, what)
-            let to = person.map { " to \($0.name)" } ?? ""
-            let words = app != .mail && person == nil ? "It's written in \(app.rawValue). Pick who gets it, and press send." : "Your message\(to) is written in \(app.rawValue). You press send."
+            // WhatsApp only opens the right chat with the country's number.
+            let isPicked = person != nil && (app == .messages || app == .whatsApp && person!.number.contains("+"))
+            let to = isPicked ? " to \(person!.name)" : ""
+            let words = app != .mail && !isPicked ? "It's written in \(app.rawValue). Pick who gets it, and press send." : "Your message\(to) is written in \(app.rawValue). You press send."
             await open(link.absoluteString, words, or: "I couldn't open \(app.rawValue). Is it on this iPhone?")
         case .call(let who):
             guard let (name, number) = await one(who) else { throw PhoneTrouble("I didn't find one clear number for \(who) in your contacts") }

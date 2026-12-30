@@ -77,7 +77,7 @@ private final class Safe: @unchecked Sendable { var all: [String: String] = [:] 
     #expect(await one.say("write a WhatsApp message to Mum that I'll be late")?.answer.contains("You press send") == true)
     #expect(one.hands.opened == ["whatsapp://send?phone=919876543210&text=I%27ll%20be%20late"])
     // A number without its country could be somebody else's.
-    _ = await one.say("write a WhatsApp message to Sam that I'll be late")
+    #expect(await one.say("write a WhatsApp message to Sam that I'll be late")?.answer == "It's written in WhatsApp. Pick who gets it, and press send.")
     #expect(one.hands.opened.last == "whatsapp://send?text=I%27ll%20be%20late")
     _ = await one.say("text Mum: a&b=c")
     #expect(one.hands.opened.last == "sms:+919876543210&body=A%26b%3Dc")
