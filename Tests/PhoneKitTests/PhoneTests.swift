@@ -23,8 +23,8 @@ import Testing
     func mayOffer() async {}
 }
 @MainActor private final class FakeEars: PhoneEars {
-    var says: [String] = []
-    func listen(_ language: String) -> AsyncThrowingStream<Heard, any Error> { AsyncThrowingStream { go in if !says.isEmpty { go.yield(.words(says.removeFirst())) }; go.finish() } }
+    var says: [String] = [], waits = false
+    func listen(_ language: String) -> AsyncThrowingStream<Heard, any Error> { AsyncThrowingStream { go in if waits { return }; if !says.isEmpty { go.yield(.words(says.removeFirst())) }; go.finish() } }
     func stop() {}
 }
 @MainActor private final class FakeMouth: PhoneMouth {
@@ -274,6 +274,23 @@ private final class Safe: @unchecked Sendable { var all: [String: String] = [:] 
     await one.until { one.hands.did.last == "remind Buy milk" }
     one.phone.settings.heyFriday = false
     #expect(one.phone.waking == .off && one.waker.room == nil)
+}
+
+@Test @MainActor func aBreathAfterItsNameIsFine() async {
+    let one = Stage()
+    one.phone.settings.welcomed = true
+    one.phone.settings.heyFriday = true
+    await one.until { one.phone.waking == .on }
+    // Both halves are there before it has started to listen, and its ears hear nothing.
+    one.ears.waits = true
+    one.waker.hears("Hey Friday")
+    one.waker.hears("Set a timer for ten minutes")
+    await one.until { one.hands.did == ["timer 600"] && !one.phone.isListening }
+    // What others say after that is not for it.
+    try? await Task.sleep(for: .milliseconds(900))
+    one.waker.hears("What would you like me to open?")
+    try? await Task.sleep(for: .milliseconds(100))
+    #expect(one.phone.turns.count == 1)
 }
 
 @Test @MainActor func awayItListensOnlyIfYouSaidSo() async {
