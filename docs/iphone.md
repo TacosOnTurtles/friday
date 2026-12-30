@@ -24,7 +24,7 @@
 - The button for Control Center, which also fits the Action button
 - Siri: "Talk to Friday", or "Ask Friday"
 
-- **"Hey Friday"**: turn it on in **Settings > Voice**. It works while Friday is open. A second switch keeps it listening in other apps and while the iPhone is locked
+- **"Hey Friday"**: turn it on in **Settings > Voice**. It works while Friday is open. A second switch keeps it listening in other apps and while the iPhone is locked. A breath after its name is fine. **Friday on your Mac hears it too:** if both are near, both answer, so turn it off on one of them
 - **From another app or the Home Screen,** Friday can't open an app by itself: iOS allows that only to the app on the screen. So it shows a note, "Tap to go on in WhatsApp", without names or words. One tap and it goes on. iOS asks you once to allow notes; without them, open Friday within 5 minutes and it goes on too
 - **A star on the Lock Screen** while it listens there. It says whether Friday can hear you, is thinking or is done, and never shows your words or an answer. iOS asks you once to allow it. On an iPhone with a Dynamic Island it is there too, over other apps; an iPhone without one can only show it on the Lock Screen. iOS takes it away after some hours; opening Friday brings it back
 - **The pill from the Mac,** inside the app: thinking, working, done, with a stop button
