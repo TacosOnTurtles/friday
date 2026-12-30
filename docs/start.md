@@ -1,0 +1,75 @@
+# Start
+
+You need a Mac with Apple silicon and macOS 15 or later.
+
+## Install
+
+1. Download `Friday-macOS.dmg` from the [releases page](https://github.com/sidgaikwad/friday/releases) and open it.
+2. Drag Friday to Applications, and open it from there.
+3. The Mac says it can't check Friday. Open **System Settings > Privacy & Security**, scroll down and click **Open Anyway**. Once is enough for each version.
+
+Why the warning: Apple only skips it for apps from its paid developer program, and Friday isn't in it yet.
+
+**To check the download,** put `SHA256SUMS` from the same release next to it:
+
+```bash
+shasum -a 256 -c SHA256SUMS
+```
+
+It should print `Friday-macOS.dmg: OK`.
+
+## Set it up
+
+Friday walks you through this:
+
+1. **Accessibility.** This lets it read an app's buttons and press them. It can't work without it.
+2. **Hearing and speaking,** if you want to talk to it. About 1 GB to download, and then it runs on your Mac.
+3. **A brain.** Paste your own key for Claude, OpenAI, Google Gemini or OpenRouter. See [Your own keys](keys.md).
+
+Without a key, Friday still does the small things and what it has already learned.
+
+## First things to try
+
+| Say or type | What happens |
+|---|---|
+| "make a note: buy milk" | A new note in Notes. It never changes a note you already have |
+| "what is 48 times 12" | It presses the buttons in Calculator and tells you the answer |
+| "in Reminders, add buy bread" | An app it was never prepared for |
+| "open YouTube" or "search for pasta recipes" | No AI needed |
+| "how is my Mac doing" | Memory, processor, battery and disk |
+| "whatsapp myself: buy milk" | It types the message, then asks before it sends |
+
+Then say one of them again with other words in it, such as "make a note: call the bank". If it was saved, **Activity** shows "no AI" next to it.
+
+## Talking to it
+
+| | |
+|---|---|
+| Hold the right ⌘ key | Talk while you hold it. You can choose another key in **Shortcuts** |
+| Tap that key twice | Keeps listening, so your hands are free. Tap once more when you are done |
+| "Hey Friday, ..." | If you turn on listening for its name in **Voice** |
+| "Yes" or "no" | When it asks you something. Only a clear yes counts |
+| Esc twice | Stops it, always |
+
+After an answer you can go on for 10 seconds without saying its name.
+
+## The voice
+
+Pick these in **Voice**. All of them run on your Mac.
+
+| Hears you | Languages | Download |
+|---|---|---:|
+| Parakeet Redux | English and 24 more European languages | 220 MB |
+| Parakeet Ultra | the same, with the fewest mistakes | 630 MB |
+| Apple | Hindi, Marathi and many more; add the language in the Mac's Dictation settings | none |
+
+| Speaks to you | Languages | Download |
+|---|---|---:|
+| Kokoro | English, 7 voices | 750 MB |
+| Phonon | English, 4 voices | 175 MB |
+| Supertonic 3 | 31 languages, Hindi too | 220 MB |
+| The Mac's voice | your Mac's languages | none |
+
+## Removing it
+
+Quit Friday and move it to the Trash. What it saved is in `~/Library/Application Support/Friday`: your history, saved tasks and voice models. Remove your keys in **Brain and keys** first, because they are in the Mac's Keychain.
