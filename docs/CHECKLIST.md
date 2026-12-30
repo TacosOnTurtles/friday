@@ -169,6 +169,7 @@ Each one must work 10 times out of 10 before the next.
 - [ ] **8.16 Start a Claude Code session with a message.** Asks first, and always when the message is delicate. *Built, never tried for real.*
 - [ ] **8.17 The big star.** Half as big again, with a glow, bursts, sparks through the window and snow in winter. *Built. The app itself uses almost no processor for it. Waits for your judgement.*
 - [ ] **8.18 Weather.** Snow, cherry blossom, autumn, rain, sun and eerie, by season or your pick, in place of the snow switch. The snow now really falls; before, it only showed at the top edge. *Built and looked at in pictures, in all six. Waits for you to see it move.*
+- [ ] **8.19 A question needs no click.** Friday asks out loud, listens on the pill, asks once more, and then leaves it. Its window stays closed. Two buttons only before it sends, deletes, pays or signs in. The same on the iPhone. *Six ways to answer were run through the real Mac app with a made-up voice, and its window stayed closed in all six. Waits for you to try it by voice.*
 
 ## Step 9. Your own keys, for more choices
 
