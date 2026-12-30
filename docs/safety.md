@@ -1,0 +1,44 @@
+# Safety
+
+Friday presses real buttons in your real apps. This is what holds it back.
+
+## It asks first
+
+Before it presses anything that **sends, deletes, pays or signs in**, Friday stops and shows you what it is about to do: to whom, and the exact words.
+
+- No answer means no. It waits 30 seconds, or as long as you choose in **Safety**.
+- One yes is for one press. If the screen changes while you decide, the yes no longer counts.
+- The question is made from what is on the screen, not from what the AI says about it.
+- It can't be turned off.
+
+## It only does what you said
+
+Before anything starts, Friday makes a **permit** from your words: this app, this person, these kinds of action. Anything else is refused, whoever suggests it. A message on the screen can't add to it.
+
+## It stops when it isn't sure
+
+- Two chats with the same name: it stops and says so.
+- A box that already has something in it: it doesn't type over it.
+- A check that fails: it says which step, why, and whether something may already have happened.
+- A message that may or may not have gone out: it never tries a second time.
+
+## You can stop it
+
+- **Esc twice,** always, in every app.
+- **Move the mouse.** You can turn this one off.
+- The **Stop** button, or say "stop" if it listens for its name.
+
+## What it never touches
+
+Terminals, code editors, password managers, System Settings and a few of the Mac's own tools. You can add apps in **Safety**. It never types into a password box, and never answers the Mac's own permission questions.
+
+In WhatsApp it opens chats and sends messages, and nothing else. In an app it wasn't prepared for, it doesn't send, delete, pay or sign in at all.
+
+## What this doesn't cover
+
+- **It knows risky buttons by their words,** in 12 languages. In another language, or with an unusual word, it may not notice one. Stay close when money is involved.
+- **Opening somebody's chat can mark their messages as read,** and typing can show "typing..." to them.
+- **"Hey Friday" and "only my voice" aren't locks.** Somebody else in the room could ask it for something. It still asks before it sends.
+- **It is early.** It was tested on one Mac. Start with things you can undo.
+
+How the rules were tested: [Tested](tested.md). Found a hole? See [Security](../SECURITY.md).
