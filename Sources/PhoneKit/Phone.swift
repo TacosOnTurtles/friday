@@ -155,6 +155,21 @@ public final class Phone {
         knowsMyVoice = mine != nil
     }
 
+    /// For the star on the Lock Screen. Nothing there while Friday doesn't listen from there.
+    public var glance: StarGlance? {
+        guard waker != nil, settings.welcomed, settings.heyFriday, settings.heyFridayAway, settings.lockStar else { return nil }
+        switch star {
+        case .hidden: break
+        case .listening: return .listening
+        case .thinking: return .thinking
+        case .working: return .working
+        case .asking: return .asking
+        case .done: return .done
+        case .stopped: return .failed
+        }
+        return switch waking { case .on: .ready; case .starting: .starting; case .off, .trouble: .deaf }
+    }
+
     public var isBusy: Bool { work != nil }
     public var isAtRest: Bool { turns.isEmpty && !isListening && missing == nil }
 

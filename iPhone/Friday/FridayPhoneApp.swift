@@ -9,7 +9,13 @@ struct FridayPhoneApp: App {
     /// One for the app and for Siri.
     static let phone = Phone(hands: Hands { await UIApplication.shared.open($0) }, ears: Hearing(), mouth: Speaking(), waker: Waker())
 
-    init() { TalkIntent.act = { Self.phone.settings.welcomed = true; if !Self.phone.isListening { Self.phone.listen() } } }
+    /// The star on the Lock Screen.
+    static let lockStar = LockStar(phone)
+
+    init() {
+        _ = Self.lockStar
+        TalkIntent.act = { Self.phone.settings.welcomed = true; if !Self.phone.isListening { Self.phone.listen() } }
+    }
 
     var body: some Scene {
         WindowGroup {
