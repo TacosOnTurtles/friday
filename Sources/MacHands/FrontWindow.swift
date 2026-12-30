@@ -87,3 +87,11 @@ extension Picture {
         return (secrets, cursor)
     }
 }
+
+extension FrontWindow {
+    /// For trying it with a picture from a file: what the AI would get.
+    public static func tried(_ file: URL, cursor: CGRect?) throws -> Data {
+        guard let image = NSImage(contentsOf: file)?.cgImage(forProposedRect: nil, context: nil, hints: nil) else { throw QuickTrouble("That isn't a picture") }
+        return try Picture.seen(image, size: CGSize(width: image.width / 2, height: image.height / 2), covering: [], cursor: cursor, mouse: nil)
+    }
+}

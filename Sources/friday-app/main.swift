@@ -511,6 +511,26 @@ if command == "sent" {
     } else { print("Nothing has been sent yet.") }
     exit(0)
 }
+// Tries for the real AI, with pictures from files: look-try picture.png x,y,w,h question
+if command == "look-try", rest.count == 3 {
+    do {
+        let box = rest[1].split(separator: ",").compactMap { Double($0) }
+        let picture = try FrontWindow.tried(URL(filePath: rest[0]), cursor: box.count == 4 ? CGRect(x: box[0], y: box[1], width: box[2], height: box[3]) : nil)
+        if let copy = ProcessInfo.processInfo.environment["FRIDAY_COPY"] { try picture.write(to: URL(filePath: copy)) }
+        let sent = Glance.request(rest[2], of: "Google Chrome"), start = ContinuousClock.now
+        let answer = try await brain().answer(system: sent.system, prompt: sent.prompt, picture: picture)
+        print("\(rest[2]) [\(picture.count / 1000) KB, \(seconds(since: start))]\n  → \(Glance.read(answer.text))")
+    } catch { print("trouble: \(error)") }
+    exit(0)
+}
+// Which way each of these goes: way-try "is this one any good?" "what's the capital of Peru"
+if command == "way-try" {
+    for said in rest {
+        if Glance.asked(said) { print("\(said) → looks at once"); continue }
+        do { let router = Router(brain: try await brain()); print("\(said) → \(try await router.ask(router.request(said)).route)") } catch { print("\(said) → trouble: \(error)") }
+    }
+    exit(0)
+}
 guard isAllowed() else {
     print("Friday can't read or press anything yet. First run: ./friday allow")
     exit(1)
