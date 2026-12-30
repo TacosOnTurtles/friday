@@ -26,12 +26,14 @@ import Testing
 }
 @MainActor private final class FakeEars: PhoneEars {
     var says: [String] = [], waits = false
-    func listen(_ language: String) -> AsyncThrowingStream<Heard, any Error> { AsyncThrowingStream { go in if waits { return }; if !says.isEmpty { go.yield(.words(says.removeFirst())) }; go.finish() } }
-    func stop() {}
+    private var open: AsyncThrowingStream<Heard, any Error>.Continuation?
+    private(set) var listened = 0
+    func listen(_ language: String) -> AsyncThrowingStream<Heard, any Error> { listened += 1; return AsyncThrowingStream { go in open = go; if waits { return }; if !says.isEmpty { go.yield(.words(says.removeFirst())) }; go.finish() } }
+    func stop() { open?.finish() }
 }
 @MainActor private final class FakeMouth: PhoneMouth {
-    var said: [String] = []
-    func say(_ words: String, voice: String, speed: Double) async { said.append(words) }
+    var said: [String] = [], isSlow = false
+    func say(_ words: String, voice: String, speed: Double) async { said.append(words); if isSlow { try? await Task.sleep(for: .milliseconds(40)) } }
     func hush() {}
     var sounds: [PhoneSound] = []
     func play(_ sound: PhoneSound) { sounds.append(sound) }
@@ -568,6 +570,73 @@ private final class Safe: @unchecked Sendable { var all: [String: String] = [:] 
     one.ears.says = ["Hey Friday", "what's 5 plus 5"]
     #expect(await one.phone.calledFromOutside(stays: 0.2) == false)
     #expect(one.phone.turns.map(\.answer) == ["That's 10"])
+}
+
+@Test @MainActor func aQuestionIsAskedOnceMoreAndNeedsNoTap() async {
+    let one = Stage()
+    one.phone.settings.welcomed = true
+    (one.hands.showsStar, one.hands.isInFront) = (true, false)
+    // Nothing at first, then "I'll answer", then the answer.
+    one.ears.says = ["set an alarm", "", "I'll answer", "at seven"]
+    #expect(await one.phone.calledFromOutside(stays: 0.2) == false)
+    #expect(one.hands.did == ["alarm 7"] && one.phone.missing == nil)
+    #expect(one.mouth.said.prefix(2) == ["At what time?", "I didn't hear you. At what time?"])
+}
+
+@Test @MainActor func tappedWhileItStillAsksItListens() async {
+    let one = Stage()
+    one.mouth.isSlow = true
+    one.phone.say("set an alarm", bySpeech: true)
+    await one.until { one.mouth.said == ["At what time?"] }
+    one.ears.waits = true
+    one.phone.listen()
+    try? await Task.sleep(for: .milliseconds(80))
+    #expect(one.phone.isListening && one.ears.listened == 1)
+    one.phone.stop()
+}
+
+@Test @MainActor func whileItListensTheStarStillShowsTheQuestion() async {
+    let one = Stage()
+    (one.phone.settings.welcomed, one.phone.settings.heyFriday, one.phone.settings.heyFridayAway) = (true, true, true)
+    one.phone.say("set an alarm")
+    await one.until { one.phone.missing != nil && !one.phone.isBusy }
+    one.ears.waits = true
+    one.phone.listen()
+    #expect(one.phone.glance == .listening && one.phone.glanceWords == "At what time?")
+    one.hands.isLocked = true
+    #expect(one.phone.glanceWords == nil, "not on a locked iPhone")
+    one.phone.stop()
+}
+
+@Test @MainActor func withoutAnAnswerItLeavesItAndRemembersTheQuestion() async {
+    let brain = PlanBrain([#"{"do":[],"ask":"Where are you flying from?"}"#, #"{"do":[],"say":"About ten hours."}"#])
+    let one = Stage(plans: brain)
+    one.phone.settings.welcomed = true
+    (one.hands.showsStar, one.hands.isInFront) = (true, false)
+    one.ears.says = ["plan my vacation to France"]
+    #expect(await one.phone.calledFromOutside(stays: 0.2) == false)
+    #expect(one.phone.turns.last?.answer == "I got no answer, so I left it" && one.phone.missing == nil && one.ears.listened == 3)
+    #expect(one.phone.glance != .asking, "nothing is left that wants a tap")
+    one.ears.says = ["from Mumbai"]
+    #expect(await one.phone.calledFromOutside(stays: 0.2) == false)
+    #expect(brain.asked[1].contains("plan my vacation to France") && brain.asked[1].contains("Where are you flying from?") && one.phone.turns.last?.answer == "About ten hours.")
+}
+
+@Test @MainActor func inFrontOfYouTheQuestionWaits() async {
+    let one = Stage()
+    one.ears.says = ["set an alarm"]
+    one.phone.listen()
+    await one.until { one.ears.listened == 3 && !one.phone.isListening }
+    #expect(one.phone.missing == "At what time?")
+    // Stopped by your finger, it doesn't ask again.
+    one.ears.waits = true
+    let said = one.mouth.said.count
+    one.phone.listen()
+    await one.until { one.ears.listened == 4 }
+    one.phone.stopListening()
+    await one.until { !one.phone.isListening }
+    try? await Task.sleep(for: .milliseconds(50))
+    #expect(one.mouth.said.count == said && one.ears.listened == 4 && one.phone.missing == "At what time?")
 }
 
 @Test @MainActor func onItsWayToAnotherAppItAsksForNothingElse() async {
