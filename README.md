@@ -186,6 +186,7 @@ More in [Safety](docs/safety.md) and [What leaves your Mac](docs/privacy.md).
 
 ```bash
 ./friday            # build and open the app
+./friday install    # put it in Applications, so that Spotlight and Raycast find it
 ./test              # run every test; no network, no key, nothing is pressed
 ./practice          # watch Friday handle a pretend chat app, in the Terminal
 ./practice-window   # a real window with made-up chats; its Send button sends nothing
