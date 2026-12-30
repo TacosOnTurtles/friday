@@ -20,6 +20,7 @@ import Testing
     var offers: [String] = [], mayNote = false
     func offer(_ words: String) async -> Bool { if mayNote { offers.append(words) }; return mayNote }
     func takeBackOffer() { offers = [] }
+    var showsStar = false
     func mayOffer() async {}
 }
 @MainActor private final class FakeEars: PhoneEars {
@@ -472,4 +473,34 @@ private final class Safe: @unchecked Sendable { var all: [String: String] = [:] 
     one.hands.isLocked = true
     _ = await one.say("make my evening nice")
     #expect(brain.asked.count == 1 && one.hands.did.isEmpty && one.hands.opened.isEmpty)
+}
+
+@Test @MainActor func fromAnotherAppTheStarAsksForOneTap() async {
+    let one = Stage()
+    (one.phone.settings.welcomed, one.phone.settings.heyFriday, one.phone.settings.heyFridayAway) = (true, true, true)
+    (one.hands.showsStar, one.hands.mayNote, one.hands.isInFront) = (true, true, false)
+    #expect(await one.say("open WhatsApp")?.answer == "Tap the star, and I'll go on in WhatsApp." && one.hands.offers.isEmpty && one.hands.opened.isEmpty)
+    #expect(one.phone.glance == .offering && one.phone.glanceWords == "Tap to open WhatsApp")
+    one.hands.isInFront = true
+    one.phone.cameBack()
+    await one.until { one.hands.opened == ["whatsapp://"] }
+    #expect(one.phone.offered == nil && one.phone.glance != .offering)
+    // Something new was asked: the old offer is gone, and nothing opens by surprise.
+    one.hands.isInFront = false
+    _ = await one.say("open WhatsApp")
+    _ = await one.say("what's 5 plus 5")
+    one.hands.isInFront = true
+    one.phone.cameBack()
+    try? await Task.sleep(for: .milliseconds(80))
+    #expect(one.hands.opened.count == 1)
+}
+
+@Test @MainActor func theStarShowsNoWordsOnALockedIPhone() async {
+    let one = Stage()
+    (one.phone.settings.welcomed, one.phone.settings.heyFriday, one.phone.settings.heyFridayAway) = (true, true, true)
+    one.phone.say("what's 5 plus 5")
+    await one.until { one.phone.glance == .done }
+    #expect(one.phone.glanceWords == "That's 10")
+    one.hands.isLocked = true
+    #expect(one.phone.glance == .done && one.phone.glanceWords == nil)
 }

@@ -27,12 +27,15 @@ import StarUI
     /// A note on the screen that opens Friday when you tap it. `false`: you don't allow notes, or it was never asked.
     func offer(_ words: String) async -> Bool
     func takeBackOffer()
+    /// The star is on the Lock Screen and comes up over other apps, so that no note is needed.
+    var showsStar: Bool { get }
     /// iOS asks you once. It only can while the app is on the screen.
     func mayOffer() async
 }
 
 /// Not every place Friday runs in can do all of it.
 extension PhoneHands {
+    public var showsStar: Bool { false }
     public func reminders() async throws -> String { throw PhoneTrouble("I can't read your reminders here") }
     public func drop(_ kind: Order.Kind, _ what: String?) async throws -> Did { throw PhoneTrouble("I can't take that away here") }
     public func move(_ title: String, to date: Date, hasTime: Bool) async throws -> Did { throw PhoneTrouble("I can't move that here") }
@@ -133,10 +136,12 @@ public final class Phone {
     /// You only said its name: what you say next, until then, belongs to it.
     @ObservationIgnored private var called: (since: Date, until: Date)?
     /// Another app to open, once you are back.
-    @ObservationIgnored private var later: (link: String, date: Date)?
+    @ObservationIgnored private var later: (link: String, app: String, date: Date)?
     @ObservationIgnored private var lastMessage: (who: String?, what: String, date: Date)?
     /// Whom "him" and "her" mean.
     @ObservationIgnored private var lastPerson: (name: String, number: String)?
+    /// What one tap on the star does now, such as "Tap to open WhatsApp". No names and none of your words: it may stand on the Lock Screen.
+    public private(set) var offered: String?
     /// What each of several steps came to, until all are done.
     @ObservationIgnored private var gathered: (turn: UUID, all: [(words: String, ending: Turn.Ending)])?
     /// Only one other app can come up at a time. The rest goes on when you are back.
@@ -191,15 +196,37 @@ public final class Phone {
     public var glance: StarGlance? {
         guard waker != nil, settings.welcomed, settings.heyFriday, settings.heyFridayAway, settings.lockStar else { return nil }
         switch star {
-        case .hidden: break
+        case .hidden, .done: if offered != nil { return .offering } else if star != .hidden { return .done }
         case .listening: return .listening
         case .thinking: return .thinking
         case .working: return .working
         case .asking: return .asking
-        case .done: return .done
         case .stopped: return .failed
         }
         return switch waking { case .on: .ready; case .starting: .starting; case .off, .trouble: .deaf }
+    }
+
+    /// What stands beside the star: what you said, or what came of it.
+    public var glanceWords: String? {
+        if glance == .offering { return offered }
+        guard !hands.isLocked, let last = turns.last else { return nil }
+        let words: String? = switch glance {
+        case .thinking, .working: last.said.isEmpty ? nil : "\u{201C}\(last.said)\u{201D}"
+        case .asking: agreeing?.title ?? missing
+        case .done, .failed: last.answer.isEmpty ? nil : last.answer
+        default: nil
+        }
+        return words.map { $0.count > 160 ? $0.prefix(159) + "\u{2026}" : $0 }
+    }
+
+    /// Something that only goes on from the front. The star asks for the tap, or else a note.
+    private func offer(_ tap: String, note: String, _ goOn: String, or open: String) async -> String {
+        if glance != nil, hands.showsStar {
+            offered = tap
+            Task { try? await Task.sleep(for: .seconds(300)); if offered == tap { offered = nil } }
+            return "Tap the star, and I'll \(goOn)."
+        }
+        return await hands.offer(note) ? "Tap my note, and I'll \(goOn)." : open
     }
 
     public var isBusy: Bool { work != nil }
@@ -312,6 +339,7 @@ public final class Phone {
         callMac()
         updateWaking()
         hands.takeBackOffer()
+        offered = nil
         // Said from another app, "open WhatsApp" needs one tap on a note.
         if settings.heyFriday, settings.heyFridayAway, settings.welcomed { Task { await hands.mayOffer() } }
         if let one = laterSaid {
@@ -320,7 +348,7 @@ public final class Phone {
         }
         if let one = later {
             later = nil
-            if one.date.timeIntervalSinceNow > -300, let url = URL(string: one.link) { openLink(url) }
+            if one.date.timeIntervalSinceNow > -300, let url = URL(string: one.link) { Task { if await !hands.open(url) { tell("I couldn't open \(one.app). Is it on this iPhone?") } } }
         } else if let one = rest, work == nil {
             rest = nil
             if one.date.timeIntervalSinceNow > -300 { start(said: one.said, order: one.orders.count == 1 ? one.orders[0] : .several(one.orders)) }
@@ -401,6 +429,8 @@ public final class Phone {
     }
 
     private func start(said: String, order: Order? = nil, picture: (png: Data, words: @Sendable () async -> String)? = nil) {
+        // What waited for a tap belongs to the request before.
+        (offered, later, laterSaid, rest) = (nil, nil, nil, nil)
         called = nil
         turns.append(Turn(said: said))
         let id = turns[turns.count - 1].id
@@ -474,10 +504,8 @@ public final class Phone {
         }
         func open(_ link: String, _ words: String, or trouble: String, in app: String) async {
             guard hands.isInFront else {
-                later = (link, .now)
-                // No names and none of your words: it may stand on the Lock Screen.
-                let isOffered = await hands.offer("Tap to go on in \(app)")
-                return end(id, isOffered ? "Tap my note, and I'll go on in \(app)." : "\(app) only opens from the front. Open me, and I'll go on.", .answered)
+                later = (link, app, .now)
+                return end(id, await offer("Tap to open \(app)", note: "Tap to go on in \(app)", "go on in \(app)", or: "\(app) only opens from the front. Open me, and I'll go on."), .answered)
             }
             if let url = URL(string: link), await hands.open(url) { end(id, words, .done) } else { end(id, trouble, .failed) }
         }
@@ -627,8 +655,12 @@ public final class Phone {
         let text: String
         if let app {
             guard hands.isInFront else {
+                // Your Mac can answer from here, without a tap.
+                if pairing != nil, let text = try? await thinkOnMac(sent, id) { return try await take(text, isPlan, question, id) }
+                try Task.checkCancellation()
+                change(id) { $0.by = "iPhone" }
                 laterSaid = (question, .now)
-                return end(id, await hands.offer("Tap to ask \(app.company)") ? "Tap my note, and I'll ask \(app.company)." : "Open me, and I'll ask \(app.company).", .answered)
+                return end(id, await offer("Tap to ask \(app.company)", note: "Tap to ask \(app.company)", "ask \(app.company)", or: "Open me, and I'll ask \(app.company)."), .answered)
             }
             text = try await ask(app, sent, id)
         } else if let (name, brain) = try brain() {
@@ -646,6 +678,11 @@ public final class Phone {
             text = try await thinkOnMac(sent, id)
         }
         try Task.checkCancellation()
+        try await take(text, isPlan, question, id)
+    }
+
+    /// An answer, or a plan that the iPhone carries out.
+    private func take(_ text: String, _ isPlan: Bool, _ question: String, _ id: UUID) async throws {
         guard isPlan, let plan = PhonePlan.read(text, said: question, hasMac: pairing != nil) else { return end(id, PhoneTalk.read(text), .answered) }
         if !plan.steps.isEmpty { return try await performAll(plan.steps, first: plan.say.map(PhoneTalk.read), lost: plan.lost, question, id) }
         if let ask = plan.ask { return try await perform(.missing(ask, whole: question + ". "), question, id) }

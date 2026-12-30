@@ -30,6 +30,10 @@ public final class Hands: PhoneHands {
 
     // MARK: One tap from another app
 
+    /// The app knows whether the star is there.
+    public var starIsThere: () -> Bool = { false }
+    public var showsStar: Bool { starIsThere() }
+
     #if os(iOS)
     private static let note = "go-on"
 
