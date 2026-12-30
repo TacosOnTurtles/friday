@@ -77,7 +77,10 @@ Pick these in **Voice**. All of them run on your Mac.
 | Kokoro | English, 7 voices | 750 MB |
 | Phonon | English, 4 voices | 175 MB |
 | Supertonic 3 | 31 languages, Hindi too | 220 MB |
+| Ru, your own | 10 languages, Hindi too, 27 voices | only on our own Macs, see below |
 | The Mac's voice | your Mac's languages | none |
+
+**Ru** is a project of its own and not part of Friday's downloads. It shows up under **Who speaks** once you ran `./use-in-friday` in its folder. Friday only starts it, and never changes or removes it.
 
 ## Removing it
 
@@ -829,6 +832,13 @@ The gaps were then fixed, so there is no unseen number for the rules as they are
 ## Voice
 
 With sound made by a computer, not by a person: 7 of 7 sentences were heard right with Parakeet, and 12 of 12 could be understood from the newer models. **No microphone has been used.**
+
+**Ru,** our own voice, on 30 December 2026, on an M5 Mac that was busy with other work. Parakeet wrote down what it heard:
+
+- 136 short answers, such as "Opened Safari", in its ten English voices: none ran on into words that weren't there, and none lost a word that we could tell. The whispering voice was hard to understand twice. Before we changed how it speaks, about one in four ran on
+- 34 short answers in the 17 other voices were as long as they should be. Nobody has checked their words
+- A short answer begins after about a second, a long one after 0.3. Kokoro begins sooner with short ones
+- Talking over it works: it stopped at once, and the next answer was said to its end. Tried without sound; nobody has judged how human it sounds
 
 ## Looking at your screen
 

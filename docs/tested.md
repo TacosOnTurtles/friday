@@ -51,6 +51,13 @@ The gaps were then fixed, so there is no unseen number for the rules as they are
 
 With sound made by a computer, not by a person: 7 of 7 sentences were heard right with Parakeet, and 12 of 12 could be understood from the newer models. **No microphone has been used.**
 
+**Ru,** our own voice, on 30 December 2026, on an M5 Mac that was busy with other work. Parakeet wrote down what it heard:
+
+- 136 short answers, such as "Opened Safari", in its ten English voices: none ran on into words that weren't there, and none lost a word that we could tell. The whispering voice was hard to understand twice. Before we changed how it speaks, about one in four ran on
+- 34 short answers in the 17 other voices were as long as they should be. Nobody has checked their words
+- A short answer begins after about a second, a long one after 0.3. Kokoro begins sooner with short ones
+- Talking over it works: it stopped at once, and the next answer was said to its end. Tried without sound; nobody has judged how human it sounds
+
 ## Looking at your screen
 
 - 10 of 10 questions about three made-up pages (a job form, an error, a page with a trick in it) got a good answer from the real Claude, in 4 to 6 seconds each

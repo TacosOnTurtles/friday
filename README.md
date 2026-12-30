@@ -204,7 +204,7 @@ All Swift, one program, about 15,600 lines. See [Contributing](CONTRIBUTING.md) 
 
 ## Credit
 
-Hearing and speaking use [FluidAudio](https://github.com/FluidInference/FluidAudio) (Apache 2.0), Parakeet (CC BY 4.0, NVIDIA; Redux and Ultra by Moondream) and Kokoro (Apache 2.0). If you download them in Friday, also Phonon (Apache 2.0, Gradium) and Supertonic 3 (OpenRAIL-M, Supertone; its licence forbids some uses).
+Hearing and speaking use [FluidAudio](https://github.com/FluidInference/FluidAudio) (Apache 2.0), Parakeet (CC BY 4.0, NVIDIA; Redux and Ultra by Moondream) and Kokoro (Apache 2.0). If you download them in Friday, also Phonon (Apache 2.0, Gradium) and Supertonic 3 (OpenRAIL-M, Supertone; its licence forbids some uses). Ru, our own voice, is built on ZONOS3-Mini (Apache 2.0, Zyphra) and mlx-audio (MIT), and isn't part of the downloads.
 
 Some of these ideas come from studying [Freefall](https://github.com/walidboulanouar/freefall) (MIT). There is no Freefall app code here. Some of its test examples are used to test Friday's safety rules; they are in [Tests/FridayCoreTests/FreefallCases](Tests/FridayCoreTests/FreefallCases), with Freefall's licence.
 
