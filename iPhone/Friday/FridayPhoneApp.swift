@@ -17,7 +17,7 @@ struct FridayPhoneApp: App {
                 .onOpenURL { url in
                     // A widget or a link: friday://listen. It can only start listening, never do something by itself.
                     if url.scheme == "friday", url.host() == "listen" { TalkIntent.act?() }
-                    // The Claude app's answer, through Shortcuts.
+                    // The Claude or ChatGPT app's answer, through Shortcuts.
                     Self.phone.cameBack(with: url)
                 }
         }

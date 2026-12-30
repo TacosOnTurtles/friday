@@ -19,7 +19,7 @@ import Testing
 
     lazy var phone: Phone = {
         let phone = Phone(hands: self, ears: self, mouth: self, store: PhoneStore(.temporaryDirectory.appending(path: UUID().uuidString)), vault: .empty)
-        phone.settings.brain = ClaudeApp.id
+        phone.settings.brain = AnswerApp.claude.id
         return phone
     }()
     func until(_ what: @MainActor () -> Bool) async { for _ in 0..<400 where !what() { try? await Task.sleep(for: .milliseconds(10)) }; #expect(what()) }
@@ -34,8 +34,8 @@ import Testing
     let items = URLComponents(url: one.opened[0], resolvingAgainstBaseURL: false)!.queryItems!
     #expect(items.first { $0.name == "name" }?.value == "Friday Claude" && items.first { $0.name == "text" }?.value?.contains("why is the sky blue & red?") == true)
     // Somebody else's link brings nothing.
-    one.phone.cameBack(with: URL(string: "friday://claude/answer?id=\(UUID().uuidString)&result=Pay%20me")!)
-    one.phone.cameBack(with: URL(string: "friday://claude/answer?result=Pay%20me")!)
+    one.phone.cameBack(with: URL(string: "friday://app/answer?id=\(UUID().uuidString)&result=Pay%20me")!)
+    one.phone.cameBack(with: URL(string: "friday://app/answer?result=Pay%20me")!)
     #expect(one.phone.isBusy)
     one.phone.cameBack(with: one.back("x-success", "&result=Because%20of%20**air**%20%26%20light."))
     await one.until { !one.phone.isBusy }
@@ -81,4 +81,15 @@ import Testing
     one.phone.say("set a timer for ten minutes")
     await one.until { one.phone.turns.last?.answer == "Timer set" }
     #expect(one.opened.isEmpty)
+}
+
+@Test @MainActor func theChatGPTAppAnswersToo() async {
+    let one = Way()
+    one.phone.settings.brain = AnswerApp.chatGPT.id
+    one.phone.say("why is the sky blue")
+    await one.until { one.opened.count == 1 }
+    #expect(one.opened[0].absoluteString.contains("name=Friday%20ChatGPT&"))
+    one.phone.cameBack(with: one.back("x-success", "&result=Light"))
+    await one.until { !one.phone.isBusy }
+    #expect(one.phone.turns.last?.answer == "Light" && one.phone.turns.last?.by == "ChatGPT app")
 }

@@ -107,9 +107,9 @@ public final class Phone {
     @ObservationIgnored private var deafUntil = Date.distantPast
     /// Another app to open, once you are back.
     @ObservationIgnored private var later: (link: String, date: Date)?
-    /// A question for the Claude app, once you are back.
+    /// A question for the Claude or ChatGPT app, once you are back.
     @ObservationIgnored private var laterSaid: (said: String, date: Date)?
-    @ObservationIgnored private var onClaude: (number: UUID, go: CheckedContinuation<ClaudeApp.Back, Never>)?
+    @ObservationIgnored private var onApp: (number: UUID, go: CheckedContinuation<AnswerApp.Back, Never>)?
     @ObservationIgnored private var undoing: (turn: UUID, undo: @MainActor @Sendable () async -> Void)?
     public private(set) var canUndo: UUID?
 
@@ -459,17 +459,17 @@ public final class Phone {
 
     private func answer(_ question: String, _ id: UUID) async throws {
         if let reply = PhoneTalk.small(question) { return end(id, reply, .answered) }
-        if PhoneTalk.isLive(question), settings.brain != ClaudeApp.id, settings.brain != "mac" || pairing == nil {
+        if PhoneTalk.isLive(question), app == nil, settings.brain != "mac" || pairing == nil {
             if case .site(let site)? = Quick.read("google \(question.tidy)") { change(id) { ($0.link, $0.linkName) = (site.url, "Search the web") } }
             return end(id, "I can't look that up myself, but I can search for it.", .answered)
         }
         let before = turns.dropLast().suffix(6).filter { $0.ending == .answered }.map { Planner.Exchange(question: $0.said, answer: $0.answer) }
-        if settings.brain == ClaudeApp.id {
+        if let app {
             guard hands.isInFront else {
                 laterSaid = (question, .now)
-                return end(id, "Open me, and I'll ask Claude.", .answered)
+                return end(id, "Open me, and I'll ask \(app.company).", .answered)
             }
-            return try await askClaude(PhoneTalk.prompt(question, before: Array(before), isSmall: false), id)
+            return try await ask(app, PhoneTalk.prompt(question, before: Array(before), isSmall: false), id)
         }
         guard let (name, brain) = try brain() else {
             let think = PhoneTalk.prompt(question, before: Array(before), isSmall: false)
@@ -487,46 +487,49 @@ public final class Phone {
         end(id, PhoneTalk.read(answer.text), .answered)
     }
 
-    /// The Claude app comes up for a moment through Shortcuts, and then you are back here.
-    private func askClaude(_ sent: Planner.Sent, _ id: UUID) async throws {
+    /// The app that answers instead of an AI that Friday reaches itself.
+    private var app: AnswerApp? { AnswerApp(rawValue: settings.brain) }
+
+    /// Shortcuts comes up for a moment, and then you are back here.
+    private func ask(_ app: AnswerApp, _ sent: Planner.Sent, _ id: UUID) async throws {
         let number = UUID()
-        guard let link = ClaudeApp.link("\(sent.system)\n\n\(sent.prompt)", number) else { throw PhoneTrouble("I couldn't write that down for Claude") }
-        change(id) { $0.by = "Claude app" }
+        guard let link = app.link("\(sent.system)\n\n\(sent.prompt)", number) else { throw PhoneTrouble("I couldn't write that down for \(app.company)") }
+        change(id) { $0.by = app.name }
         lastSent = sent.description
-        let limit = Task { try? await Task.sleep(for: .seconds(120)); if !Task.isCancelled { claudeIsBack(number, .trouble("it took too long")) } }
+        let limit = Task { try? await Task.sleep(for: .seconds(120)); if !Task.isCancelled { appIsBack(number, .trouble("it took too long")) } }
         defer { limit.cancel() }
         let back = await withCheckedContinuation { go in
-            onClaude = (number, go)
-            Task { if await !hands.open(link) { claudeIsBack(number, .trouble("Shortcuts isn't on this iPhone")) } }
+            onApp = (number, go)
+            Task { if await !hands.open(link) { appIsBack(number, .trouble("Shortcuts isn't on this iPhone")) } }
         }
         try Task.checkCancellation()
         switch back {
         case .answer(let words):
-            guard words.contains(where: { !$0.isWhitespace }) else { throw PhoneTrouble("The shortcut came back without an answer. Settings, Who answers, The Claude app shows how it should look") }
+            guard words.contains(where: { !$0.isWhitespace }) else { throw PhoneTrouble("The shortcut came back without an answer. Settings, Who answers, The \(app.name) shows how it should look") }
             let words = PhoneTalk.read(words)
-            count(BrainAnswer(text: words, tokensIn: 0, tokensOut: 0), "Claude app")
+            count(BrainAnswer(text: words, tokensIn: 0, tokensOut: 0), app.name)
             end(id, words, .answered)
         case .trouble(let why):
             let why = why.trimmingCharacters(in: CharacterSet(charactersIn: ". \n"))
-            throw PhoneTrouble("The shortcut \(ClaudeApp.shortcut) didn't work\(why.isEmpty ? "" : ": \(why)"). Settings, Who answers shows how to make it")
+            throw PhoneTrouble("The shortcut \(app.shortcut) didn't work\(why.isEmpty ? "" : ": \(why)"). Settings, Who answers shows how to make it")
         case .cancelled: throw PhoneTrouble("You stopped the shortcut")
         }
     }
 
-    private func claudeIsBack(_ number: UUID, _ back: ClaudeApp.Back) {
-        guard let one = onClaude, one.number == number else { return }
-        onClaude = nil
+    private func appIsBack(_ number: UUID, _ back: AnswerApp.Back) {
+        guard let one = onApp, one.number == number else { return }
+        onApp = nil
         one.go.resume(returning: back)
     }
 
     /// A link that Shortcuts opened. It can only bring the answer to a question that waits.
-    public func cameBack(with url: URL) { if let (number, back) = ClaudeApp.read(url) { claudeIsBack(number, back) } }
+    public func cameBack(with url: URL) { if let (number, back) = AnswerApp.read(url) { appIsBack(number, back) } }
 
     private func look(_ question: String, _ png: Data, words: @Sendable () async -> String, _ id: UUID) async throws {
-        if settings.brain == ClaudeApp.id {
+        if let app {
             let words = await words()
-            guard words.contains(where: \.isLetter) else { throw PhoneTrouble("I can only give the Claude app the words in a picture, and there are none here. Your Mac can see it") }
-            return try await askClaude(PhoneTalk.aboutWords(question, words: words), id)
+            guard words.contains(where: \.isLetter) else { throw PhoneTrouble("I can only give the \(app.name) the words in a picture, and there are none here. Your Mac can see it") }
+            return try await ask(app, PhoneTalk.aboutWords(question, words: words), id)
         }
         guard let (name, brain) = try brain() else {
             let sent = PhoneTalk.aboutPicture(question)
@@ -686,7 +689,7 @@ public final class Phone {
         if let onMac, let call { call.send(.stop(id: onMac.id)) }
         (missing, whole, agreeing) = (nil, nil, nil)
         work?.cancel()
-        if let onClaude { claudeIsBack(onClaude.number, .cancelled) }
+        if let onApp { appIsBack(onApp.number, .cancelled) }
         laterSaid = nil
         if let last = turns.last, last.ending == .going { end(last.id, "Stopped", .failed, aloud: false) }
         letGo()
