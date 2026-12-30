@@ -29,7 +29,9 @@ public struct FrontWindow: Sendable {
         }
         // The list goes from front to back.
         let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
-        guard let window = seen.first(where: { $0.pid == front }) ?? seen.first, let app = NSRunningApplication(processIdentifier: window.pid) else { throw QuickTrouble("I can't find a window to look at") }
+        let pid = seen.contains { $0.pid == front } ? front : seen.first?.pid
+        let its = seen.filter { $0.pid == pid }, used = pid.flatMap { try? Element.app($0).element("AXFocusedWindow")?.frame() }
+        guard let place = pick(its.map(\.frame), used: used), case let window = its[place], let app = NSRunningApplication(processIdentifier: window.pid) else { throw QuickTrouble("I can't find a window to look at") }
         let name = app.localizedName ?? "that app"
         if let id = app.bundleIdentifier {
             guard !blocked.contains(id) else { throw QuickTrouble("You told me to leave \(name) alone") }
@@ -38,6 +40,16 @@ public struct FrontWindow: Sendable {
         // Where the mouse is now, not where it is after you pressed a button.
         let mouse = CGEvent(source: nil)?.location
         return FrontWindow(app: name) { try await Picture.look(pid: window.pid, id: window.id, frame: window.frame, mouse: mouse) }
+    }
+}
+
+extension FrontWindow {
+    /// Which of an app's windows, front to back, you are looking at. In full screen the bar at the top is a window of its own,
+    /// and it lies in front, so the app is asked which one is in use.
+    static func pick(_ frames: [CGRect], used: CGRect?) -> Int? {
+        func isSame(_ a: CGRect, _ b: CGRect) -> Bool { abs(a.minX - b.minX) < 3 && abs(a.minY - b.minY) < 3 && abs(a.width - b.width) < 3 && abs(a.height - b.height) < 3 }
+        if let used, let same = frames.firstIndex(where: { isSame($0, used) }) { return same }
+        return frames.firstIndex { $0.height >= 200 && $0.width >= 200 } ?? frames.indices.max { frames[$0].width * frames[$0].height < frames[$1].width * frames[$1].height }
     }
 }
 

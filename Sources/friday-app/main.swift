@@ -528,6 +528,15 @@ if command == "look-try", rest.count == 3 {
     } catch { print("trouble: \(error)") }
     exit(0)
 }
+// Whether a real window can be looked at. Only sizes are printed; nothing is sent or kept.
+if command == "look-size" {
+    do {
+        let start = ContinuousClock.now, picture = try await FrontWindow.now(blocked: []).picture()
+        let image = NSBitmapImageRep(data: picture)
+        print("\(picture.count / 1000) KB, \(image?.pixelsWide ?? 0) x \(image?.pixelsHigh ?? 0), \(seconds(since: start))")
+    } catch { print("trouble: \(error)") }
+    exit(0)
+}
 // Which way each of these goes: way-try "is this one any good?" "what's the capital of Peru"
 if command == "way-try" {
     for said in rest {
