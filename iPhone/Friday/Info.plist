@@ -5,6 +5,7 @@
 	<key>CFBundleURLTypes</key>
 	<array><dict><key>CFBundleURLName</key><string>dev.friday.phone</string><key>CFBundleURLSchemes</key><array><string>friday</string></array></dict></array>
 	<key>ITSAppUsesNonExemptEncryption</key><false/>
+	<key>NSAlarmKitUsageDescription</key><string>To set the timers and alarms you ask for.</string>
 	<key>NSBonjourServices</key><array><string>_friday._tcp</string></array>
 	<key>UILaunchScreen</key><dict><key>UIColorName</key><string>Launch</string></dict>
 </dict>
