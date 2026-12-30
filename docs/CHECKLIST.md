@@ -68,7 +68,7 @@ A *permit* is the list of what one task may touch: the app, the person, the acti
 
 ## Step 4. Planner
 
-- [ ] **4.1 How Friday reaches the AI.** Decided: both ways, in two places. `main` uses an API key you paste yourself, kept in the Mac's Keychain. Your Claude subscription, through Claude Code, is only in the branch `claude-subscription`. The builds for our own Mac and iPhone come from that branch. *Done when: both work, and you can see which one is in use.* The subscription works; the key way still needs one try with a real key.
+- [ ] **4.1 How Friday reaches the AI.** Decided: each way has its own place. `main` has everything except the two connectors to a plan you already pay for, and uses an API key you paste yourself, kept in the Mac's Keychain. Your Claude subscription is only in the branch `claude-subscription`, and your ChatGPT plan only in the branch `chatgpt-subscription`. Both have all of `main` too. The builds for our own Mac and iPhone come from `claude-subscription`. *Done when: both work, and you can see which one is in use.* The subscription works; the key way still needs one try with a real key.
 - [x] **4.2 What gets sent.** Your words and the button names, no picture. *Done when: you can see exactly what was sent.*
 - [x] **4.3 One call, one plan.** *Done when: a plan the reader refuses never runs.*
 - [x] **4.4 The permit comes from your words.** Never from text on the screen. *Done when: a message saying "send this to everyone" changes nothing.*
@@ -194,7 +194,7 @@ The order: 1. memory, 2. Claude asked once, 3. live, for an app nobody prepared.
 
 ## Step 11. Releases
 
-As Freefall does it: a version tag makes GitHub build the app, test it, sign it and put it in a draft release. A person publishes it. The setup is written fresh, for `main` only: the Claude subscription stays out.
+As Freefall does it: a version tag makes GitHub build the app, test it, sign it and put it in a draft release. A person publishes it. The setup is written fresh, for `main` only: the Claude and ChatGPT connectors stay out.
 
 - [x] **11.1 One command makes a disk image** (`Friday.dmg`) with a version number. *Done when: it opens and runs on this Mac.* *`./release`: 12 MB, and it checks itself. The app from it was opened without a window on the screen: it drew its pages, showed version 0.1.0 and answered.*
 - [ ] **11.2 Apple's approval.** Without it, other people's Macs block the app. *Needs the paid Apple Developer Program. This Mac has only a development certificate. Yours to decide.*
@@ -241,7 +241,8 @@ Built on 30 December 2026, all in Swift, with the core, themes, star and weather
 - [ ] **Kokoro's voice on the phone.** Apple's voice speaks for now.
 - [x] **A question on the iPhone, answered by the Mac's brain.** In the simulator, in 6 seconds.
 - [x] **The Claude usage section:** the Mac sends the numbers, and the phone shows them with their age (only the branch `claude-subscription` has numbers to send).
-- [ ] **"Ask Claude" through a shortcut,** without the Mac (same branch).
+- [x] **"Ask Claude" through a shortcut,** without the Mac (branch `claude-subscription`). *It answered on a real iPhone.*
+- [x] **Your ChatGPT plan on the Mac** (branch `chatgpt-subscription`). 18 of 20 plain requests right. The iPhone reaches it through the Mac, because the ChatGPT app on the iPhone takes no questions.
 
 What we know already:
 
