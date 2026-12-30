@@ -33,6 +33,7 @@ struct Home: View {
         .animation(calm ? nil : .spring(duration: 0.45, bounce: 0), value: phone.turns.isEmpty)
         .animation(calm ? nil : .spring(duration: 0.35, bounce: 0), value: phone.agreeing)
         .animation(calm ? nil : .spring(duration: 0.35, bounce: 0), value: typing)
+        .animation(calm ? nil : .spring(duration: 0.45, bounce: 0.12), value: phone.turns)
     }
 
     private func bigStar(_ size: Double) -> some View {
@@ -41,7 +42,7 @@ struct Home: View {
                 .background { if !theme.isNight { NightPatch(size: size * 0.6) } }
                 .contentShape(.circle.inset(by: size * 0.16))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(Pressed())
         .accessibilityLabel(phone.isListening ? "I'm done talking" : phone.isBusy ? "Stop" : "Talk to Friday")
         .onGeometryChange(for: CGPoint.self) { let box = $0.frame(in: .global); return CGPoint(x: box.midX, y: box.midY) } action: { (star, starSize) = ($0, size) }
     }
@@ -51,7 +52,7 @@ struct Home: View {
     private var rest: some View {
         VStack(spacing: 0) {
             Spacer(minLength: 0)
-            bigStar(typing ? 170 : 330).padding(.vertical, typing ? -30 : -46)
+            bigStar(typing ? 170 : 330).transition(calm ? .opacity : .scale(scale: 0.45).combined(with: .opacity)).padding(.vertical, typing ? -30 : -46)
             Text(phone.isListening ? (heard.isEmpty ? "I'm listening" : heard) : greeting)
                 .font(.title.weight(.semibold)).multilineTextAlignment(.center).lineLimit(5).minimumScaleFactor(0.7).contentTransition(.opacity)
                 .padding(.horizontal, 28)
@@ -89,11 +90,30 @@ struct Home: View {
 
     // MARK: The talk
 
+    /// The same pill as on the Mac. A question keeps the big star, and its own card with buttons for a finger.
+    private var pill: BarState {
+        switch phone.star {
+        case .asking, .hidden: .hidden
+        // What you said is right below it already.
+        case .thinking: .thinking("Thinking")
+        case .done: .done("Done")
+        case .stopped: .stopped("That didn't work")
+        default: phone.star
+        }
+    }
+    private var inPill: Bool { pill != .hidden }
+
     private var talk: some View {
         VStack(spacing: 0) {
-            bigStar(150).padding(.top, -26).padding(.bottom, -24)
+            ZStack {
+                // The pill opens from the star, and folds back into it.
+                bigStar(150).scaleEffect(inPill ? 0.35 : 1).opacity(inPill ? 0 : 1).allowsHitTesting(!inPill).accessibilityHidden(inPill)
+                PhonePill(state: inPill ? pill : .hidden, light: theme.light, voice: phone.voice) { phone.stop() }
+            }
+            .frame(maxWidth: .infinity).frame(height: 150).padding(.top, -26).padding(.bottom, -24)
+            .animation(calm ? nil : .spring(duration: 0.4, bounce: 0), value: inPill)
             ScrollView {
-                VStack(alignment: .leading, spacing: 26) { ForEach(phone.turns) { TurnView(phone: phone, turn: $0) } }
+                VStack(alignment: .leading, spacing: 26) { ForEach(phone.turns) { TurnView(phone: phone, turn: $0).transition(calm ? .opacity : .offset(y: 26).combined(with: .scale(scale: 0.96, anchor: .bottomTrailing)).combined(with: .opacity)) } }
                     .frame(maxWidth: 640).frame(maxWidth: .infinity)
                     .padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 22)
             }
@@ -101,7 +121,6 @@ struct Home: View {
             .defaultScrollAnchor(.top, for: .alignment)
             .scrollDismissesKeyboard(.interactively)
             .mask { LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.04), .init(color: .black, location: 0.97), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom) }
-            if phone.isListening { Text(heard.isEmpty ? "I'm listening" : heard).font(.title3.weight(.medium)).multilineTextAlignment(.center).lineLimit(4).padding(.horizontal, 24).padding(.bottom, 12).transition(.opacity) }
         }
     }
 
@@ -144,7 +163,10 @@ struct Home: View {
             if phone.isBusy, !waits { phone.stop() } else if hasWords { send() } else { typing = false; phone.listen() }
         } label: {
             Image(systemName: what.image).font(.system(size: 16, weight: .bold)).contentTransition(.symbolEffect(.replace)).foregroundStyle(theme.onGlow).frame(width: 38, height: 38)
-                .background(phone.isBusy && !waits ? theme.bad : theme.glow, in: .circle).frame(width: 44, height: 44).contentShape(.circle)
+                .background(phone.isBusy && !waits ? theme.bad : theme.glow, in: .circle)
+                // A ring that follows your voice.
+                .background { if phone.isListening { Circle().fill(theme.glow.opacity(0.3)).scaleEffect(calm ? 1.2 : 1.1 + 0.55 * min(1, phone.voice)).animation(.easeOut(duration: 0.12), value: phone.voice).transition(.scale(scale: 0.6).combined(with: .opacity)) } }
+                .frame(width: 44, height: 44).contentShape(.circle)
         }
         .buttonStyle(Pressed()).accessibilityLabel(what.name)
     }
@@ -168,6 +190,9 @@ struct TurnView: View {
     @Environment(\.theme) private var theme
     let phone: Phone
     let turn: Turn
+    /// You saw it being done, so its answer comes in word by word. An old one is just there.
+    @State private var wasGoing: Bool
+    init(phone: Phone, turn: Turn) { (self.phone, self.turn) = (phone, turn); _wasGoing = State(initialValue: turn.ending == .going || turn.date.timeIntervalSinceNow > -2) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -181,13 +206,13 @@ struct TurnView: View {
                     ForEach(Array(turn.steps.enumerated()), id: \.offset) { _, step in Label(step, systemImage: "checkmark").font(.subheadline).foregroundStyle(theme.quiet).labelStyle(Step()) }
                 }
             }
-            if turn.ending == .going {
-                HStack(spacing: 9) { ProgressView().controlSize(.small); Text(doing).font(.subheadline).foregroundStyle(theme.quiet) }.accessibilityElement(children: .combine)
-            } else {
+            // While it goes on, the pill says what happens.
+            if turn.ending != .going {
                 HStack(alignment: .firstTextBaseline, spacing: 9) {
                     if turn.ending != .answered { Image(systemName: turn.ending == .done ? "checkmark.circle.fill" : "exclamationmark.circle.fill").foregroundStyle(turn.ending == .done ? theme.good : theme.bad).accessibilityLabel(turn.ending == .done ? "Done" : "It didn't work") }
-                    Text(turn.answer).font(.title3).lineSpacing(3).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                    Arriving(turn.answer, isNew: wasGoing).font(.title3).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
                 }
+                .transition(.identity)
                 HStack(spacing: 8) {
                     if let link = turn.link, let name = turn.linkName { small(name, "magnifyingglass") { phone.openLink(link) } }
                     if phone.canUndo == turn.id { small("Undo", "arrow.uturn.backward") { phone.undo() } }
@@ -197,10 +222,6 @@ struct TurnView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contextMenu { if !turn.answer.isEmpty { ShareLink(item: turn.answer); if !turn.said.isEmpty { Button("Say it again", systemImage: "arrow.clockwise") { phone.say(turn.said) } } } }
-    }
-
-    private var doing: String {
-        switch phone.star { case .working(let words, _, _): words; case .asking: "Waiting for you"; default: "Thinking" }
     }
 
     private func small(_ name: String, _ image: String, act: @escaping () -> Void) -> some View {
