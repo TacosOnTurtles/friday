@@ -24,6 +24,8 @@
 - Siri: "Talk to Friday", or "Ask Friday"
 
 - **"Hey Friday"**: turn it on in **Settings > Voice**. It works while Friday is open. A second switch keeps it listening in other apps and while the iPhone is locked
+- **A star on the Lock Screen** while it listens there. It says whether Friday can hear you, is thinking or is done, and never shows your words or an answer. iOS asks you once to allow it. On an iPhone with a Dynamic Island it is there too, over other apps; an iPhone without one can only show it on the Lock Screen. iOS takes it away after some hours; opening Friday brings it back
+- **The pill from the Mac,** inside the app: thinking, working, done, with a stop button
 
 With the second switch the orange dot stays on, and it uses more battery. If you swipe Friday away or restart the iPhone, open Friday once: Apple lets no closed app use the microphone. While the iPhone is locked, it doesn't read your calendar, write or call anybody, or start anything on your Mac.
 
