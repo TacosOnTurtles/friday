@@ -25,21 +25,6 @@ public enum StarGlance: String, Codable, Hashable, Sendable, CaseIterable {
         }
     }
 
-    /// For the Dynamic Island, where only one word fits.
-    public var short: String {
-        switch self {
-        case .starting, .ready: ""
-        case .deaf: "Open me"
-        case .listening: "Listening"
-        case .thinking: "Thinking"
-        case .working: "Working"
-        case .asking: "Answer"
-        case .offering: "Tap"
-        case .done: "Done"
-        case .failed: "Failed"
-        }
-    }
-
     public var hint: String {
         switch self {
         case .starting, .listening, .thinking, .working: "Friday"

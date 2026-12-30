@@ -15,8 +15,11 @@ struct LockStarWidget: Widget {
         } dynamicIsland: { context in
             let glance = Self.now(context), turns = context.state.turns
             return DynamicIsland {
-                DynamicIslandExpandedRegion(.bottom) { GlancePill(glance, words: Self.words(context), turns: turns, form: .island) }
-            } compactLeading: { GlanceStar(glance: glance, turns: turns, size: 15) } compactTrailing: { Text(glance.short).font(.caption2.weight(.semibold)).foregroundStyle(glance.light.color(1)).lineLimit(1) } minimal: { GlanceStar(glance: glance, turns: turns, size: 15) }
+                // Beside the camera, so that the open island stays low.
+                DynamicIslandExpandedRegion(.leading) { GlanceStar(glance: glance, turns: turns, size: 24).padding(.top, 9) }
+                DynamicIslandExpandedRegion(.trailing) { GlanceMark(glance: glance, turns: turns).padding(.top, 11) }
+                DynamicIslandExpandedRegion(.center) { GlanceWords(glance: glance, words: Self.words(context), isCentered: true) }
+            } compactLeading: { GlanceStar(glance: glance, turns: turns, size: 15) } compactTrailing: { GlanceSign(glance: glance, turns: turns) } minimal: { GlanceStar(glance: glance, turns: turns, size: 15) }
                 .widgetURL(Self.link(glance)).keylineTint(glance.light.color(1))
         }
         .contentMarginsDisabled()
