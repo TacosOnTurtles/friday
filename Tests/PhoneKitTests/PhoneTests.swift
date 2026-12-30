@@ -294,10 +294,28 @@ private final class Safe: @unchecked Sendable { var all: [String: String] = [:] 
     #expect(one.hands.offers.isEmpty)
 }
 
+@Test @MainActor func whereTheNameEndsYourContactsKnow() async {
+    let one = Stage()
+    one.hands.people["mum smith"] = ("Mum Smith", "+44 1")
+    _ = await one.say("text Mum I'm late")
+    #expect(one.hands.opened.last == "sms:+919876543210&body=I%27m%20late")
+    _ = await one.say("send Mum Smith hi on WhatsApp")
+    #expect(one.hands.opened.last == "whatsapp://send?phone=441&text=Hi")
+    #expect(await one.say("text Zoe hi on WhatsApp")?.answer == "It's written in WhatsApp. Pick who gets it, and press send." && one.hands.opened.last == "whatsapp://send?text=Hi")
+    // Nobody is called "web": that is a question.
+    #expect(await one.say("WhatsApp web isn't working")?.ending == .answered && one.hands.opened.count == 3)
+    _ = await one.say("text Mum on WhatsApp")
+    #expect(one.phone.missing == "What should it say?")
+    _ = await one.say("on my way")
+    #expect(one.hands.opened.last == "whatsapp://send?phone=919876543210&text=On%20my%20way")
+    #expect(await one.say("call Mum on WhatsApp")?.answer == "Here is Mum in WhatsApp. The call button is yours to press." && one.hands.opened.last == "whatsapp://send?phone=919876543210")
+    #expect(await one.say("call Sam on WhatsApp")?.ending == .failed)
+}
+
 @Test @MainActor func lockedItTellsNobodyYourPlans() async {
     let one = Stage()
     one.hands.isLocked = true
-    for said in ["what's on my calendar today", "call Mum", "text Mum: hi", "on my Mac, open Notes"] { #expect(await one.say(said)?.answer == "Unlock your iPhone for that", "\(said)") }
+    for said in ["what's on my calendar today", "call Mum", "text Mum: hi", "text Mum hi", "open WhatsApp chat with Mum", "on my Mac, open Notes"] { #expect(await one.say(said)?.answer == "Unlock your iPhone for that", "\(said)") }
     #expect(await one.say("set a timer for ten minutes")?.answer == "Timer set" && one.hands.opened.isEmpty)
 }
 

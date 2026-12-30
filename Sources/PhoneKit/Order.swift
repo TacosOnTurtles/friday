@@ -9,6 +9,10 @@ public enum Order: Equatable, Sendable {
     case timer(seconds: Int)
     case alarm(Date)
     case message(Messenger, to: String?, String)
+    /// "Text Mum I'm late": where the name ends, only your contacts can tell. `or`: when nobody there fits.
+    indirect case words(Messenger, String, or: Order)
+    /// Only the chat with somebody. `call`: you wanted to call there, and that button is yours to press.
+    case chat(Messenger, String, call: Bool)
     case call(String)
     case agenda(Day)
     case site(Site)
@@ -179,6 +183,11 @@ public enum Order: Equatable, Sendable {
         let names = #"(whatsapp|telegram|imessage|mail|email|e-mail|text|sms|message)"#
         // "Text Mum on WhatsApp saying hi": the app stands after the person. Later it may be part of what you say: "text Sam: I saw it on WhatsApp".
         var named: String?
+        // "Open WhatsApp and text Mum hi": it opens anyway.
+        if let found = text.first(#"^(?:open|launch|start|go to) (?:up )?(?:the |my )?(whatsapp|telegram|messages|mail)(?: app)?(?:,? and(?: then)?|,| then) (?=(?:send|write|text|message|tell|say)\b)"#) {
+            named = found.parts[1]
+            text = String(text[found.range.upperBound...])
+        }
         let place = #" (?:on|in|via|using|through|over|with) (?:my )?(whatsapp|telegram|imessage|mail|email)(?: app)?"#
         if let found = text.first(#"^((?:send|write|make|text|message)\b(?:(?! saying | that |[:,]).)*?)\#(place)(?=$|[:,.!]| saying | that )"#) ?? text.first(#"^((?:send|write) (?:an? )?message\b[^:,]*? saying .+)\#(place)[.!]?$"#), let start = found.parts[1] {
             named = found.parts[2]
@@ -200,19 +209,42 @@ public enum Order: Equatable, Sendable {
             return .message(app(appPart.flatMap { found.parts[$0] }), to: who?.isEmpty == true ? nil : who, what.sentence)
         }
         if let found = text.first(#"^(?:send|write|make) (?:an? )?(?:new )?\#(names)(?: message)?(?: to (.+))?$"#), found.parts[1] != nil { return .missing("What should it say?", whole: cleaned(said) + ": ") }
+        // "Send Mum a WhatsApp message saying hi".
+        if let found = text.first(#"^(?:send|write) (?!an? |the |to )([^:,]{1,40}?) (?:an? )(?:new )?\#(names)(?: message)?(?:[:,] ?| saying(?: that)? | that(?: says)? )(.+)$"#), let who = found.parts[1]?.tidy, let what = found.parts[3]?.tidy, !what.isEmpty {
+            return .message(app(found.parts[2]), to: who, what.sentence)
+        }
         // "Send hi to Mum on WhatsApp".
-        if named != nil, let found = text.first(#"^(?:send|write) (.+?) to (.+)$"#), let what = found.parts[1]?.tidy, let who = found.parts[2]?.tidy, !what.isEmpty, !who.isEmpty { return .message(app(nil), to: who, what.sentence) }
-        return nil
+        if named != nil, let found = text.first(#"^(?:send|write|say) (.+?) to (.+)$"#), let what = found.parts[1]?.tidy, let who = found.parts[2]?.tidy, !what.isEmpty, !who.isEmpty { return .message(app(nil), to: who, what.sentence) }
+        // "Message Mum on WhatsApp hi": the app stands between the person and the words.
+        if named == nil, let found = text.first(#"^(?:text|message) (\S+(?: \S+)?)\#(place) (?!saying |that )(.+)$"#), let who = found.parts[1], let what = found.parts[3]?.tidy, !isNobody(who) {
+            named = found.parts[2]
+            return .message(app(nil), to: who, what.sentence)
+        }
+        if let found = text.first(#"^(?:open|show(?: me)?|go to) (?:the |my )?(?:(whatsapp|telegram|messages) )?(?:chat|conversation) (?:with|of) (.+)$"#), found.parts[1] ?? named != nil, let who = found.parts[2]?.tidy { return .chat(app(found.parts[1]), who, call: false) }
+        // "Text Mum hi", "send Mum hi on WhatsApp", "WhatsApp Mum hi".
+        guard let found = text.first(named == nil ? #"^(text|message|whatsapp) (?:message )?(?:to )?(.+)$"# : #"^(text|message|send|write|tell) (?:to )?(.+)$"#), let verb = found.parts[1]?.lowercased(), let words = found.parts[2]?.tidy, !isNobody(words), said.last != "?" else { return nil }
+        let cut = words.split(separator: " ", maxSplits: 1).map(String.init)
+        // "WhatsApp web isn't working" tells something, "text Zoe I'm late" asks for something.
+        let other: Order = verb == "whatsapp" ? .ask(said) : cut.count == 2 ? .message(app(nil), to: cut[0], cut[1].sentence) : .missing("What should it say?", whole: text + (named.map { " on \($0)" } ?? "") + ": ")
+        return .words(app(verb), words, or: other)
+    }
+
+    /// Words that are no person: "text me the address", "WhatsApp is down".
+    private static func isNobody(_ words: String) -> Bool {
+        words.first(#"^(me|us|it|this|that|them|him|her|you|i|an?|the|my|your|is|are|was|has|have|does|did|isn't|not|for|in|on|from|size|messages?|messaging|editor|colou?rs?)\b"#) != nil
     }
 
     private static func readCall(_ text: String) -> Order? {
+        // No app may start a call in WhatsApp, only open the chat.
+        if let found = cleaned(text).first(#"^(?:(?:video|voice) )?(?:call|ring) (.{1,40}?) (?:on|in|via|using|through|over|with) (?:my )?(whatsapp|telegram)(?: app)?$"#), let who = found.parts[1]?.tidy, let app = found.parts[2]?.lowercased() { return .chat(app == "whatsapp" ? .whatsApp : .telegram, who, call: true) }
         guard let found = text.first(#"^(?:call|ring|phone|dial|facetime) (?:up )?(.+)$"#), let who = found.parts[1]?.tidy, who.count <= 40, who.first(#"^(it|this|that|me|back|a|an|off|for)\b"#) == nil else { return nil }
         return .call(who.sentence)
     }
 
     private static func readMap(_ text: String) -> Order? {
         for pattern in [#"^(?:navigate|take me|directions|drive|drive me|get me|show me the way|how do i get) to (.+)$"#, #"^(?:get|show|give me) directions to (.+)$"#, #"^(?:find|show me|show) (.+ (?:near me|nearby|near here))$"#] {
-            if let place = text.first(pattern)?.parts[1]?.tidy, !place.isEmpty { return .map(place.sentence) }
+            // "Take me to WhatsApp" is no journey.
+            if let place = text.first(pattern)?.parts[1]?.tidy, !place.isEmpty { return PhoneApp.named(cleaned(place)).map { .open($0) } ?? .map(place.sentence) }
         }
         return nil
     }
@@ -225,7 +257,7 @@ public enum Order: Equatable, Sendable {
     }
 
     private static func readOpen(_ text: String) -> Order? {
-        guard let name = cleaned(text).first(#"^(?:open|launch|start|go to|show)(?: up)? (?:the |my )?(.+?)(?: app)?$"#)?.parts[1]?.tidy else { return nil }
+        guard let name = cleaned(text).first(#"^(?:i want to |i'd like to |i need to |let's |let me )?(?:open|launch|start|go to|show(?: me)?)(?: up)? (?:the |my )?(.+?)(?: app)?(?: (?:for me|right now|now|on (?:my |the |this )?(?:i ?)?phone))*$"#)?.parts[1]?.tidy else { return nil }
         return PhoneApp.named(name).map { .open($0) }
     }
 

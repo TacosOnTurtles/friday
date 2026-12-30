@@ -418,7 +418,7 @@ public final class Phone {
         if hands.isLocked {
             // Whoever is near could ask.
             switch order {
-            case .agenda, .message, .call, .mac: throw PhoneTrouble("Unlock your iPhone for that")
+            case .agenda, .message, .words, .chat, .call, .mac: throw PhoneTrouble("Unlock your iPhone for that")
             default: break
             }
         }
@@ -436,6 +436,19 @@ public final class Phone {
             let to = isPicked ? " to \(person!.name)" : ""
             let words = app != .mail && !isPicked ? "It's written in \(app.rawValue). Pick who gets it, and press send." : "Your message\(to) is written in \(app.rawValue). You press send."
             await open(link.absoluteString, words, or: "I couldn't open \(app.rawValue). Is it on this iPhone?", in: app.rawValue)
+        case .words(let app, let words, let other):
+            // The longest name wins: "Mum Smith" before "Mum".
+            let all = words.split(separator: " ").map(String.init)
+            for count in stride(from: min(3, all.count), to: 0, by: -1) {
+                let who = all.prefix(count).joined(separator: " ").trimmingCharacters(in: .punctuationCharacters), what = all.dropFirst(count).joined(separator: " ")
+                guard await one(who) != nil else { continue }
+                return try await perform(what.isEmpty ? .missing("What should it say?", whole: "text \(who) on \(app.rawValue): ") : .message(app, to: who, what.sentence), said, id)
+            }
+            try await perform(other, said, id)
+        case .chat(let app, let who, let isCall):
+            guard let (name, number) = await one(who) else { throw PhoneTrouble("I didn't find one clear number for \(who) in your contacts") }
+            guard app == .messages || number.contains("+") else { throw PhoneTrouble("\(name)'s number needs its country code, like +91, in your contacts. Without it \(app.rawValue) can't find the chat") }
+            await open(Self.chat(app, number).absoluteString, isCall ? "Here is \(name) in \(app.rawValue). The call button is yours to press." : "Opened \(name) in \(app.rawValue)", or: "I couldn't open \(app.rawValue). Is it on this iPhone?", in: app.rawValue)
         case .call(let who):
             guard let (name, number) = await one(who) else { throw PhoneTrouble("I didn't find one clear number for \(who) in your contacts") }
             await open("tel:\(number.filter { $0.isNumber || $0 == "+" })", "Calling \(name)", or: "This iPhone can't make that call", in: "Phone")
@@ -459,6 +472,12 @@ public final class Phone {
             if bySpeech, missing != nil { work = nil; listen() }
         case .ask(let question): try await answer(question, id)
         }
+    }
+
+    static func chat(_ app: Order.Messenger, _ number: String) -> URL {
+        let plain = number.filter { $0.isNumber || $0 == "+" }
+        let link = switch app { case .whatsApp: "whatsapp://send?phone=\(plain.dropFirst())"; case .telegram: "tg://resolve?phone=\(plain.dropFirst())"; case .messages, .mail: "sms:\(plain)" }
+        return URL(string: link)!
     }
 
     static func link(_ app: Order.Messenger, _ number: String?, _ what: String) -> URL {
