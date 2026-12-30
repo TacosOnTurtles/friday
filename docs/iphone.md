@@ -8,7 +8,8 @@
 |---|---|---|
 | Reminders, events, timers, alarms | "Remind me to call home at 6 pm". It checks that the thing is really there, and you can undo it | none |
 | "What's on my calendar tomorrow?" | It reads your calendar out | none |
-| Messages, WhatsApp, Telegram, Mail | It writes the message. **You press send** | none |
+| Messages, WhatsApp, Telegram, Mail | "Text Mum I'm late", or "WhatsApp Mum saying hi". It writes the message. **You press send**. Wrong app? Say "on WhatsApp" | none |
+| Other apps | "Open WhatsApp", "open my WhatsApp chat with Mum" | none |
 | Calls, maps, websites, your own shortcuts | It opens the right place | none |
 | Questions | "Why is the sky blue?" | Apple's own, on the iPhone. Or your key, or your Mac |
 | A photo | "What does this letter want from me?" | Apple's AI only gets the words in the photo. Your key or your Mac gets the photo |
@@ -24,6 +25,7 @@
 - Siri: "Talk to Friday", or "Ask Friday"
 
 - **"Hey Friday"**: turn it on in **Settings > Voice**. It works while Friday is open. A second switch keeps it listening in other apps and while the iPhone is locked
+- **From another app or the Home Screen,** Friday can't open an app by itself: iOS allows that only to the app on the screen. So it shows a note, "Tap to go on in WhatsApp", without names or words. One tap and it goes on. iOS asks you once to allow notes; without them, open Friday within 5 minutes and it goes on too
 - **A star on the Lock Screen** while it listens there. It says whether Friday can hear you, is thinking or is done, and never shows your words or an answer. iOS asks you once to allow it. On an iPhone with a Dynamic Island it is there too, over other apps; an iPhone without one can only show it on the Lock Screen. iOS takes it away after some hours; opening Friday brings it back
 - **The pill from the Mac,** inside the app: thinking, working, done, with a stop button
 
