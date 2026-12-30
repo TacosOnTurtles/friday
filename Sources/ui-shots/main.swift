@@ -143,7 +143,7 @@ if CommandLine.arguments.contains("themes") {
     takeAll()
 }
 // Every theme on glass, over desktops as the Mac blurs them: the theme must win. The brown is from a real screenshot.
-if CommandLine.arguments.contains("glass") {
+if CommandLine.arguments.dropFirst().first == "glass" {
     app.setActivationPolicy(.accessory)
     let night = !CommandLine.arguments.contains("day")
     let desktops: [(String, Double, Double, Double)] = night ? [("brown", 70, 55, 34), ("blue", 34, 56, 112), ("bright", 118, 118, 118)] : [("brown", 222, 200, 176), ("blue", 176, 200, 236), ("bright", 250, 250, 250)]
@@ -172,6 +172,20 @@ if only.first == "sky" {
     place(MainWindow(page), "sky-page", night: true)
     takeAll(after: 3.7)
 }
+// Every weather, by night and by day. "general": the page where you pick it. "wide": as big as a screen.
+if only.first == "weather" {
+    app.setActivationPolicy(.accessory)
+    Watched.always = true
+    let wide = only.contains("wide")
+    for night in wide ? [true] : [true, false] {
+        for air in Settings.Air.allCases where air != .season && air != .none {
+            let model = made(night, only.compactMap(Palette.init).first ?? .midnight, glass: only.contains("glass"))
+            (model.settings.weather, model.page, model.isFullScreen) = (air, only.contains("general") ? .general : .home, wide)
+            place(MainWindow(model), "weather-\(air.rawValue)-\(night ? "night" : "day")\(only.contains("general") ? "-general" : "")", wide ? CGSize(width: 1710, height: 1070) : CGSize(width: 800, height: only.contains("general") ? 1000 : 560), night: night)
+        }
+    }
+    takeAll(after: only.contains("late") ? 14 : 3)
+}
 if only.first == "rest" {
     app.setActivationPolicy(.accessory)
     func used() -> Double { var now = rusage(); getrusage(RUSAGE_SELF, &now); return Double(now.ru_utime.tv_sec + now.ru_stime.tv_sec) + Double(now.ru_utime.tv_usec + now.ru_stime.tv_usec) / 1e6 }
@@ -190,6 +204,9 @@ if only.first == "rest" {
     measure("on the screen's list, visible: \(window.occlusionState.contains(.visible))")
     model.page = .voice
     measure("another page, with snow")
+    for air in Settings.Air.allCases where air != .season { model.settings.weather = air; measure("weather: \(air.rawValue)") }
+    model.page = .general
+    measure("the page with the small pictures")
     Watched.always = false
     window.orderOut(nil)
     measure("closed, visible: \(window.occlusionState.contains(.visible))")
