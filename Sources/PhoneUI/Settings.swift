@@ -5,7 +5,7 @@ import StarUI
 import SwiftUI
 
 /// Small words under a group.
-private struct Foot<Words: View>: View {
+struct Foot<Words: View>: View {
     @Environment(\.theme) private var theme
     @ViewBuilder let words: Words
     var body: some View { words.foregroundStyle(theme.quiet) }
@@ -140,10 +140,10 @@ struct VoicePage: View {
             wake
             mine
             Section {
-                Picker("Voice", selection: $phone.settings.voice) { Text("The best one here").tag(""); ForEach(voices, id: \.id) { Text("\($0.name), \($0.about)").tag($0.id) } }
+                NavigationLink { VoicesPage(phone: phone) } label: { LabeledContent("Friday's voice", value: voiceName) }
                 VStack(alignment: .leading) { Text("Speed"); Slider(value: $phone.settings.speed, in: 0.6...1.6) { Text("Speed") } minimumValueLabel: { Image(systemName: "tortoise") } maximumValueLabel: { Image(systemName: "hare") } }
                 Button("Say something") { phone.sample() }
-            } footer: { Foot { Text("More lifelike voices are free: Settings app, Accessibility, Read & Speak, Voices.") } }
+            }
             Section {
                 Picker("I speak", selection: $phone.settings.language) { ForEach(languages, id: \.id) { Text($0.name).tag($0.id) } }
             } footer: { Foot { Text("Your voice is turned into text on this iPhone. The sound never leaves it.") } }
@@ -158,6 +158,11 @@ struct VoicePage: View {
 }
 
 extension VoicePage {
+    private var voiceName: String {
+        if let (model, id) = PhoneVoices.read(phone.settings.voice) { return model.voices.first { $0.id == id }?.name ?? "" }
+        return voices.first { $0.id == phone.settings.voice }?.name ?? "Apple"
+    }
+
     private var wake: some View {
         Section {
             Toggle("Listen for \u{201C}Hey Friday\u{201D}", isOn: $phone.settings.heyFriday)

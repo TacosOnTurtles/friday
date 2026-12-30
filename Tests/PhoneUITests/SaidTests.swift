@@ -16,3 +16,8 @@ import Testing
     #expect(two.hasPrefix("Today: Dentist at ") && two.hasSuffix(" and Holiday all day."))
     #expect(Said.agenda(Array(repeating: ("A", day, true), count: 9), .today).hasSuffix(", and 3 more."))
 }
+
+@Test @MainActor func aVoiceIsReadWithItsModel() {
+    #expect(PhoneVoices.read("supertonic:F1")?.voice == "F1" && PhoneVoices.read("kokoro:af_heart")?.model == .kokoro)
+    #expect(PhoneVoices.read("") == nil && PhoneVoices.read("com.apple.voice.compact.en-IN.Rishi") == nil && PhoneVoices.read("phonon:nobody") == nil)
+}

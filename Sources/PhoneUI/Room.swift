@@ -1,6 +1,9 @@
 import PhoneKit
 import StarUI
 import SwiftUI
+#if os(iOS)
+import UIKit
+#endif
 
 /// The iPhone app: one room with the star in it. Everything else comes up over it.
 public struct PhoneRoom: View {
@@ -38,10 +41,14 @@ public struct PhoneRoom: View {
             }
             .onChange(of: phone.finished) { burst += 1 }
             .onChange(of: phase) { if phase == .active { phone.cameBack() } else if phase == .background { phone.wentAway() } }
+            #if os(iOS)
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in PhoneVoices.shared.rest() }
+            #endif
             .sensoryFeedback(.success, trigger: phone.finished) { _, _ in phone.settings.haptics }
             .sensoryFeedback(.error, trigger: phone.failed) { _, _ in phone.settings.haptics }
             .sensoryFeedback(.impact(weight: .light), trigger: phone.isListening) { _, _ in phone.settings.haptics }
             .task {
+                PhoneVoices.shared.warmUp(phone.settings.voice)
                 phone.cameBack()
                 guard !calm else { return }
                 while !Task.isCancelled {

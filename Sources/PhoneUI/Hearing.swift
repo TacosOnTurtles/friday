@@ -3,6 +3,9 @@ import FridayCore
 import PhoneKit
 import Speech
 import Voice
+#if os(iOS)
+import UIKit
+#endif
 
 /// Apple's speech to text, on this iPhone. The sound never leaves it. It stops when you stop talking.
 @MainActor
@@ -112,7 +115,8 @@ private func result(_ got: @escaping @MainActor @Sendable (String?, Bool, (any E
 public final class Speaking: NSObject, PhoneMouth, AVSpeechSynthesizerDelegate {
     private let speaker = AVSpeechSynthesizer()
     private var going: CheckedContinuation<Void, Never>?
-    private let chime = Chime()
+    private let chime = Chime(), loud = Loudspeaker()
+    private var turn = 0
 
     public override init() { super.init(); speaker.delegate = self }
 
@@ -132,6 +136,14 @@ public final class Speaking: NSObject, PhoneMouth, AVSpeechSynthesizerDelegate {
             try? AVAudioSession.sharedInstance().setActive(true)
         }
         #endif
+        turn += 1
+        let mine = turn
+        // In the background an iPhone may refuse the big voices, so there Apple's speaks.
+        if isInFront, let sound = await PhoneVoices.shared.sound(words, voice, speed: speed, waits: false) {
+            guard turn == mine else { return }
+            if (try? await loud.play(sound.samples, rate: sound.rate)) != nil { return quiet() }
+        }
+        guard turn == mine else { return }
         let one = AVSpeechUtterance(string: words)
         // Hindi words need a voice that can read them.
         let isIndian = words.unicodeScalars.contains { (0x0900...0x097F).contains($0.value) }
@@ -142,8 +154,21 @@ public final class Speaking: NSObject, PhoneMouth, AVSpeechSynthesizerDelegate {
             going = go
             speaker.speak(one)
         }
+        quiet()
+    }
+
+    private var isInFront: Bool {
         #if os(iOS)
-        if going == nil, !speaker.isSpeaking, !PhoneMic.shared.isKept { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
+        UIApplication.shared.applicationState != .background
+        #else
+        true
+        #endif
+    }
+
+    /// Music may go on.
+    private func quiet() {
+        #if os(iOS)
+        if going == nil, !loud.isPlaying, !speaker.isSpeaking, !PhoneMic.shared.isKept { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
         #endif
     }
 
@@ -157,6 +182,8 @@ public final class Speaking: NSObject, PhoneMouth, AVSpeechSynthesizerDelegate {
     }
 
     public func hush() {
+        turn += 1
+        loud.stop()
         if speaker.isSpeaking { speaker.stopSpeaking(at: .immediate) }
         let go = going
         going = nil
