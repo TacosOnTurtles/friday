@@ -17,7 +17,7 @@ enum BrainChoice {
         let claude = BrainModel.claude.map { Service.Model(id: $0.id, name: $0.name, about: $0.about) }
         func usual(_ company: ChatAPI.Company) -> [Service.Model] { [.init(id: company.model, name: company.model, about: "The usual one")] }
         var plan = Service(id: "claude-plan", name: "Your Claude plan", about: "Through the Claude Code on this Mac", job: .brain,
-            sends: "Your words and the names of an app's own buttons go to Anthropic, through Claude Code. It gets no tools and none of your files. It uses your plan's limits, with no extra bill. When an app's buttons have no names, and Screen Recording is on, one picture of its window goes too, with private things covered.",
+            sends: "Your words and the names of an app's own buttons go to Anthropic, through Claude Code. It gets no tools and none of your files. It uses your plan's limits, with no extra bill. When an app's buttons have no names, and Screen Recording is on, one picture of its window goes too, with private things covered. If you ask about your screen, one picture of the window in front goes, with everything in it.",
             needsKey: false, hasKey: false)
         plan.models = claude
         return [
