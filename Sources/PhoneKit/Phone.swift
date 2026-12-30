@@ -371,6 +371,8 @@ public final class Phone {
         mac = .calling
         do {
             let line = try await LinkGuest.call(pairing, port: macPort)
+            // Meanwhile you may have connected another Mac, or none.
+            guard self.pairing == pairing else { line.close(); throw LinkTrouble("That Mac was forgotten") }
             line.send(.hello(version: linkVersion, phone: "iPhone"))
             call = line
             mac = .here(brain: "")
@@ -383,7 +385,7 @@ public final class Phone {
             }
             return line
         } catch {
-            mac = .away
+            if self.pairing == pairing { mac = .away }
             throw PhoneTrouble("I can't reach your Mac. It must be awake, with Friday open, on the same Wi-Fi")
         }
     }
