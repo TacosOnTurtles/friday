@@ -21,7 +21,14 @@ public enum WakeWord {
         }
         // How a speech model may write it.
         guard let place = words.indices.prefix(4).first(where: { names.contains(plain($0)) }) else { return nil }
-        let before = (0..<place).map(plain), next = plain(place + 1)
+        var before = (0..<place).map(plain)
+        let next = plain(place + 1)
+        // "Good morning, Friday". Not "Good Friday", which is a day.
+        var goodTime: String?
+        if let good = before.firstIndex(of: "good"), good + 1 < before.count, ["morning", "afternoon", "evening"].contains(before[good + 1]) {
+            goodTime = "Good \(before[good + 1])"
+            before.replaceSubrange(good...(good + 1), with: ["hello"])
+        }
         guard before.allSatisfy({ greetings.contains($0) || besideGreetings.contains($0) }), before.isEmpty || before.contains(where: greetings.contains) else { return nil }
         // "Hello, Friday works for me": here it is the day.
         guard !day.contains(next) else { return nil }
@@ -30,7 +37,9 @@ public enum WakeWord {
             let asksYou = ["can", "could", "would", "will"].contains(next) && plain(place + 2) == "you"
             guard asksYou || (starters.contains(next) && (pauses || !unclear.contains(next))) else { return nil }
         }
-        return words.dropFirst(place + 1).joined(separator: " ").trimming { ",.!?-– ".contains($0) }.capitalizedFirst
+        let rest = words.dropFirst(place + 1).joined(separator: " ").trimming { ",.!?-– ".contains($0) }.capitalizedFirst
+        // A greeting and nothing more is greeted back.
+        return rest.isEmpty ? goodTime ?? "" : rest
     }
 
     /// While Friday works: "no, that's wrong, open the second one". Gives what you want instead.

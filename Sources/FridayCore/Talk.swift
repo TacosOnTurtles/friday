@@ -16,7 +16,12 @@ public enum SmallTalk {
 
     private static let replies: [String: String] = {
         let all: [([String], String)] = [
-            (["hi", "hey", "hello", "good morning", "good afternoon", "good evening", "morning", "namaste", "yo"], "Hi! What can I do for you?"),
+            (["hi", "hey", "hello", "yo"], "Hi! What can I do for you?"),
+            // The same greeting back.
+            (["good morning", "morning", "a good morning"], "Good morning! What can I do for you?"),
+            (["good afternoon", "afternoon"], "Good afternoon! What can I do for you?"),
+            (["good evening", "evening"], "Good evening! What can I do for you?"),
+            (["namaste", "namaskar"], "Namaste! What can I do for you?"),
             (["how are you", "how are u", "how is it going", "how s it going", "how do you do", "are you ok", "what s up", "whats up", "sup", "how have you been"], "I'm good, thanks. What can I do for you?"),
             (["thanks", "thank you", "thank u", "thx", "thanks a lot", "thank you so", "great thanks", "cool thanks", "perfect thanks"], "You're welcome."),
             (["who are you", "what are you", "what is your name", "what s your name", "whats your name", "who is this"], "I'm Friday. I do things on this Mac for you, and I answer questions."),
